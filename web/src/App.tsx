@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { levelFromQuestion, loadInitialBundle, loadMoment } from "./api";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { IntakePanel } from "./components/IntakePanel";
 import presentation from "./config/presentation.json";
 import {
   compactFingerprint,
@@ -33,6 +34,7 @@ export default function App() {
   const [question, setQuestion] = useState("");
   const [loadingMoment, setLoadingMoment] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [intakeOpen, setIntakeOpen] = useState(false);
   const [timeline, setTimeline] = useState<EvidenceItem[]>([]);
 
   useEffect(() => {
@@ -111,6 +113,13 @@ export default function App() {
         </a>
         <div className="header-actions">
           <span className="fictional-badge">Fictional guided demo</span>
+          <button
+            className="button button-primary"
+            type="button"
+            onClick={() => setIntakeOpen(true)}
+          >
+            Bring in data
+          </button>
           <button
             className="button button-quiet"
             type="button"
@@ -311,6 +320,9 @@ export default function App() {
           onClose={() => setSettingsOpen(false)}
           onActivated={applyRuntimeConfig}
         />
+      )}
+      {intakeOpen && (
+        <IntakePanel mode={bundle.mode} onClose={() => setIntakeOpen(false)} />
       )}
     </div>
   );

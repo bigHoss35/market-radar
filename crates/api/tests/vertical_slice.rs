@@ -244,6 +244,84 @@ fn runtime_config_is_guarded_validated_atomic_and_audited() {
     fs::remove_dir_all(root).unwrap();
 }
 
+#[test]
+fn local_intake_is_receipt_first_deduplicated_and_publicly_disabled() {
+    let root = temporary_root("ui-intake");
+    let archive = root.join("archive");
+    let audit = root.join("audit");
+    let repo = repo_root();
+    run_pipeline(&repo, &archive, &audit).unwrap();
+
+    let read_only = ApiState::load(&repo, &archive).unwrap();
+    assert_eq!(
+        read_only
+            .route_with_body(
+                "POST",
+                "/v1/intake?connector_id=guided-ui&source_id=guided-market&source_url=https%3A%2F%2Fmarket.example.invalid%2Fintake%2Ftest",
+                "not stored",
+            )
+            .status,
+        403
+    );
+
+    let editable = Arc::new(ApiState::load_with_config_edits(&repo, &archive, true).unwrap());
+    let payload = concat!(
+        "MARKET-RADAR-FICTIONAL/1\n",
+        "source_url=https://market.example.invalid/intake/test\n",
+        "fictional=true\n---\n",
+        "TradeObservation|issuer:GUIDED|||1|last_price_usd|12.34|observation\n"
+    );
+    let target = "/v1/intake?connector_id=guided-ui&source_id=guided-market&source_url=https%3A%2F%2Fmarket.example.invalid%2Fintake%2Ftest";
+    let first = editable.route_with_body("POST", target, payload);
+    assert_eq!(first.status, 201, "{}", first.body);
+    assert!(first.body.contains("\"status\":\"accepted\""));
+    assert!(first.body.contains("\"new_semantic_event_count\":1"));
+    assert!(first.body.contains("\"sealed_replay_updated\":false"));
+
+    let duplicate = editable.route_with_body("POST", target, payload);
+    assert_eq!(duplicate.status, 201, "{}", duplicate.body);
+    assert!(duplicate.body.contains("\"semantic_duplicate_count\":1"));
+    let status = editable.route("GET", "/v1/intake");
+    assert_eq!(status.status, 200);
+    assert!(status.body.contains("\"enabled\":true"));
+    assert!(status.body.contains("\"stored_receipts\":6"));
+    assert!(archive.join("intake-inbox").exists());
+    assert!(archive.join("quality").exists());
+    assert!(archive.join("semantic-validation").exists());
+
+    let reloaded = ApiState::load_with_config_edits(&repo, &archive, true).unwrap();
+    let after_restart = reloaded.route_with_body("POST", target, payload);
+    assert_eq!(after_restart.status, 201, "{}", after_restart.body);
+    assert!(
+        after_restart
+            .body
+            .contains("\"semantic_duplicate_count\":1")
+    );
+
+    let parallel_payload = concat!(
+        "MARKET-RADAR-FICTIONAL/1\n",
+        "source_url=https://market.example.invalid/intake/test\n",
+        "fictional=true\n---\n",
+        "TradeObservation|issuer:GUIDED|||2|last_price_usd|12.35|observation\n"
+    );
+    let duplicate_responses = Arc::new(AtomicUsize::new(0));
+    std::thread::scope(|scope| {
+        for _ in 0..12 {
+            let editable = Arc::clone(&editable);
+            let duplicate_responses = Arc::clone(&duplicate_responses);
+            scope.spawn(move || {
+                let response = editable.route_with_body("POST", target, parallel_payload);
+                assert_eq!(response.status, 201, "{}", response.body);
+                if response.body.contains("\"semantic_duplicate_count\":1") {
+                    duplicate_responses.fetch_add(1, Ordering::Relaxed);
+                }
+            });
+        }
+    });
+    assert_eq!(duplicate_responses.load(Ordering::Relaxed), 11);
+    fs::remove_dir_all(root).unwrap();
+}
+
 fn assert_tree_files_equal(left: &Path, right: &Path) {
     let left_files = collect_files(left);
     let right_files = collect_files(right);

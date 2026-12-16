@@ -110,3 +110,66 @@ export interface DemoBundle {
   manifest: ManifestResponse;
   runtimeConfig: RuntimeConfigResponse;
 }
+
+export interface IntakeSummary {
+  enabled: boolean;
+  fictional_only: true;
+  stored_receipts: number;
+  quarantined_receipts: number;
+  inbox_event_records: number;
+  sealed_replay_events: number;
+  recent: IntakeRecord[];
+}
+
+export interface IntakeRecord {
+  status: "accepted" | "quarantined";
+  receipt_id: string;
+  received_at_utc: string;
+  source_id: string;
+  knowledge_partition: string;
+  raw_sha256: string;
+  event_count: number;
+  semantic_duplicate_count: number;
+}
+
+export interface IntakeDraft {
+  connector_id: string;
+  source_id: string;
+  source_url: string;
+  observation_kind: "TradeObservation" | "FilingObservation" | "BroadcastObservation";
+  subject_id: string;
+  measure: string;
+  value: string;
+}
+
+export interface IntakeResult {
+  status: "accepted" | "quarantined";
+  fictional: true;
+  receipt: {
+    receipt_id: string;
+    received_at_utc: string;
+    raw_sha256: string;
+  };
+  storage: {
+    knowledge_partition: string;
+    raw_uri: string;
+    raw_sha256: string;
+    byte_length: number;
+  };
+  quality: {
+    report_id: string;
+    conforms: boolean;
+    checks: Array<{ control_id: string; status: "pass" | "fail"; message: string }>;
+  };
+  semantics: {
+    conforms: boolean;
+    report_count: number;
+    event_ids: string[];
+  };
+  deduplication: {
+    semantic_duplicate_count: number;
+    new_semantic_event_count: number;
+  };
+  sealed_replay_updated: false;
+  message: string;
+}

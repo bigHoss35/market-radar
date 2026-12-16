@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class RustWorkspaceContractTests(unittest.TestCase):
     def test_workspace_contains_expected_dependency_free_crates(self):
         cargo = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
-        for crate in ("domain", "ontology", "archive", "intake", "fusion", "replay", "simulation", "api"):
+        for crate in ("domain", "ontology", "archive", "intake", "fusion", "replay", "secrets", "simulation", "api"):
             self.assertIn(f'"crates/{crate}"', cargo)
         lock = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
         self.assertNotIn("source =", lock)
@@ -39,7 +39,7 @@ class RustWorkspaceContractTests(unittest.TestCase):
             path.read_text(encoding="utf-8")
             for path in sorted((ROOT / "crates").glob("**/*.rs"))
         ).lower()
-        for forbidden in ("alpaca", "submit_order", "broker adapter", "live order"):
+        for forbidden in ("submit_order", "broker adapter", "live order", "/v2/orders"):
             self.assertNotIn(forbidden, source)
         self.assertIn(r'\"orders_created\":0', source)
 

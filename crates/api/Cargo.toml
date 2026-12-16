@@ -12,6 +12,7 @@ market-radar-domain = { path = "../domain" }
 market-radar-fusion = { path = "../fusion" }
 market-radar-intake = { path = "../intake" }
 market-radar-replay = { path = "../replay" }
+market-radar-secrets = { path = "../secrets" }
 market-radar-simulation = { path = "../simulation" }
 
 [lints]

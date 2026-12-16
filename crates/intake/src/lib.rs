@@ -114,9 +114,17 @@ impl FixtureIntake {
 
     pub fn ingest_one(&self, request: &IntakeRequest) -> Result<IngestionOutcome, DomainError> {
         let bytes = read_bounded(&request.path, self.limits.max_bytes)?;
+        self.ingest_bytes(request, &bytes)
+    }
+
+    pub fn ingest_bytes(
+        &self,
+        request: &IntakeRequest,
+        bytes: &[u8],
+    ) -> Result<IngestionOutcome, DomainError> {
         let raw_object =
             self.archive
-                .store_raw(&request.received_at_utc, &request.source_id, "mrf", &bytes)?;
+                .store_raw(&request.received_at_utc, &request.source_id, "mrf", bytes)?;
         let receipt_id = format!(
             "sha256:{}",
             sha256_hex(&encode_fields(&[
@@ -165,7 +173,7 @@ impl FixtureIntake {
             ),
         ];
 
-        let parsed = parse_fixture(&bytes, request, self.limits.max_records);
+        let parsed = parse_fixture(bytes, request, self.limits.max_records);
         let drafts = match parsed {
             Ok(drafts) => {
                 checks.push(quality_check(
@@ -235,6 +243,15 @@ impl FixtureIntake {
                 &receipt.receipt_id,
                 &report.report_id,
             )?;
+        } else {
+            for event in &events {
+                self.archive.write_intake_event(
+                    &request.received_at_utc,
+                    &request.source_id,
+                    &receipt.receipt_id,
+                    event,
+                )?;
+            }
         }
         Ok(IngestionOutcome {
             receipt,

@@ -41,6 +41,25 @@ test("reviews a runtime policy before activating it", async ({ page }) => {
   await expect(page.getByText(/considered the radio mention first/)).toBeVisible();
 });
 
+test("stores a reviewed fictional observation without changing sealed replay", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bring in data" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /Market change/ }).click();
+  await dialog.getByLabel("Observed value").fill("10.08");
+  await dialog.getByRole("button", { name: "Review intake" }).click();
+  await expect(dialog.getByText(/server-timestamped receipt/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Store observation" }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "The observation is in the intake inbox" })
+  ).toBeVisible();
+  await expect(dialog.getByText(/sealed replay is unchanged/i)).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(
+    page.getByRole("heading", { name: "What did the system know?" })
+  ).toBeVisible();
+});
+
 test("keeps the initial view visually calm", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveScreenshot("calm-overview.png", {

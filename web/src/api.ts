@@ -11,6 +11,9 @@ import type {
   DisclosureLevel,
   ExplanationResponse,
   FusionResponse,
+  IntakeDraft,
+  IntakeResult,
+  IntakeSummary,
   ManifestResponse,
   RuntimeConfigResponse
 } from "./types";
@@ -20,6 +23,7 @@ const forceDemo = import.meta.env.VITE_FORCE_DEMO === "true";
 
 let previewConfig = structuredClone(initialRuntimeConfig);
 let previewFusionPolicy = defaultFusionPolicyText;
+const previewIntakes: IntakeResult[] = [];
 
 export async function loadInitialBundle(): Promise<DemoBundle> {
   if (forceDemo) {
@@ -149,6 +153,112 @@ export function levelFromQuestion(question: string): DisclosureLevel {
   if (/source|agree|conflict|combine|truth/.test(normalized)) return "fusion";
   if (/why|evidence|change|happen/.test(normalized)) return "evidence";
   return "overview";
+}
+
+export async function loadIntakeSummary(
+  mode: DemoBundle["mode"]
+): Promise<IntakeSummary> {
+  if (forceDemo || mode === "snapshot") {
+    return {
+      enabled: true,
+      fictional_only: true,
+      stored_receipts: 4 + previewIntakes.length,
+      quarantined_receipts: previewIntakes.filter(
+        (item) => item.status === "quarantined"
+      ).length,
+      inbox_event_records:
+        5 + previewIntakes.reduce((count, item) => count + item.semantics.event_ids.length, 0),
+      sealed_replay_events: 5,
+      recent: previewIntakes.map((item, index) => ({
+        status: item.status,
+        receipt_id: item.receipt.receipt_id,
+        received_at_utc: item.receipt.received_at_utc,
+        source_id: `browser-preview-${index + 1}`,
+        knowledge_partition: item.storage.knowledge_partition,
+        raw_sha256: item.storage.raw_sha256,
+        event_count: item.semantics.event_ids.length,
+        semantic_duplicate_count: item.deduplication.semantic_duplicate_count
+      }))
+    };
+  }
+  return fetchJson<IntakeSummary>("/v1/intake");
+}
+
+export async function storeFictionalObservation(
+  draft: IntakeDraft,
+  mode: DemoBundle["mode"]
+): Promise<IntakeResult> {
+  const body = fixtureFromDraft(draft);
+  if (forceDemo || mode === "snapshot") {
+    const now = new Date().toISOString();
+    const raw = await sha256Identifier(body);
+    const event = await sha256Identifier(
+      [
+        draft.observation_kind,
+        draft.subject_id,
+        draft.source_url,
+        draft.measure,
+        draft.value
+      ].join("|")
+    );
+    const receipt = await sha256Identifier(`${now}|${raw}|${previewIntakes.length}`);
+    const result: IntakeResult = {
+      status: "accepted",
+      fictional: true,
+      receipt: {
+        receipt_id: receipt,
+        received_at_utc: now,
+        raw_sha256: raw.replace("sha256:", "")
+      },
+      storage: {
+        knowledge_partition: `knowledge_date=${now.slice(0, 10)}`,
+        raw_uri: `browser-preview://${raw}`,
+        raw_sha256: raw.replace("sha256:", ""),
+        byte_length: new TextEncoder().encode(body).length
+      },
+      quality: {
+        report_id: await sha256Identifier(`quality|${receipt}`),
+        conforms: true,
+        checks: [
+          { control_id: "MR-DATA-001", status: "pass", message: "Payload is non-empty" },
+          { control_id: "MR-SEC-INPUT-001", status: "pass", message: "Fictional source is allowlisted" },
+          { control_id: "MR-SEM-INGEST-000", status: "pass", message: "Semantic checks passed" }
+        ]
+      },
+      semantics: { conforms: true, report_count: 1, event_ids: [event] },
+      deduplication: { semantic_duplicate_count: 0, new_semantic_event_count: 1 },
+      sealed_replay_updated: false,
+      message:
+        "Stored in this browser preview. The sealed replay is unchanged pending review and publish."
+    };
+    previewIntakes.push(result);
+    return result;
+  }
+  const query = new URLSearchParams({
+    connector_id: draft.connector_id,
+    source_id: draft.source_id,
+    source_url: draft.source_url
+  });
+  return fetchJson<IntakeResult>(`/v1/intake?${query}`, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    body
+  });
+}
+
+function fixtureFromDraft(draft: IntakeDraft): string {
+  const fields = [draft.subject_id, draft.measure, draft.value];
+  if (fields.some((value) => !value.trim() || /[|\r\n\0]/.test(value))) {
+    throw new Error("Subject, field, and value must be present and cannot contain line breaks or pipes.");
+  }
+  return [
+    "MARKET-RADAR-FICTIONAL/1",
+    `source_url=${draft.source_url}`,
+    "fictional=true",
+    "---",
+    `${draft.observation_kind}|${draft.subject_id}|||1|${draft.measure}|${draft.value}|observation`,
+    ""
+  ].join("\n");
 }
 
 async function validatePreview(

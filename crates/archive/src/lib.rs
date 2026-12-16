@@ -178,6 +178,28 @@ impl LocalArchive {
         self.write_text(&relative_path, json, "application/json", 1)
     }
 
+    pub fn write_intake_event(
+        &self,
+        received_at: &Timestamp,
+        source_id: &str,
+        receipt_id: &str,
+        event: &CanonicalEvent,
+    ) -> Result<StoredObject, DomainError> {
+        let relative_path = PathBuf::from(format!(
+            "intake-inbox/knowledge_date={}/source={}/receipt={}/{}.mrevent",
+            received_at.date(),
+            safe_segment(source_id)?,
+            safe_segment(receipt_id.trim_start_matches("sha256:"))?,
+            safe_segment(event.event_id.trim_start_matches("sha256:"))?
+        ));
+        self.write_bytes(
+            &relative_path,
+            &event.to_record(),
+            "application/vnd.market-radar.canonical-event-v1",
+            1,
+        )
+    }
+
     pub fn write_event_tape(
         &self,
         knowledge_date: &str,

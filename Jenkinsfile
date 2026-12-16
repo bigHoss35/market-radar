@@ -33,6 +33,12 @@ pipeline {
             }
         }
 
+        stage('Secret boundary audit') {
+            steps {
+                sh 'python3 -m unittest tests.test_secret_contracts -v'
+            }
+        }
+
         stage('Web type, component and build') {
             steps {
                 sh 'cd web && npm ci'

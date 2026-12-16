@@ -58,8 +58,11 @@ budgets and abuse monitoring. Keep the demo account/bucket/namespace separate
 from paper evaluation and private archives.
 
 The demo ships a deterministic fictional market day, guided walkthrough and
-architecture/audit links. It may scale to zero and reload from immutable
-projections. Never expose a generic SPARQL/SQL console publicly.
+architecture/audit links. Static public assets remain continuously available;
+the read API reloads from immutable projections and may use redundant small
+instances. The private intake service does not scale to zero while a supported
+market session or paper evaluation is active. Never expose a generic SPARQL/SQL
+console publicly.
 
 ## Portfolio evidence
 

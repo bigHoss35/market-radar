@@ -43,6 +43,7 @@ class WebContractTests(unittest.TestCase):
             "/v1/fusion",
             "/v1/manifest",
             "/v1/config",
+            "/v1/intake",
         ):
             self.assertIn(route, api)
         for forbidden in ("/orders", "/broker", "/credentials", "api_key", "secret_key"):
@@ -70,6 +71,18 @@ class WebContractTests(unittest.TestCase):
         self.assertIn("address.ip().is_loopback()", server)
         self.assertIn("configuration changed after review", server)
         self.assertIn('get("allow-config-edits")', main)
+
+    def test_ingestion_is_receipt_first_and_keeps_replay_sealed(self):
+        intake = (WEB / "src" / "components" / "IntakePanel.tsx").read_text(
+            encoding="utf-8"
+        )
+        server = (ROOT / "crates" / "api" / "src" / "lib.rs").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Raw bytes and a server-timestamped receipt", intake)
+        self.assertIn("Failures are preserved in quarantine", intake)
+        self.assertIn('\\"sealed_replay_updated\\":false', server)
+        self.assertIn("intake is disabled on the public read-only service", server)
 
     def test_ci_runs_frontend_and_browser_checks(self):
         jenkins = (ROOT / "Jenkinsfile").read_text(encoding="utf-8")

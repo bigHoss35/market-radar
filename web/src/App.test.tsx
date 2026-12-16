@@ -58,6 +58,33 @@ describe("human-friendly progressive disclosure", () => {
     ).toBeEnabled();
   });
 
+  it("guides a fictional observation through review and receipt-first storage", async () => {
+    render(<App />);
+    await screen.findByRole("heading", { name: "What did the system know?" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Bring in data" }));
+    expect(
+      screen.getByRole("heading", { name: "Bring data in safely" })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Radio or transcript/ }));
+    expect(
+      screen.getByRole("heading", { name: "Describe what the source observed" })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review intake" }));
+    expect(
+      screen.getByText(/Raw bytes and a server-timestamped receipt/)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Store observation" }));
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "The observation is in the intake inbox"
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/sealed replay is unchanged/i)).toBeInTheDocument();
+    expect(screen.getByText(/quality checks/)).toBeInTheDocument();
+  });
+
   it("has no automatically detectable accessibility violations on first view", async () => {
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: "What did the system know?" });

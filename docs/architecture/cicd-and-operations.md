@@ -36,10 +36,12 @@ declared policy. Untrusted pull requests cannot access credentials.
 | demo | Employer portfolio | Public-safe, read-only, isolated |
 | paper | Prospective evaluation | Alpaca paper only; separately approved rules |
 
-There is no live environment in this plan. Promotion uses the same signed image
-digest, changed only by reviewed environment configuration. Database, ontology
-and contract migrations run as explicit preflight jobs with rollback/forward
-plans.
+There is no live-money environment in the current plan. A continuously deployed
+paper environment is the first execution target; any live environment requires
+a separate design, prospective evidence, security/risk review and explicit
+owner approval. Promotion uses the same signed image digest, changed only by
+reviewed environment configuration. Database, ontology and contract migrations
+run as explicit preflight jobs with rollback/forward plans.
 
 ## Argo CD policy
 
@@ -93,8 +95,9 @@ injection rather than assumed to work.
 
 Track storage by retention/license class, request/egress cost, replay compute,
 model training and demo idle cost. Put explicit budgets and alerts around public
-hosting. Prefer a scale-to-zero/read-only demo architecture until measured load
-requires more.
+hosting. Static public assets stay available continuously. Keep the read API
+small and redundant; keep private stream ingestion resident during its declared
+service window, with an explicit degraded mode rather than silent scale-to-zero.
 
 ## Work in now
 

@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -21,6 +21,7 @@ use market_radar_intake::{
     CanonicalBatch, FixtureIntake, IngestionOutcome, IntakeLimits, IntakeRequest,
 };
 use market_radar_replay::{ReplayResult, StateMachine, replay_parallel};
+use market_radar_secrets::ConnectorSecretConfig;
 use market_radar_simulation::{SimulationResult, SimulationScenario, simulate_parallel};
 
 #[derive(Debug, Clone)]
@@ -155,6 +156,8 @@ pub fn run_pipeline(
     archive_root: &Path,
     audit_root: &Path,
 ) -> Result<PipelineResult, DomainError> {
+    ConnectorSecretConfig::load(&repo_root.join("config/v2-connectors.conf"))
+        .map_err(|error| DomainError(error.to_string()))?;
     let config = SliceConfig::load(repo_root)?;
     let state_machine_text = fs::read_to_string(repo_root.join("config/v2-state-machine.conf"))?;
     let fusion_policy_text = fs::read_to_string(repo_root.join("config/v2-fusion-policy.conf"))?;
@@ -488,6 +491,7 @@ pub fn build_fingerprints(repo_root: &Path) -> Result<Fingerprints, DomainError>
         )?),
     );
     let config_paths = [
+        "config/v2-connectors.conf",
         "config/v2-fictional-slice.conf",
         "config/v2-state-machine.conf",
         "config/v2-fusion-policy.conf",
@@ -620,6 +624,9 @@ pub fn restore_and_verify(
 
 const MAX_CONFIG_BYTES: usize = 16_384;
 const MAX_CONFIG_AUDIT_ENTRIES: usize = 256;
+const MAX_INTAKE_BYTES: usize = 1_048_576;
+const MAX_RECENT_INTAKES: usize = 20;
+static INTAKE_REQUEST_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ConfigKind {
@@ -766,7 +773,77 @@ pub struct ApiState {
     fingerprints: Fingerprints,
     manifest_json: String,
     runtime: Arc<RwLock<RuntimeConfiguration>>,
+    intake: FixtureIntake,
+    intake_activity: Arc<RwLock<IntakeActivity>>,
     config_edits_enabled: bool,
+}
+
+#[derive(Debug, Clone)]
+struct IntakeRecord {
+    status: &'static str,
+    receipt_id: String,
+    received_at_utc: Timestamp,
+    source_id: String,
+    knowledge_partition: String,
+    raw_sha256: String,
+    event_count: usize,
+    semantic_duplicate_count: usize,
+}
+
+impl IntakeRecord {
+    fn to_json(&self) -> String {
+        format!(
+            concat!(
+                "{{\"status\":\"{}\",\"receipt_id\":\"{}\",",
+                "\"received_at_utc\":\"{}\",\"source_id\":\"{}\",",
+                "\"knowledge_partition\":\"{}\",\"raw_sha256\":\"{}\",",
+                "\"event_count\":{},\"semantic_duplicate_count\":{}}}"
+            ),
+            self.status,
+            self.receipt_id,
+            self.received_at_utc,
+            json_escape(&self.source_id),
+            self.knowledge_partition,
+            self.raw_sha256,
+            self.event_count,
+            self.semantic_duplicate_count
+        )
+    }
+}
+
+#[derive(Debug, Clone)]
+struct IntakeActivity {
+    stored_receipts: usize,
+    quarantined_receipts: usize,
+    inbox_event_records: usize,
+    semantic_event_receipts: BTreeMap<String, usize>,
+    recent: Vec<IntakeRecord>,
+}
+
+impl IntakeActivity {
+    fn summary_json(&self, enabled: bool, sealed_replay_events: usize) -> String {
+        let recent = self
+            .recent
+            .iter()
+            .rev()
+            .map(IntakeRecord::to_json)
+            .collect::<Vec<_>>()
+            .join(",");
+        format!(
+            concat!(
+                "{{\"enabled\":{},\"fictional_only\":true,",
+                "\"stored_receipts\":{},\"quarantined_receipts\":{},",
+                "\"inbox_event_records\":{},\"sealed_replay_events\":{},",
+                "\"recent\":[{}]}}\n"
+            ),
+            enabled,
+            self.stored_receipts,
+            self.quarantined_receipts,
+            self.inbox_event_records,
+            sealed_replay_events,
+            recent
+        )
+    }
 }
 
 impl ApiState {
@@ -779,6 +856,8 @@ impl ApiState {
         archive_root: &Path,
         config_edits_enabled: bool,
     ) -> Result<Self, DomainError> {
+        ConnectorSecretConfig::load(&repo_root.join("config/v2-connectors.conf"))
+            .map_err(|error| DomainError(error.to_string()))?;
         let config = SliceConfig::load(repo_root)?;
         let archive = LocalArchive::new(archive_root)?;
         let events = archive.read_event_tape(&archive.find_unique("events.mrtape")?)?;
@@ -793,6 +872,25 @@ impl ApiState {
             machine.fingerprint.trim_start_matches("sha256:"),
         );
         let machine_version = config_value(&machine_text, "state_machine_version")?;
+        let intake = FixtureIntake::new(archive.clone(), config.limits, fingerprints.clone())?;
+        let mut semantic_event_receipts = events
+            .iter()
+            .map(|event| (event.event_id.clone(), event.receipt_ids.len()))
+            .collect::<BTreeMap<_, _>>();
+        for event in load_intake_events(archive.root())? {
+            *semantic_event_receipts.entry(event.event_id).or_default() += event.receipt_ids.len();
+        }
+        let intake_activity = IntakeActivity {
+            stored_receipts: count_files_with_extension(archive.root(), "receipts", "json")?,
+            quarantined_receipts: count_files_with_extension(archive.root(), "quarantine", "json")?,
+            inbox_event_records: count_files_with_extension(
+                archive.root(),
+                "intake-inbox",
+                "mrevent",
+            )?,
+            semantic_event_receipts,
+            recent: Vec::new(),
+        };
         Ok(Self {
             events,
             fingerprints,
@@ -807,6 +905,8 @@ impl ApiState {
                 revision: 0,
                 audit: Vec::new(),
             })),
+            intake,
+            intake_activity: Arc::new(RwLock::new(intake_activity)),
             config_edits_enabled,
         })
     }
@@ -828,6 +928,9 @@ impl ApiState {
         if let Some(suffix) = path.strip_prefix("/v1/config/") {
             return self.route_config(method, suffix, query, body);
         }
+        if path == "/v1/intake" {
+            return self.route_intake(method, query, body);
+        }
         if method != "GET" {
             return HttpResponse::json(405, "{\"error\":\"read-only API; GET required\"}\n");
         }
@@ -844,6 +947,170 @@ impl ApiState {
             "/v1/state" | "/v1/explanation" | "/v1/fusion" => self.route_temporal(path, query),
             _ => HttpResponse::json(404, "{\"error\":\"not found\"}\n"),
         }
+    }
+
+    fn route_intake(&self, method: &str, query: &str, body: &str) -> HttpResponse {
+        if method == "GET" {
+            return match self.intake_activity.read() {
+                Ok(activity) => HttpResponse::json(
+                    200,
+                    &activity.summary_json(self.config_edits_enabled, self.events.len()),
+                ),
+                Err(_) => HttpResponse::error(500, "intake activity lock is poisoned"),
+            };
+        }
+        if method != "POST" {
+            return HttpResponse::error(405, "GET or POST is required for intake");
+        }
+        if !self.config_edits_enabled {
+            return HttpResponse::error(403, "intake is disabled on the public read-only service");
+        }
+        if body.is_empty() {
+            return HttpResponse::error(400, "intake payload is empty");
+        }
+        if body.len() > MAX_INTAKE_BYTES {
+            return HttpResponse::error(413, "intake payload exceeds the 1 MiB limit");
+        }
+        let parameters = match parse_query(query) {
+            Ok(parameters) => parameters,
+            Err(error) => return HttpResponse::error(400, &error.0),
+        };
+        let connector_id = match required_safe_identifier(&parameters, "connector_id") {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(400, &error.0),
+        };
+        let source_id = match required_safe_identifier(&parameters, "source_id") {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(400, &error.0),
+        };
+        let Some(source_url) = parameters.get("source_url") else {
+            return HttpResponse::error(400, "source_url is required");
+        };
+        if source_url.len() > 2_048 {
+            return HttpResponse::error(400, "source_url exceeds the 2,048 character limit");
+        }
+        let received_at_utc = match Timestamp::now_utc() {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        let counter = INTAKE_REQUEST_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let request_id = format!(
+            "ui-{}",
+            sha256_hex(&encode_fields(&[
+                received_at_utc.as_str(),
+                &counter.to_string(),
+                &std::process::id().to_string(),
+                connector_id,
+                source_id,
+                source_url,
+                body,
+            ]))
+        );
+        let request = IntakeRequest {
+            request_id,
+            connector_id: connector_id.to_owned(),
+            source_id: source_id.to_owned(),
+            source_url: source_url.to_owned(),
+            path: PathBuf::new(),
+            received_at_utc,
+        };
+        let outcome = match self.intake.ingest_bytes(&request, body.as_bytes()) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        self.record_intake(outcome)
+    }
+
+    fn record_intake(&self, outcome: IngestionOutcome) -> HttpResponse {
+        let mut activity = match self.intake_activity.write() {
+            Ok(value) => value,
+            Err(_) => return HttpResponse::error(500, "intake activity lock is poisoned"),
+        };
+        let semantic_duplicate_count = outcome
+            .events
+            .iter()
+            .filter(|event| {
+                activity
+                    .semantic_event_receipts
+                    .contains_key(&event.event_id)
+            })
+            .count();
+        for event in &outcome.events {
+            *activity
+                .semantic_event_receipts
+                .entry(event.event_id.clone())
+                .or_default() += 1;
+        }
+        activity.stored_receipts += 1;
+        activity.inbox_event_records += outcome.events.len();
+        if outcome.quarantined {
+            activity.quarantined_receipts += 1;
+        }
+        let status = if outcome.quarantined {
+            "quarantined"
+        } else {
+            "accepted"
+        };
+        let record = IntakeRecord {
+            status,
+            receipt_id: outcome.receipt.receipt_id.clone(),
+            received_at_utc: outcome.receipt.received_at_utc.clone(),
+            source_id: outcome.receipt.source_id.clone(),
+            knowledge_partition: format!(
+                "knowledge_date={}",
+                outcome.receipt.received_at_utc.date()
+            ),
+            raw_sha256: outcome.raw_object.sha256.clone(),
+            event_count: outcome.events.len(),
+            semantic_duplicate_count,
+        };
+        activity.recent.push(record.clone());
+        if activity.recent.len() > MAX_RECENT_INTAKES {
+            activity.recent.remove(0);
+        }
+        let event_ids = outcome
+            .events
+            .iter()
+            .map(|event| format!("\"{}\"", event.event_id))
+            .collect::<Vec<_>>()
+            .join(",");
+        let quality = outcome.quality_report.to_json();
+        let message = if outcome.quarantined {
+            "Raw bytes and receipt were preserved; the observation was quarantined and cannot enter replay."
+        } else {
+            "Receipt, raw bytes, quality evidence, semantic reports, and canonical inbox records were stored. The sealed replay is unchanged pending review and publish."
+        };
+        HttpResponse::json(
+            201,
+            &format!(
+                concat!(
+                    "{{\"status\":\"{}\",\"fictional\":true,\"receipt\":{},",
+                    "\"storage\":{{\"knowledge_partition\":\"{}\",",
+                    "\"raw_uri\":\"{}\",\"raw_sha256\":\"{}\",\"byte_length\":{}}},",
+                    "\"quality\":{},\"semantics\":{{\"conforms\":{},",
+                    "\"report_count\":{},\"event_ids\":[{}]}},",
+                    "\"deduplication\":{{\"semantic_duplicate_count\":{},",
+                    "\"new_semantic_event_count\":{}}},",
+                    "\"sealed_replay_updated\":false,\"message\":\"{}\"}}\n"
+                ),
+                status,
+                outcome.receipt.to_json().trim(),
+                record.knowledge_partition,
+                json_escape(&outcome.raw_object.uri()),
+                outcome.raw_object.sha256,
+                outcome.raw_object.byte_length,
+                quality.trim(),
+                !outcome.quarantined,
+                outcome.semantic_reports.len(),
+                event_ids,
+                semantic_duplicate_count,
+                outcome
+                    .events
+                    .len()
+                    .saturating_sub(semantic_duplicate_count),
+                message
+            ),
+        )
     }
 
     fn route_config(&self, method: &str, suffix: &str, query: &str, body: &str) -> HttpResponse {
@@ -1101,6 +1368,72 @@ impl ApiState {
     }
 }
 
+fn required_safe_identifier<'a>(
+    parameters: &'a BTreeMap<String, String>,
+    key: &str,
+) -> Result<&'a str, DomainError> {
+    let value = parameters
+        .get(key)
+        .ok_or_else(|| DomainError(format!("{key} is required")))?;
+    if value.is_empty()
+        || value.len() > 64
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        return Err(DomainError(format!(
+            "{key} must use 1-64 letters, numbers, hyphens, or underscores"
+        )));
+    }
+    Ok(value)
+}
+
+fn count_files_with_extension(
+    archive_root: &Path,
+    relative_root: &str,
+    extension: &str,
+) -> Result<usize, DomainError> {
+    fn visit(path: &Path, extension: &str, count: &mut usize) -> Result<(), DomainError> {
+        if !path.exists() {
+            return Ok(());
+        }
+        for entry in fs::read_dir(path)? {
+            let entry = entry?;
+            if entry.file_type()?.is_dir() {
+                visit(&entry.path(), extension, count)?;
+            } else if entry.path().extension().and_then(|value| value.to_str()) == Some(extension) {
+                *count += 1;
+            }
+        }
+        Ok(())
+    }
+
+    let mut count = 0;
+    visit(&archive_root.join(relative_root), extension, &mut count)?;
+    Ok(count)
+}
+
+fn load_intake_events(archive_root: &Path) -> Result<Vec<CanonicalEvent>, DomainError> {
+    fn visit(path: &Path, events: &mut Vec<CanonicalEvent>) -> Result<(), DomainError> {
+        if !path.exists() {
+            return Ok(());
+        }
+        for entry in fs::read_dir(path)? {
+            let entry = entry?;
+            if entry.file_type()?.is_dir() {
+                visit(&entry.path(), events)?;
+            } else if entry.path().extension().and_then(|value| value.to_str()) == Some("mrevent") {
+                events.push(CanonicalEvent::from_record(&fs::read(entry.path())?)?);
+            }
+        }
+        Ok(())
+    }
+
+    let mut events = Vec::new();
+    visit(&archive_root.join("intake-inbox"), &mut events)?;
+    Ok(events)
+}
+
 fn config_value(text: &str, key: &str) -> Result<String, DomainError> {
     let values = text
         .lines()
@@ -1311,16 +1644,21 @@ fn handle_connection(stream: &mut TcpStream, state: &ApiState) -> Result<(), Dom
         }
     }
     let content_length = content_length.unwrap_or(0);
-    if content_length > MAX_CONFIG_BYTES {
+    let body_limit = if target.starts_with("/v1/intake") {
+        MAX_INTAKE_BYTES
+    } else {
+        MAX_CONFIG_BYTES
+    };
+    if content_length > body_limit {
         return write_http(
             stream,
-            &HttpResponse::error(413, "configuration exceeds the 16 KiB limit"),
+            &HttpResponse::error(413, "request body exceeds the endpoint limit"),
         );
     }
     if content_length > 0 && !content_type_is_text {
         return write_http(
             stream,
-            &HttpResponse::error(400, "configuration requests require text/plain"),
+            &HttpResponse::error(400, "request body must use text/plain"),
         );
     }
     let expected_length = header_end + content_length;
@@ -1340,6 +1678,7 @@ fn handle_connection(stream: &mut TcpStream, state: &ApiState) -> Result<(), Dom
 fn write_http(stream: &mut TcpStream, response: &HttpResponse) -> Result<(), DomainError> {
     let reason = match response.status {
         200 => "OK",
+        201 => "Created",
         400 => "Bad Request",
         403 => "Forbidden",
         404 => "Not Found",

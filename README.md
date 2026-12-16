@@ -50,6 +50,14 @@ summary, evidence, source arbitration, then fingerprints and audit details. If
 the Rust API is unavailable, it uses a clearly labeled committed fictional
 snapshot.
 
+The **Bring in data** flow exercises the actual receipt-first Rust intake path
+without terminal work. It currently accepts only clearly labeled fictional
+observations from non-resolving sources. The server timestamps the receipt,
+stores raw bytes before parsing, runs bounded data-quality and semantic checks,
+quarantines failures, records semantic duplicates, and writes accepted records
+to a UTC-partitioned intake inbox. The sealed replay remains unchanged until a
+future explicit review-and-publish step.
+
 The public-safe server is read-only. For a local, fictional development session
 only, configuration editing can be enabled explicitly:
 
@@ -62,6 +70,15 @@ parsed and exercised against the full fictional event tape, activation requires
 the reviewed base fingerprint, and the session exposes its config audit. Changes
 are memory-only and restart restores the committed files; this is intentional
 until authenticated, durable config promotion is implemented.
+
+The always-on target separates a public read-only showcase from a private
+ingestion/admin plane. Connector configuration stores only projected-file
+secret references; secret values stay in the deployment secret manager and are
+never returned by the API, committed, logged, or stored in the archive. See
+[the secret boundary](docs/architecture/always-on-secrets.md). Alpaca SIP is the
+first planned real-time market-data connector, but remains disabled until a
+private deployment, entitlement, gap-recovery tests, and projected secrets
+exist. This does not add broker or order-execution capability.
 
 Validation:
 

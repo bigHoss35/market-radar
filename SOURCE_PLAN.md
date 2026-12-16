@@ -11,6 +11,16 @@
 | X / Stocktwits / Reddit | public attention, official issuer posts, rumor detection | later: authorized APIs/licensed access only; check pricing and terms before enabling |
 | Earnings transcripts / consensus | guidance, change versus expectations | later: obtain licensed sources; distinguish consensus from actual |
 
+For v2, the first always-on market connector target is Alpaca's real-time SIP
+WebSocket. Its adapter contract must preserve the provider/exchange timestamp,
+server receipt timestamp, sequence or message identity, reconnect/gap markers,
+raw fingerprint and feed entitlement. Polling is not a substitute for the
+stream. Direct Nasdaq ITCH, NYSE Pillar and Cboe PITCH feeds remain a later
+low-latency tier because they require exchange-by-exchange licensing,
+infrastructure and recovery logic. Connector credentials are resolved only
+through projected secret references; `config/v2-connectors.conf` keeps the
+connector disabled until the private deployment is ready.
+
 Official references:
 - https://docs.alpaca.markets/us/docs/paper-trading
 - https://docs.alpaca.markets/us/reference/stocksnapshots-1

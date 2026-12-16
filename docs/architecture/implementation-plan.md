@@ -50,6 +50,7 @@ crates/archive      local object store, receipts, manifests, verification
 crates/intake       connector/parser lifecycle, quarantine and checkpoints
 crates/fusion       per-field source arbitration and conflict lineage
 crates/replay       event tape, state reducers, checkpoints and time travel
+crates/secrets      projected secret references, redaction and memory clearing
 crates/simulation   clock, scenario, policy, execution model and recorder
 crates/api          orchestration and read-only HTTP boundary
 ```
@@ -57,6 +58,12 @@ crates/api          orchestration and read-only HTTP boundary
 The first connector reads a fictional local/API fixture and proves the complete
 path: receipt → raw archive → parse → canonical event → SHACL/control checks →
 event tape → semantic state → explanation → simulation → audit bundle.
+
+The guided UI now sends fictional observations through the same path into a
+UTC-partitioned intake inbox. Accepted inbox records do not mutate the sealed
+event tape; review-and-publish remains a separate phase. The next connector is
+an Alpaca SIP WebSocket adapter using the same envelope and projected-secret
+boundary, with no broker/order capability.
 
 Exit evidence: repeated runs produce identical manifests/state/results; restore
 into a clean directory reproduces the same closing fingerprint; hostile input
