@@ -1,0 +1,24 @@
+PREFIX ex: <https://example.org/market-radar/demo/>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+# Why the fictional, unsubmitted paper intent exists.
+SELECT ?intent ?decision ?basis ?riskAssessment ?riskEvidence ?authorization
+       ?mode ?side ?orderType ?quantity ?limitPrice
+WHERE {
+  VALUES ?intent { ex:PaperIntent }
+  GRAPH ?intentGraph {
+    ?intent a mr:PaperOrderIntent ;
+      mr:basedOn ?decision ;
+      mr:hasRiskAssessment ?riskAssessment ;
+      mr:hasAuthorization ?authorization ;
+      mr:executionMode ?mode ;
+      mr:orderSide ?side ;
+      mr:orderType ?orderType ;
+      mr:quantity ?quantity ;
+      mr:limitPrice ?limitPrice .
+  }
+  GRAPH ?decisionGraph { ?decision mr:basedOn ?basis }
+  GRAPH ?riskGraph { ?riskAssessment mr:supportedBy ?riskEvidence }
+}
+ORDER BY ?basis ?riskEvidence

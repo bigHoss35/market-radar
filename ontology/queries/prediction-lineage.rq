@@ -1,0 +1,25 @@
+PREFIX ex: <https://example.org/market-radar/demo/>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?prediction ?target ?asOf ?horizon ?value ?status ?activity
+       ?model ?modelFingerprint ?dataset ?datasetFingerprint ?input
+WHERE {
+  VALUES ?prediction { ex:ReturnPrediction }
+  GRAPH ?predictionGraph {
+    ?prediction mr:predictionTarget ?target ;
+      mr:asOfTime ?asOf ;
+      mr:predictionHorizon ?horizon ;
+      mr:predictionValue ?value ;
+      mr:verificationStatus ?status ;
+      prov:wasGeneratedBy ?activity .
+  }
+  GRAPH ?activityGraph {
+    ?activity mr:usedModel ?model ;
+      mr:usedDataset ?dataset ;
+      prov:used ?input .
+  }
+  GRAPH ?modelGraph { ?model mr:fingerprint ?modelFingerprint }
+  GRAPH ?datasetGraph { ?dataset mr:fingerprint ?datasetFingerprint }
+}
+ORDER BY ?input

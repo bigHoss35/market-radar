@@ -1,0 +1,13 @@
+PREFIX mr: <https://example.org/market-radar/core#>
+
+SELECT ?claim ?claimType ?entity ?knownAt ?evidence
+WHERE {
+  GRAPH ?claimGraph {
+    ?claim a ?claimType ;
+      mr:verificationStatus mr:Unverified ;
+      mr:aboutEntity ?entity ;
+      mr:firstSeenAt ?knownAt .
+    OPTIONAL { ?claim mr:supportedBy ?evidence }
+  }
+}
+ORDER BY ?knownAt ?claim ?evidence

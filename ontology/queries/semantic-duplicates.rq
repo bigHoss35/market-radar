@@ -1,0 +1,16 @@
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+# Multiple immutable receipts may specialize the same canonical source artifact.
+SELECT ?canonicalArtifact (COUNT(DISTINCT ?receipt) AS ?receiptCount)
+       (MIN(?receivedAt) AS ?firstReceipt) (MAX(?receivedAt) AS ?lastReceipt)
+WHERE {
+  GRAPH ?receiptGraph {
+    ?receipt a mr:FetchReceipt ;
+      prov:specializationOf ?canonicalArtifact ;
+      mr:receivedAt ?receivedAt .
+  }
+}
+GROUP BY ?canonicalArtifact
+HAVING (COUNT(DISTINCT ?receipt) > 1)
+ORDER BY DESC(?receiptCount)

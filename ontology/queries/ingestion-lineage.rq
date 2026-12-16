@@ -1,0 +1,26 @@
+PREFIX ex: <https://example.org/market-radar/demo/>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?observation ?parserActivity ?parser ?sourceArtifact ?receipt
+       ?receivedAt ?retrieval ?connector ?configuration ?code
+WHERE {
+  VALUES ?observation { ex:FilingObservation }
+  GRAPH ?observationGraph {
+    ?observation mr:obtainedFrom ?sourceArtifact ;
+      prov:wasGeneratedBy ?parserActivity .
+  }
+  GRAPH ?parseGraph {
+    ?parserActivity mr:usedParser ?parser ;
+      mr:usedConfiguration ?configuration ;
+      mr:usedCode ?code .
+  }
+  GRAPH ?receiptGraph {
+    ?receipt a mr:FetchReceipt ;
+      prov:specializationOf ?sourceArtifact ;
+      prov:wasGeneratedBy ?retrieval ;
+      mr:receivedAt ?receivedAt .
+  }
+  GRAPH ?retrievalGraph { ?retrieval mr:usedConnector ?connector }
+}
+ORDER BY ?receivedAt

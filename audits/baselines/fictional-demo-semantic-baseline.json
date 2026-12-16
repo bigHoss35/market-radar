@@ -1,0 +1,43 @@
+{
+  "baseline_version": "1.0.0",
+  "created_at_utc": "2026-12-16T00:00:00Z",
+  "fictional": true,
+  "validator": {
+    "rdflib": "7.6.0",
+    "pyshacl": "0.40.2",
+    "inference": "rdfs",
+    "allow_warnings": true
+  },
+  "artifact_sha256": {
+    "ontology/market-radar-core.ttl": "3bbf07699a2f0c52ef039f2a66368e42918e7556182e481bf5daad695a811630",
+    "ontology/market-radar-shapes.ttl": "1360b0c9328dbe44bcf7e133c3039a04cc788610191362fc27d0cdf8d816b4c8",
+    "ontology/market-radar-ui.ttl": "9891219c52cb0f38074746809f281810a49983527b3f134bb4c351840516dc85",
+    "ontology/examples/fictional-demo.trig": "faf69fdc20046f1026f3f635da2c846e2b2a8e2b6449842da7940bf8f6133d53"
+  },
+  "graph_counts": {
+    "core_triples": 1343,
+    "shape_triples": 751,
+    "ui_triples": 257,
+    "fictional_data_quads": 737
+  },
+  "shacl_conforms": true,
+  "query_row_counts": {
+    "config-impact.rq": 26,
+    "day-replay.rq": 22,
+    "explanation-lineage.rq": 4,
+    "ingestion-lineage.rq": 1,
+    "prediction-lineage.rq": 2,
+    "reproduce-computation.rq": 9,
+    "semantic-duplicates.rq": 1,
+    "simulation-reproducibility.rq": 1,
+    "state-at-time.rq": 1,
+    "state-transition-history.rq": 3,
+    "unverified-claims.rq": 6,
+    "why-action.rq": 6,
+    "why-believed.rq": 3
+  },
+  "limitations": [
+    "The dataset is fictional and does not establish correctness on real sources.",
+    "xsd:dateTimeStamp cross-field ordering is enforced outside pySHACL because the pinned RDFLib stack does not compare that datatype reliably."
+  ]
+}

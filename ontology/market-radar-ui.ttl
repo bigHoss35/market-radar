@@ -1,0 +1,336 @@
+@prefix ui: <https://example.org/market-radar/ui#> .
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix mrs: <https://example.org/market-radar/shapes#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/ui>
+    a owl:Ontology ;
+    rdfs:label "Market Radar UI metadata ontology"@en ;
+    owl:versionInfo "0.1.0-conceptual" ;
+    owl:imports
+        <https://example.org/market-radar/core>,
+        <https://example.org/market-radar/shapes> .
+
+# SHACL remains the source of validation truth. This graph adds presentation
+# hints that a UI may honor without changing domain semantics.
+
+ui:FormDefinition a owl:Class ;
+    rdfs:label "form definition"@en .
+
+ui:SectionDefinition a owl:Class ;
+    rdfs:label "section definition"@en .
+
+ui:FieldDefinition a owl:Class ;
+    rdfs:label "field definition"@en .
+
+ui:Widget a owl:Class ;
+    rdfs:label "widget"@en .
+
+ui:ViewDefinition a owl:Class ;
+    rdfs:label "view definition"@en .
+
+ui:TimelineDefinition a owl:Class ;
+    rdfs:subClassOf ui:ViewDefinition ;
+    rdfs:label "timeline definition"@en .
+
+ui:forShape a owl:ObjectProperty ;
+    rdfs:domain ui:FormDefinition ;
+    rdfs:range sh:NodeShape ;
+    rdfs:label "for shape"@en .
+
+ui:hasSection a owl:ObjectProperty ;
+    rdfs:domain ui:FormDefinition ;
+    rdfs:range ui:SectionDefinition ;
+    rdfs:label "has section"@en .
+
+ui:hasField a owl:ObjectProperty ;
+    rdfs:range ui:FieldDefinition ;
+    rdfs:label "has field"@en .
+
+ui:path a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ui:FieldDefinition ;
+    rdfs:range rdf:Property ;
+    rdfs:label "path"@en .
+
+ui:widget a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ui:FieldDefinition ;
+    rdfs:range ui:Widget ;
+    rdfs:label "widget"@en .
+
+ui:label a owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "label"@en .
+
+ui:helpText a owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "help text"@en .
+
+ui:order a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:integer ;
+    rdfs:label "display order"@en .
+
+ui:readOnly a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ui:FieldDefinition ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "read only"@en .
+
+ui:secretReferenceOnly a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ui:FieldDefinition ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "secret reference only"@en .
+
+ui:projectionKey a owl:DatatypeProperty ;
+    rdfs:domain ui:ViewDefinition ;
+    rdfs:range xsd:string ;
+    rdfs:label "projection key"@en .
+
+ui:primaryTimePath a owl:ObjectProperty ;
+    rdfs:domain ui:TimelineDefinition ;
+    rdfs:range rdf:Property ;
+    rdfs:label "primary time path"@en .
+
+ui:secondaryTimePath a owl:ObjectProperty ;
+    rdfs:domain ui:TimelineDefinition ;
+    rdfs:range rdf:Property ;
+    rdfs:label "secondary time path"@en .
+
+ui:evidencePath a owl:ObjectProperty ;
+    rdfs:domain ui:ViewDefinition ;
+    rdfs:range rdf:Property ;
+    rdfs:label "evidence path"@en .
+
+ui:TextInput a owl:NamedIndividual, ui:Widget ;
+    rdfs:label "text input"@en .
+
+ui:UriInput a owl:NamedIndividual, ui:Widget ;
+    rdfs:label "URI input"@en .
+
+ui:NumberInput a owl:NamedIndividual, ui:Widget ;
+    rdfs:label "number input"@en .
+
+ui:Toggle a owl:NamedIndividual, ui:Widget ;
+    rdfs:label "toggle"@en .
+
+ui:Select a owl:NamedIndividual, ui:Widget ;
+    rdfs:label "select"@en .
+
+ui:DateTimeInput a owl:NamedIndividual, ui:Widget ;
+    rdfs:label "date and time input"@en .
+
+ui:SecretReferencePicker a owl:NamedIndividual, ui:Widget ;
+    rdfs:label "secret reference picker"@en .
+
+ui:EvidenceGraph a owl:NamedIndividual, ui:Widget ;
+    rdfs:label "evidence graph"@en .
+
+ui:FingerprintLink a owl:NamedIndividual, ui:Widget ;
+    rdfs:label "fingerprint link"@en .
+
+ui:TimelinePlayer a owl:NamedIndividual, ui:Widget ;
+    rdfs:label "timeline player"@en .
+
+ui:QuestionBar a owl:NamedIndividual, ui:Widget ;
+    rdfs:label "natural-language question bar"@en .
+
+#################################################################
+# Connector configuration form
+#################################################################
+
+ui:ConnectorForm
+    a ui:FormDefinition ;
+    ui:label "Source connector" ;
+    ui:helpText "Configure retrieval without storing credentials. Authentication values remain in an external secret store." ;
+    ui:forShape mrs:ConnectorDefinitionShape ;
+    ui:hasSection ui:ConnectorIdentitySection, ui:ConnectorRuntimeSection .
+
+ui:ConnectorIdentitySection
+    a ui:SectionDefinition ;
+    ui:label "Connector identity" ;
+    ui:order 10 ;
+    ui:hasField ui:ConnectorVersionField, ui:ConnectorFingerprintField .
+
+ui:ConnectorRuntimeSection
+    a ui:SectionDefinition ;
+    ui:label "Retrieval policy" ;
+    ui:order 20 ;
+    ui:hasField
+        ui:ConnectorEndpointField,
+        ui:ConnectorScheduleField,
+        ui:ConnectorRateLimitField,
+        ui:ConnectorRetryLimitField,
+        ui:ConnectorEnabledField,
+        ui:ConnectorAuthReferenceField .
+
+ui:ConnectorVersionField
+    a ui:FieldDefinition ;
+    ui:path mr:versionIdentifier ;
+    ui:widget ui:TextInput ;
+    ui:label "Connector version" ;
+    ui:order 10 .
+
+ui:ConnectorFingerprintField
+    a ui:FieldDefinition ;
+    ui:path mr:fingerprint ;
+    ui:widget ui:FingerprintLink ;
+    ui:label "Content fingerprint" ;
+    ui:readOnly true ;
+    ui:order 20 .
+
+ui:ConnectorEndpointField
+    a ui:FieldDefinition ;
+    ui:path mr:endpointTemplate ;
+    ui:widget ui:UriInput ;
+    ui:label "Endpoint template" ;
+    ui:helpText "Do not include credentials or signed query parameters." ;
+    ui:order 10 .
+
+ui:ConnectorScheduleField
+    a ui:FieldDefinition ;
+    ui:path mr:scheduleExpression ;
+    ui:widget ui:TextInput ;
+    ui:label "Schedule" ;
+    ui:order 20 .
+
+ui:ConnectorRateLimitField
+    a ui:FieldDefinition ;
+    ui:path mr:rateLimitPerMinute ;
+    ui:widget ui:NumberInput ;
+    ui:label "Maximum requests per minute" ;
+    ui:order 30 .
+
+ui:ConnectorRetryLimitField
+    a ui:FieldDefinition ;
+    ui:path mr:retryLimit ;
+    ui:widget ui:NumberInput ;
+    ui:label "Retry limit" ;
+    ui:order 40 .
+
+ui:ConnectorEnabledField
+    a ui:FieldDefinition ;
+    ui:path mr:enabled ;
+    ui:widget ui:Toggle ;
+    ui:label "Enabled" ;
+    ui:order 50 .
+
+ui:ConnectorAuthReferenceField
+    a ui:FieldDefinition ;
+    ui:path mr:authenticationReference ;
+    ui:widget ui:SecretReferencePicker ;
+    ui:label "Authentication reference" ;
+    ui:helpText "Stores an opaque secret identifier, never a secret value." ;
+    ui:secretReferenceOnly true ;
+    ui:order 60 .
+
+#################################################################
+# State and evidence inspector
+#################################################################
+
+ui:StateAssessmentInspector
+    a ui:FormDefinition ;
+    ui:label "Semantic state explanation" ;
+    ui:forShape mrs:StateAssessmentShape ;
+    ui:hasSection ui:StateIdentitySection, ui:StateTimeSection, ui:StateEvidenceSection .
+
+ui:StateIdentitySection
+    a ui:SectionDefinition ;
+    ui:label "State" ;
+    ui:order 10 ;
+    ui:hasField ui:StateEntityField, ui:StateValueField .
+
+ui:StateTimeSection
+    a ui:SectionDefinition ;
+    ui:label "Time" ;
+    ui:order 20 ;
+    ui:hasField ui:StateValidFromField, ui:StateValidToField, ui:StateKnownAtField .
+
+ui:StateEvidenceSection
+    a ui:SectionDefinition ;
+    ui:label "Evidence and computation" ;
+    ui:order 30 ;
+    ui:hasField ui:StateEvidenceField, ui:StateActivityField .
+
+ui:StateEntityField
+    a ui:FieldDefinition ;
+    ui:path mr:stateOf ;
+    ui:widget ui:TextInput ;
+    ui:label "Entity" ;
+    ui:readOnly true ;
+    ui:order 10 .
+
+ui:StateValueField
+    a ui:FieldDefinition ;
+    ui:path mr:assertsState ;
+    ui:widget ui:Select ;
+    ui:label "Semantic state" ;
+    ui:readOnly true ;
+    ui:order 20 .
+
+ui:StateValidFromField
+    a ui:FieldDefinition ;
+    ui:path mr:validFrom ;
+    ui:widget ui:DateTimeInput ;
+    ui:label "Valid from" ;
+    ui:readOnly true ;
+    ui:order 10 .
+
+ui:StateValidToField
+    a ui:FieldDefinition ;
+    ui:path mr:validTo ;
+    ui:widget ui:DateTimeInput ;
+    ui:label "Valid to" ;
+    ui:readOnly true ;
+    ui:order 20 .
+
+ui:StateKnownAtField
+    a ui:FieldDefinition ;
+    ui:path mr:firstSeenAt ;
+    ui:widget ui:DateTimeInput ;
+    ui:label "Known at" ;
+    ui:readOnly true ;
+    ui:order 30 .
+
+ui:StateEvidenceField
+    a ui:FieldDefinition ;
+    ui:path mr:supportedBy ;
+    ui:widget ui:EvidenceGraph ;
+    ui:label "Supporting evidence" ;
+    ui:readOnly true ;
+    ui:order 10 .
+
+ui:StateActivityField
+    a ui:FieldDefinition ;
+    ui:path <http://www.w3.org/ns/prov#wasGeneratedBy> ;
+    ui:widget ui:EvidenceGraph ;
+    ui:label "Generating activity" ;
+    ui:readOnly true ;
+    ui:order 20 .
+
+#################################################################
+# Paper order form and replay timeline
+#################################################################
+
+ui:PaperOrderIntentForm
+    a ui:FormDefinition ;
+    ui:label "Paper-order intent" ;
+    ui:helpText "Current operational profile permits paper execution only." ;
+    ui:forShape mrs:PaperOrderIntentShape .
+
+ui:MarketDayTimeline
+    a ui:TimelineDefinition ;
+    ui:label "Market-day replay" ;
+    ui:projectionKey "market-day-timeline-v1" ;
+    ui:primaryTimePath mr:firstSeenAt ;
+    ui:secondaryTimePath mr:occurredAt, mr:publishedAt, mr:computedAt, mr:validFrom ;
+    ui:evidencePath mr:supportedBy, mr:obtainedFrom ;
+    ui:helpText "Replay advances by knowledge time while displaying occurrence, publication, computation, and validity time separately." .
+
+ui:ExplanationView
+    a ui:ViewDefinition ;
+    ui:label "Question and evidence" ;
+    ui:projectionKey "structured-explanation-v1" ;
+    ui:evidencePath mr:citesEvidence, mr:supportedBy ;
+    ui:helpText "Shows the interpreted intent, read-only query plan, time scope, answer, cited evidence, lineage, and limitations." .

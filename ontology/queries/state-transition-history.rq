@@ -1,0 +1,24 @@
+PREFIX ex: <https://example.org/market-radar/demo/>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?transition ?priorState ?resultingState ?rule ?input
+       ?configuration ?code ?ontology ?shapeSet
+WHERE {
+  GRAPH ?transitionGraph {
+    ?transition a mr:StateTransitionActivity ;
+      mr:previousAssessment ?prior ;
+      mr:resultingAssessment ?result ;
+      mr:appliedRule ?rule ;
+      prov:used ?input ;
+      mr:usedConfiguration ?configuration ;
+      mr:usedCode ?code ;
+      mr:usedOntology ?ontology ;
+      mr:usedShapeSet ?shapeSet .
+  }
+  GRAPH ?stateGraph {
+    ?prior mr:stateOf ex:FictionalListing ; mr:assertsState ?priorState .
+    ?result mr:stateOf ex:FictionalListing ; mr:assertsState ?resultingState .
+  }
+}
+ORDER BY ?transition ?input

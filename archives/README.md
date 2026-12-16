@@ -1,0 +1,13 @@
+# Archive contract
+
+This Git folder contains archive schemas, tiny fictional fixtures, and example
+manifests. It must never contain production raw data, credentials, licensed
+audio, private social data, generated time-series partitions, or model datasets.
+
+Operational archives live in local or S3-compatible object storage and are
+described by immutable manifests. See
+`docs/architecture/archive-and-audit.md`.
+
+- `manifests/` contains committed schemas and fictional examples.
+- `fixtures/` contains only small, explicitly fictional replay fixtures.
+- `generated/` is ignored and may be used for disposable local output.

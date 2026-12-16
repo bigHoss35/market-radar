@@ -1,0 +1,145 @@
+# Market Radar ontology-first v2
+
+This directory is the conceptual foundation for Market Radar v2. It is
+side-by-side with the working Python v0.2 application; it does not replace or
+modify the current runtime.
+
+All example organizations, sources, observations, prices, predictions,
+decisions, and order intents are fictional. Research priority and prediction
+outputs are not recommendations, estimates of profit, or authorization to
+trade. The current operational model contains paper execution only.
+
+## Files
+
+- `market-radar-core.ttl` — OWL 2 DL domain meaning and relationships.
+- `market-radar-shapes.ttl` — SHACL Core operational constraints.
+- `market-radar-ui.ttl` — UI forms, fields, widgets, and timeline hints that
+  reference SHACL shapes without changing domain semantics.
+- `docs/competency-questions.md` — semantic acceptance criteria.
+- `examples/fictional-demo.trig` — fictional named graphs covering intake,
+  evidence, state, prediction, decision, simulation, and paper-only intent.
+- `queries/*.rq` — executable SPARQL representatives of the competency
+  questions.
+
+The namespace `https://example.org/market-radar/` is deliberately provisional.
+Replace it with an owned, persistent HTTPS namespace before publishing a stable
+ontology release.
+
+## Design commitments
+
+1. Observations, claims, semantic states, decisions, and actions are different
+   resources.
+2. Occurrence, publication, receipt/first-seen, computation, and validity time
+   remain distinct.
+3. A replay at knowledge time K cannot use evidence first seen after K.
+4. Raw source artifacts and every fetch receipt are immutable. Semantic
+   canonicalization never deletes receipts.
+5. Every derived output identifies its generating activity and the exact code,
+   configuration, ontology, shape set, runtime, data, rule, and model artifacts
+   used when applicable.
+6. Fingerprints are lowercase SHA-256 identifiers. Secret values never enter
+   graphs, logs, manifests, configuration snapshots, or examples.
+7. Predictions begin as unverified derived claims. Evaluation and promotion are
+   separate, provenance-bearing activities.
+8. Simulation defaults to a knowledge-time clock and deterministic seed so
+   historical evaluation cannot silently look ahead.
+9. SHACL supplies closed-world operational validation. OWL remains an
+   open-world semantic model and is not used to execute arbitrary numeric rules,
+   machine learning, or state-machine code.
+10. UI projections and forms are rebuildable views over the semantic contract,
+    not the authoritative record.
+
+## Why OWL and SHACL are separate
+
+OWL says what a `StateAssessment`, `Observation`, or `Listing` means and which
+relationships are logically valid. OWL follows the open-world assumption: the
+absence of a value does not prove that the value does not exist.
+
+SHACL validates concrete records under operational expectations. For example,
+the OWL model says a state assessment relates an entity and a semantic state;
+the SHACL shape requires exactly one of each, a generating activity, valid time,
+and lineage. UI forms read the same shapes for cardinality, datatype, range, and
+constraint information, then add presentation hints from `market-radar-ui.ttl`.
+
+## Guided Protégé walkthrough
+
+1. Install a current Protégé Desktop release from the official Protégé project.
+2. Open `ontology/market-radar-core.ttl`.
+3. In **Active Ontology**, inspect the ontology IRI, version IRI, and imports for
+   PROV-O, SKOS, and OWL-Time. If imports cannot be downloaded, configure a local
+   catalog or work offline; do not remove the imports from the source model.
+4. Open **Entities → Classes** and expand these branches:
+   - `DomainEntity` for issuers, securities, listings, venues, and events.
+   - `InformationArtifact` for sources, observations, claims, configurations,
+     models, simulations, tests, audits, and manifests.
+   - `prov:Activity` for ingestion, computation, state transition, inference,
+     decision, execution, testing, and audit activities.
+5. Select `Observation` and `Claim`. Confirm that they are disjoint and that
+   `ResearchPriorityClaim`, `PredictionClaim`, and `StateAssessment` are derived
+   claims rather than observations.
+6. Select `Listing`. In the description pane, inspect its qualified cardinality
+   restrictions: one `listingOf` security and one `listedOn` market venue.
+7. Select `StateAssessment`. Confirm its restrictions for one `stateOf` entity,
+   one `assertsState`, and one generating `StateAssessmentActivity`.
+8. Select `PaperOrderIntent`. Confirm the OWL `hasValue` restriction requiring
+   `PaperExecutionMode`. There is no live execution individual or endpoint in
+   this conceptual release.
+9. Select `PredictionClaim`. Read its definition: a time-bounded model output is
+   not automatically a fact, recommendation, or authorization.
+10. Select `SimulationScenario` and the `KnowledgeTimeClock` individual. Confirm
+    that simulation time is explicitly modeled rather than inferred from event
+    timestamps.
+11. Run **Reasoner → HermiT → Start reasoner**. Inspect inferred hierarchies and
+    confirm that the ontology remains consistent. HermiT checks OWL semantics;
+    it does not run SHACL constraints.
+12. Open `market-radar-shapes.ttl` separately to inspect operational constraints.
+    Protégé can display the RDF resources, but use a SHACL engine for validation.
+13. Inspect `examples/fictional-demo.trig` in an RDF dataset tool that preserves
+    named graphs. TriG separates configuration, identity, sources, ingestion,
+    derived knowledge, and simulation/audit evidence.
+
+## Acceptance workflow
+
+The repository's standard-library tests check that required ontology artifacts
+exist, contain the expected safety boundaries, expose all query files, and keep
+the v0.2 test suite passing. A full ontology CI job should additionally:
+
+1. Parse every Turtle, TriG, and SPARQL file.
+2. Run an OWL 2 DL profile and consistency check.
+3. Validate the fictional dataset against `market-radar-shapes.ttl` with RDFS
+   subclass inference enabled.
+4. Execute every query and compare selected results with committed golden
+   expectations.
+5. Verify canonical RDF fingerprints and namespace/version invariants.
+6. Reject credentials, secret-like values, non-fictional demo endpoints, and
+   non-paper execution concepts.
+
+No RDF library is added to the Python v0.2 application. CI validation tools are
+build-time tooling and should run in pinned containers with recorded digests.
+
+## Storage and replay boundary
+
+The ontology governs storage without requiring all high-volume samples to be RDF.
+Raw bytes remain content-addressed in object storage. Canonical event tapes,
+features, and time series may use columnar files. Every partition and file has an
+RDF-described manifest, schema, fingerprint, time coverage, source lineage, and
+configuration. RDF/SPARQL provides the semantic and explanatory index; manifests
+connect that index to immutable physical artifacts.
+
+A day replay starts from a fingerprinted checkpoint and applies ordered deltas.
+The same canonical event tape is the input contract for Rust simulation and
+Python model training, with knowledge-time release fields preserved to prevent
+look-ahead leakage.
+
+## Next review gates
+
+Before implementation commits to a graph database, object-store vendor, Rust RDF
+library, ML framework, or frontend form library, review:
+
+- Competency-question coverage and missing domain concepts.
+- Cardinalities and constraints that may be too strict or too weak.
+- Point-in-time identity and correction semantics.
+- Prediction targets, horizons, evaluation protocols, and leakage controls.
+- Simulation clock, event ordering, and deterministic replay semantics.
+- Archive retention, licensing, audit, and public-demo policy.
+- SHACL-to-UI mapping and natural-language explanation boundaries.

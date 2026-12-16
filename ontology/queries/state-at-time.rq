@@ -1,0 +1,28 @@
+PREFIX ex: <https://example.org/market-radar/demo/>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+# State valid at 14:34 UTC using only information known by 14:34 UTC.
+SELECT ?assessment ?state ?validFrom ?validTo ?knownAt ?activity
+WHERE {
+  VALUES (?entity ?validAt ?knownBy) {
+    (ex:FictionalListing "2026-12-16T14:34:00Z"
+                           "2026-12-16T14:34:00Z")
+  }
+  GRAPH ?stateGraph {
+    ?assessment a mr:StateAssessment ;
+      mr:stateOf ?entity ;
+      mr:assertsState ?state ;
+      mr:validFrom ?validFrom ;
+      mr:firstSeenAt ?knownAt ;
+      prov:wasGeneratedBy ?activity .
+    OPTIONAL { ?assessment mr:validTo ?validTo }
+  }
+  # The fixture guarantees canonical UTC lexical form. Production query adapters
+  # bind native timestamp values supported by the selected SPARQL engine.
+  FILTER (STR(?validFrom) <= ?validAt)
+  FILTER (!BOUND(?validTo) || ?validAt < STR(?validTo))
+  FILTER (STR(?knownAt) <= ?knownBy)
+}
+ORDER BY DESC(?validFrom)
+LIMIT 1

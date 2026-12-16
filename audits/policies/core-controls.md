@@ -1,0 +1,18 @@
+# Core audit controls
+
+1. No credential or secret value appears in source, Git history, logs, SQLite,
+   RDF, manifests, fixtures, CI output, container layers, or chat transcripts.
+2. Every source artifact has a content hash and one or more immutable receipts.
+3. Every derived output has a generating activity and reproducibility lineage.
+4. Knowledge-time replay excludes records first seen after the cutoff.
+5. Semantic deduplication preserves every receipt and resolution decision.
+6. Predictions remain unverified claims until evaluated; evaluation never turns
+   them into observations.
+7. Training and evaluation datasets have explicit point-in-time cutoffs and
+   leakage audit results.
+8. Simulation records scenario, clock mode, event-tape hash, initial-state hash,
+   seed, policies, code, configuration, and runtime.
+9. UI answers cite evidence and distinguish observation from derivation.
+10. Current execution paths and examples are paper-only.
+11. Public-demo artifacts are fictional or redistribution-safe.
+12. Restore-and-replay drills reproduce declared closing fingerprints.

@@ -1,0 +1,27 @@
+PREFIX ex: <https://example.org/market-radar/demo/>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+# Explanation for a derived claim, from evidence back to archived source.
+SELECT ?claim ?status ?evidence ?evidenceType ?sourceArtifact ?sourceUrl
+       ?activity ?configuration ?code ?model
+WHERE {
+  VALUES ?claim { ex:PriorityClaim }
+  GRAPH ?claimGraph {
+    ?claim mr:verificationStatus ?status ;
+      mr:supportedBy ?evidence ;
+      prov:wasGeneratedBy ?activity .
+  }
+  OPTIONAL { GRAPH ?evidenceGraph { ?evidence a ?evidenceType } }
+  OPTIONAL {
+    GRAPH ?evidenceGraph2 {
+      ?evidence mr:obtainedFrom ?sourceArtifact .
+    }
+    OPTIONAL { GRAPH ?sourceGraph { ?sourceArtifact mr:sourceUrl ?sourceUrl } }
+  }
+  GRAPH ?activityGraph {
+    ?activity mr:usedConfiguration ?configuration ; mr:usedCode ?code .
+    OPTIONAL { ?activity mr:usedModel ?model }
+  }
+}
+ORDER BY ?evidence ?sourceArtifact

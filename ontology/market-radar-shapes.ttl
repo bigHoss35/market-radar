@@ -1,0 +1,940 @@
+@prefix mrs: <https://example.org/market-radar/shapes#> .
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/shapes>
+    a owl:Ontology ;
+    rdfs:label "Market Radar SHACL Core shapes"@en ;
+    owl:versionInfo "0.1.0-conceptual" ;
+    owl:imports <https://example.org/market-radar/core> .
+
+# These shapes use SHACL Core only. OWL expresses meaning; this graph expresses
+# operational data requirements. Cross-field ordering for xsd:dateTimeStamp is
+# enforced by the envelope/runtime validator and tested separately: the pinned
+# RDFLib/pySHACL stack validates that datatype but cannot reliably compare it.
+
+mrs:IdentifierShape
+    a sh:NodeShape ;
+    sh:targetClass mr:Identifier ;
+    sh:property [
+        sh:path mr:identifierFor ;
+        sh:class mr:DomainEntity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:identifierScheme ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:identifierValue ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:validFrom ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:validTo ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:maxCount 1
+    ] .
+
+mrs:ListingShape
+    a sh:NodeShape ;
+    sh:targetClass mr:Listing ;
+    sh:property [
+        sh:path mr:listingOf ;
+        sh:class mr:Security ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:listedOn ;
+        sh:class mr:MarketVenue ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:FingerprintedArtifactShape
+    a sh:NodeShape ;
+    sh:targetClass mr:FingerprintedArtifact ;
+    sh:property [
+        sh:path mr:fingerprint ;
+        sh:datatype xsd:string ;
+        sh:pattern "^sha256:[0-9a-f]{64}$" ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "Fingerprinted artifacts require one lowercase SHA-256 fingerprint."@en
+    ] .
+
+mrs:ArchivedArtifactShape
+    a sh:NodeShape ;
+    sh:targetClass mr:ArchivedArtifact ;
+    sh:property [
+        sh:path mr:storageUri ;
+        sh:datatype xsd:anyURI ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:mediaType ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:byteLength ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 0 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:FetchReceiptShape
+    a sh:NodeShape ;
+    sh:targetClass mr:FetchReceipt ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:RetrievalActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:receivedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:contentHash ;
+        sh:datatype xsd:string ;
+        sh:pattern "^sha256:[0-9a-f]{64}$" ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:specializationOf ;
+        sh:class mr:SourceArtifact ;
+        sh:minCount 1
+    ] .
+
+mrs:ObservationShape
+    a sh:NodeShape ;
+    sh:targetClass mr:Observation ;
+    sh:property [
+        sh:path mr:observes ;
+        sh:class mr:DomainEntity ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:obtainedFrom ;
+        sh:class mr:SourceArtifact ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:firstSeenAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:occurredAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:publishedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:maxCount 1 ;
+        sh:severity sh:Warning ;
+        sh:message "Publication after first-seen time requires a documented clock or source-time explanation."@en
+    ] ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:IngestionActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:or (
+        [ sh:property [ sh:path mr:numericValue ; sh:minCount 1 ] ]
+        [ sh:property [ sh:path mr:textValue ; sh:minCount 1 ] ]
+    ) .
+
+mrs:ClaimShape
+    a sh:NodeShape ;
+    sh:targetClass mr:Claim ;
+    sh:property [
+        sh:path mr:aboutEntity ;
+        sh:class mr:DomainEntity ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:verificationStatus ;
+        sh:class mr:VerificationStatus ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:firstSeenAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:DerivedClaimShape
+    a sh:NodeShape ;
+    sh:targetClass mr:DerivedClaim ;
+    sh:property [
+        sh:path mr:supportedBy ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:computedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:ComputationActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:ResearchPriorityShape
+    a sh:NodeShape ;
+    sh:targetClass mr:ResearchPriorityClaim ;
+    sh:property [
+        sh:path mr:priorityValue ;
+        sh:datatype xsd:decimal ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 100 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:StateAssessmentShape
+    a sh:NodeShape ;
+    sh:targetClass mr:StateAssessment ;
+    sh:property [
+        sh:path mr:stateOf ;
+        sh:class mr:DomainEntity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:assertsState ;
+        sh:class mr:SemanticState ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:validFrom ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:validTo ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:StateAssessmentActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:StateTransitionActivityShape
+    a sh:NodeShape ;
+    sh:targetClass mr:StateTransitionActivity ;
+    sh:property [
+        sh:path mr:appliedRule ;
+        sh:class mr:TransitionRule ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:resultingAssessment ;
+        sh:class mr:StateAssessment ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:LineagedActivityShape
+    a sh:NodeShape ;
+    sh:targetClass mr:IngestionActivity ;
+    sh:targetClass mr:ComputationActivity ;
+    sh:targetClass mr:DecisionActivity ;
+    sh:targetClass mr:ExecutionActivity ;
+    sh:targetClass mr:ValidationActivity ;
+    sh:property [
+        sh:path mr:usedConfiguration ;
+        sh:class mr:ConfigurationSnapshot ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:usedCode ;
+        sh:class mr:CodeArtifact ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:usedOntology ;
+        sh:class mr:OntologyRelease ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:usedShapeSet ;
+        sh:class mr:ShapeSetRelease ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path prov:wasAssociatedWith ;
+        sh:class prov:Agent ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path prov:startedAtTime ;
+        sh:datatype xsd:dateTime ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:lessThanOrEquals prov:endedAtTime
+    ] ;
+    sh:property [
+        sh:path prov:endedAtTime ;
+        sh:datatype xsd:dateTime ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:ComputationRuntimeShape
+    a sh:NodeShape ;
+    sh:targetClass mr:ComputationActivity ;
+    sh:property [
+        sh:path mr:usedRuntime ;
+        sh:class mr:RuntimeEnvironment ;
+        sh:minCount 1
+    ] .
+
+mrs:RetrievalActivityShape
+    a sh:NodeShape ;
+    sh:targetClass mr:RetrievalActivity ;
+    sh:property [
+        sh:path mr:usedConnector ;
+        sh:class mr:ConnectorDefinition ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:hasProcessingState ;
+        sh:class mr:ProcessingState ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:ParsingActivityShape
+    a sh:NodeShape ;
+    sh:targetClass mr:ParsingActivity ;
+    sh:property [
+        sh:path mr:usedParser ;
+        sh:class mr:ParserDefinition ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:used ;
+        sh:qualifiedValueShape [ sh:class mr:SourceArtifact ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "A parsing activity must use at least one source artifact."@en
+    ] .
+
+mrs:ConnectorDefinitionShape
+    a sh:NodeShape ;
+    sh:targetClass mr:ConnectorDefinition ;
+    sh:property [
+        sh:path mr:versionIdentifier ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:endpointTemplate ;
+        sh:datatype xsd:anyURI ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "A connector requires one credential-free endpoint template."@en
+    ] ;
+    sh:property [
+        sh:path mr:enabled ;
+        sh:datatype xsd:boolean ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:rateLimitPerMinute ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:retryLimit ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 20 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:authenticationReference ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[A-Za-z][A-Za-z0-9._/-]{2,127}$" ;
+        sh:maxCount 1 ;
+        sh:message "Authentication fields contain only an opaque secret reference."@en
+    ] .
+
+mrs:FilingShape
+    a sh:NodeShape ;
+    sh:targetClass mr:Filing ;
+    sh:property [
+        sh:path mr:accessionNumber ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:formType ;
+        sh:datatype xsd:string ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:publishedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:sourceUrl ;
+        sh:datatype xsd:anyURI ;
+        sh:minCount 1
+    ] .
+
+mrs:SocialPostShape
+    a sh:NodeShape ;
+    sh:targetClass mr:SocialPost ;
+    sh:property [
+        sh:path mr:sourceRecordId ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:publishedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:AudioSegmentShape
+    a sh:NodeShape ;
+    sh:targetClass mr:AudioSegment ;
+    sh:property [
+        sh:path mr:receivedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:estimatedAiredAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:timestampUncertaintySeconds ;
+        sh:datatype xsd:decimal ;
+        sh:minInclusive 0 ;
+        sh:maxCount 1
+    ] .
+
+mrs:TranscriptSegmentShape
+    a sh:NodeShape ;
+    sh:targetClass mr:TranscriptSegment ;
+    sh:property [
+        sh:path mr:transcribedFrom ;
+        sh:class mr:AudioSegment ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:SpeechRecognitionActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:textValue ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1
+    ] .
+
+mrs:TimeSeriesShape
+    a sh:NodeShape ;
+    sh:targetClass mr:TimeSeries ;
+    sh:property [
+        sh:path mr:describesEntity ;
+        sh:class mr:DomainEntity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:TimeSeriesWindowShape
+    a sh:NodeShape ;
+    sh:targetClass mr:TimeSeriesWindow ;
+    sh:property [
+        sh:path mr:windowOf ;
+        sh:class mr:TimeSeries ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:validFrom ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:validTo ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:DataManifestShape
+    a sh:NodeShape ;
+    sh:targetClass mr:DataManifest ;
+    sh:property [
+        sh:path mr:partitionDateUtc ;
+        sh:datatype xsd:date ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:rowCount ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 0 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:ReplayCheckpointShape
+    a sh:NodeShape ;
+    sh:targetClass mr:ReplayCheckpoint ;
+    sh:property [
+        sh:path mr:checkpointAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:ComputationActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:PaperOrderIntentShape
+    a sh:NodeShape ;
+    sh:targetClass mr:PaperOrderIntent ;
+    sh:property [
+        sh:path mr:executionMode ;
+        sh:hasValue mr:PaperExecutionMode ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:orderForListing ;
+        sh:class mr:Listing ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:orderType ;
+        sh:hasValue mr:LimitOrder ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:orderSide ;
+        sh:in ( mr:Buy mr:Sell ) ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:quantity ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:limitPrice ;
+        sh:datatype xsd:decimal ;
+        sh:minExclusive 0 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:hasRiskAssessment ;
+        sh:class mr:RiskAssessment ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:hasAuthorization ;
+        sh:class mr:Authorization ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:basedOn ;
+        sh:class mr:Decision ;
+        sh:minCount 1
+    ] .
+
+mrs:PredictionClaimShape
+    a sh:NodeShape ;
+    sh:targetClass mr:PredictionClaim ;
+    sh:property [
+        sh:path mr:predictsFor ;
+        sh:class mr:DomainEntity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:predictionTarget ;
+        sh:class mr:PredictionTarget ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:predictionHorizon ;
+        sh:datatype xsd:duration ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:asOfTime ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:hasPredictionDistribution ;
+        sh:class mr:PredictionDistribution ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:verificationStatus ;
+        sh:hasValue mr:Unverified ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "A raw prediction remains unverified; evaluation is modeled separately."@en
+    ] ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:InferenceActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:PredictionDistributionShape
+    a sh:NodeShape ;
+    sh:targetClass mr:PredictionDistribution ;
+    sh:property [
+        sh:path mr:probabilityValue ;
+        sh:datatype xsd:decimal ;
+        sh:minInclusive 0 ;
+        sh:maxInclusive 1
+    ] ;
+    sh:property [
+        sh:path mr:lowerBound ;
+        sh:datatype xsd:decimal ;
+        sh:maxCount 1 ;
+        sh:lessThanOrEquals mr:upperBound
+    ] ;
+    sh:property [
+        sh:path mr:upperBound ;
+        sh:datatype xsd:decimal ;
+        sh:maxCount 1
+    ] .
+
+mrs:InferenceActivityShape
+    a sh:NodeShape ;
+    sh:targetClass mr:InferenceActivity ;
+    sh:property [
+        sh:path mr:usedModel ;
+        sh:class mr:ModelArtifact ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:usedDataset ;
+        sh:class mr:DatasetSnapshot ;
+        sh:minCount 1
+    ] .
+
+mrs:SimulationScenarioShape
+    a sh:NodeShape ;
+    sh:targetClass mr:SimulationScenario ;
+    sh:property [
+        sh:path mr:clockMode ;
+        sh:in ( mr:KnowledgeTimeClock mr:EventTimeClock ) ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:simulationStart ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:simulationEnd ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:SimulationRunShape
+    a sh:NodeShape ;
+    sh:targetClass mr:SimulationRun ;
+    sh:property [
+        sh:path mr:usesScenario ;
+        sh:class mr:SimulationScenario ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:usesEventTape ;
+        sh:class mr:SimulationEventTape ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:usesInitialState ;
+        sh:class mr:InitialStateSnapshot ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:simulationSeed ;
+        sh:datatype xsd:integer ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:hasSimulationResult ;
+        sh:class mr:SimulationResult ;
+        sh:minCount 1
+    ] .
+
+mrs:ArchiveManifestShape
+    a sh:NodeShape ;
+    sh:targetClass mr:ArchiveManifest ;
+    sh:property [
+        sh:path mr:archiveRoot ;
+        sh:datatype xsd:anyURI ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:manifestFor ;
+        sh:minCount 1
+    ] .
+
+mrs:AuditReportShape
+    a sh:NodeShape ;
+    sh:targetClass mr:AuditReport ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:AuditActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:UserQuestionShape
+    a sh:NodeShape ;
+    sh:targetClass mr:UserQuestion ;
+    sh:property [
+        sh:path mr:questionText ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:QueryInterpretationShape
+    a sh:NodeShape ;
+    sh:targetClass mr:QueryInterpretation ;
+    sh:property [
+        sh:path mr:interpretsQuestion ;
+        sh:class mr:UserQuestion ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:interpretedIntent ;
+        sh:class mr:QueryIntent ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:ambiguityStatus ;
+        sh:in ( mr:Unambiguous mr:ClarificationRequired mr:UnsupportedIntent ) ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:QuestionInterpretationActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:QueryPlanShape
+    a sh:NodeShape ;
+    sh:targetClass mr:QueryPlan ;
+    sh:property [
+        sh:path mr:implementsInterpretation ;
+        sh:class mr:QueryInterpretation ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:usesQueryTemplate ;
+        sh:class mr:QueryTemplate ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:isReadOnly ;
+        sh:datatype xsd:boolean ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "Natural-language query plans are read-only."@en
+    ] ;
+    sh:property [
+        sh:path mr:planSerialization ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:QueryExecutionActivityShape
+    a sh:NodeShape ;
+    sh:targetClass mr:QueryExecutionActivity ;
+    sh:property [
+        sh:path mr:executesQueryPlan ;
+        sh:class mr:QueryPlan ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:StructuredAnswerShape
+    a sh:NodeShape ;
+    sh:targetClass mr:StructuredAnswer ;
+    sh:property [
+        sh:path mr:answersQuestion ;
+        sh:class mr:UserQuestion ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:citesEvidence ;
+        sh:minCount 1 ;
+        sh:message "A structured answer must cite at least one evidence entity."@en
+    ] ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:QueryExecutionActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:ExplanationShape
+    a sh:NodeShape ;
+    sh:targetClass mr:Explanation ;
+    sh:property [
+        sh:path mr:explainsAnswer ;
+        sh:class mr:StructuredAnswer ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:answerText ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:ExplanationRenderingActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:GuardrailShape
+    a sh:NodeShape ;
+    sh:targetClass mr:Guardrail ;
+    sh:property [
+        sh:path mr:enforcesInvariant ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:blocksPromotion ;
+        sh:datatype xsd:boolean ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:ControlEvaluationShape
+    a sh:NodeShape ;
+    sh:targetClass mr:ControlEvaluation ;
+    sh:property [
+        sh:path mr:evaluatesControl ;
+        sh:class mr:Control ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:controlOutcome ;
+        sh:in ( mr:ControlPassed mr:ControlFailed mr:ControlWarning mr:ControlNotApplicable ) ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:appliesInEnvironment ;
+        sh:class mr:DeploymentEnvironment ;
+        sh:minCount 1
+    ] .

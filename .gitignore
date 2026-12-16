@@ -3,3 +3,12 @@ __pycache__/
 .venv/
 .radar/
 .DS_Store
+archives/generated/
+audits/generated/
+target/
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/market-radar/schemas/archive-manifest-v1.json",
+  "title": "Market Radar archive manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifest_schema_version",
+    "manifest_id",
+    "environment",
+    "artifact_type",
+    "partition",
+    "time_coverage",
+    "objects",
+    "record_count",
+    "fingerprints",
+    "lineage",
+    "policy",
+    "quality_counts",
+    "ordering"
+  ],
+  "properties": {
+    "manifest_schema_version": {"const": "1.0.0"},
+    "manifest_id": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "environment": {"enum": ["fictional-demo", "ci", "dev", "staging", "demo", "paper"]},
+    "artifact_type": {"type": "string", "minLength": 1},
+    "partition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["knowledge_date_utc"],
+      "properties": {
+        "knowledge_date_utc": {"type": "string", "format": "date"},
+        "source_id": {"type": "string"}
+      }
+    },
+    "time_coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["first_seen_min_utc", "first_seen_max_utc"],
+      "properties": {
+        "occurred_min_utc": {"type": ["string", "null"], "format": "date-time"},
+        "occurred_max_utc": {"type": ["string", "null"], "format": "date-time"},
+        "published_min_utc": {"type": ["string", "null"], "format": "date-time"},
+        "published_max_utc": {"type": ["string", "null"], "format": "date-time"},
+        "first_seen_min_utc": {"type": "string", "format": "date-time"},
+        "first_seen_max_utc": {"type": "string", "format": "date-time"},
+        "computed_min_utc": {"type": ["string", "null"], "format": "date-time"},
+        "computed_max_utc": {"type": ["string", "null"], "format": "date-time"}
+      }
+    },
+    "objects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["uri", "media_type", "compression", "byte_length", "sha256", "record_count"],
+        "properties": {
+          "uri": {"type": "string", "pattern": "^(file|s3)://"},
+          "media_type": {"type": "string", "minLength": 1},
+          "compression": {"enum": ["none", "gzip", "zstd", "brotli"]},
+          "byte_length": {"type": "integer", "minimum": 0},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "record_count": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "record_count": {"type": "integer", "minimum": 0},
+    "fingerprints": {
+      "type": "object",
+      "minProperties": 4,
+      "additionalProperties": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+    },
+    "lineage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["activity_id", "agent_id", "parent_manifest_ids"],
+      "properties": {
+        "activity_id": {"type": "string", "minLength": 1},
+        "agent_id": {"type": "string", "minLength": 1},
+        "parent_manifest_ids": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fictional", "license_class", "retention_class", "confidentiality", "redistribution"],
+      "properties": {
+        "fictional": {"type": "boolean"},
+        "license_class": {"type": "string"},
+        "retention_class": {"type": "string"},
+        "confidentiality": {"type": "string"},
+        "redistribution": {"type": "string"}
+      }
+    },
+    "quality_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["late", "corrected", "deleted", "quarantined", "duplicate_receipts"],
+      "properties": {
+        "late": {"type": "integer", "minimum": 0},
+        "corrected": {"type": "integer", "minimum": 0},
+        "deleted": {"type": "integer", "minimum": 0},
+        "quarantined": {"type": "integer", "minimum": 0},
+        "duplicate_receipts": {"type": "integer", "minimum": 0}
+      }
+    },
+    "ordering": {
+      "const": ["first_seen_at_utc", "source_sequence_or_zero", "canonical_event_id"]
+    }
+  }
+}

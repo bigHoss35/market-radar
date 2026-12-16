@@ -1,0 +1,21 @@
+PREFIX ex: <https://example.org/market-radar/demo/>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?run ?scenario ?clockMode ?eventTape ?initialState ?seed ?policy
+       ?result ?configuration ?code ?runtime
+WHERE {
+  VALUES ?run { ex:SimulationRun }
+  GRAPH ?runGraph {
+    ?run mr:usesScenario ?scenario ;
+      mr:usesEventTape ?eventTape ;
+      mr:usesInitialState ?initialState ;
+      mr:usesSimulationPolicy ?policy ;
+      mr:simulationSeed ?seed ;
+      mr:hasSimulationResult ?result ;
+      mr:usedConfiguration ?configuration ;
+      mr:usedCode ?code ;
+      mr:usedRuntime ?runtime .
+  }
+  GRAPH ?scenarioGraph { ?scenario mr:clockMode ?clockMode }
+}

@@ -1,0 +1,1689 @@
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix time: <http://www.w3.org/2006/time#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/core>
+    a owl:Ontology ;
+    dcterms:title "Market Radar core ontology"@en ;
+    dcterms:description "OWL 2 DL conceptual model for evidence-first market research, semantic states, reproducible computation, and constrained paper execution."@en ;
+    dcterms:issued "2026-12-16"^^xsd:date ;
+    owl:versionInfo "0.1.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/core/0.1.0> ;
+    owl:imports
+        <http://www.w3.org/2004/02/skos/core>,
+        <http://www.w3.org/2006/time#>,
+        <http://www.w3.org/ns/prov-o#> .
+
+#################################################################
+# Annotation properties
+#################################################################
+
+mr:designNote a owl:AnnotationProperty ;
+    rdfs:label "design note"@en .
+
+mr:securityNote a owl:AnnotationProperty ;
+    rdfs:label "security note"@en .
+
+#################################################################
+# Top-level classes
+#################################################################
+
+mr:DomainEntity a owl:Class ;
+    rdfs:subClassOf prov:Entity ;
+    rdfs:label "domain entity"@en ;
+    skos:definition "An entity in the modeled market, research, or execution domain rather than an information artifact describing it."@en .
+
+mr:InformationArtifact a owl:Class ;
+    rdfs:subClassOf prov:Entity ;
+    rdfs:label "information artifact"@en .
+
+mr:ResearchArtifact a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "research artifact"@en .
+
+mr:Policy a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "policy"@en .
+
+mr:DomainEntity owl:disjointWith mr:InformationArtifact .
+
+#################################################################
+# Organizations, instruments, listings, and identity
+#################################################################
+
+mr:Organization a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity, prov:Agent ;
+    rdfs:label "organization"@en .
+
+mr:Issuer a owl:Class ;
+    rdfs:subClassOf mr:Organization ;
+    rdfs:label "issuer"@en .
+
+mr:Person a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity, prov:Person ;
+    rdfs:label "person"@en .
+
+mr:FinancialInstrument a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "financial instrument"@en .
+
+mr:Security a owl:Class ;
+    rdfs:subClassOf mr:FinancialInstrument ;
+    rdfs:label "security"@en .
+
+mr:EquitySecurity a owl:Class ;
+    rdfs:subClassOf mr:Security ;
+    rdfs:label "equity security"@en .
+
+mr:Listing a owl:Class ;
+    rdfs:subClassOf
+        mr:DomainEntity,
+        [
+            a owl:Restriction ;
+            owl:onProperty mr:listingOf ;
+            owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onClass mr:Security
+        ],
+        [
+            a owl:Restriction ;
+            owl:onProperty mr:listedOn ;
+            owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onClass mr:MarketVenue
+        ] ;
+    rdfs:label "listing"@en .
+
+mr:MarketVenue a owl:Class ;
+    rdfs:subClassOf mr:Organization ;
+    rdfs:label "market venue"@en .
+
+mr:Identifier a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "identifier"@en .
+
+mr:EntityMention a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "entity mention"@en .
+
+mr:IdentityAssertion a owl:Class ;
+    rdfs:subClassOf mr:Claim ;
+    rdfs:label "identity assertion"@en ;
+    mr:designNote "Use a provenance-bearing identity assertion instead of owl:sameAs when equivalence is contextual, uncertain, or time bounded."@en .
+
+mr:issues a owl:ObjectProperty ;
+    rdfs:domain mr:Issuer ;
+    rdfs:range mr:Security ;
+    owl:inverseOf mr:issuedBy ;
+    rdfs:label "issues"@en .
+
+mr:issuedBy a owl:ObjectProperty ;
+    rdfs:domain mr:Security ;
+    rdfs:range mr:Issuer ;
+    rdfs:label "issued by"@en .
+
+mr:hasListing a owl:ObjectProperty ;
+    rdfs:domain mr:Security ;
+    rdfs:range mr:Listing ;
+    owl:inverseOf mr:listingOf ;
+    rdfs:label "has listing"@en .
+
+mr:listingOf a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:Listing ;
+    rdfs:range mr:Security ;
+    rdfs:label "listing of"@en .
+
+mr:listedOn a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:Listing ;
+    rdfs:range mr:MarketVenue ;
+    rdfs:label "listed on"@en .
+
+mr:hasIdentifier a owl:ObjectProperty ;
+    rdfs:range mr:Identifier ;
+    owl:inverseOf mr:identifierFor ;
+    rdfs:label "has identifier"@en .
+
+mr:identifierFor a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:Identifier ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "identifier for"@en .
+
+mr:identifierScheme a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:Identifier ;
+    rdfs:range skos:Concept ;
+    rdfs:label "identifier scheme"@en .
+
+mr:identifierValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:Identifier ;
+    rdfs:range xsd:string ;
+    rdfs:label "identifier value"@en .
+
+mr:canonicalEntity a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:IdentityAssertion ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "canonical entity"@en .
+
+mr:candidateEntity a owl:ObjectProperty ;
+    rdfs:domain mr:IdentityAssertion ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "candidate entity"@en .
+
+mr:resolvesMention a owl:ObjectProperty ;
+    rdfs:domain mr:IdentityAssertion ;
+    rdfs:range mr:EntityMention ;
+    rdfs:label "resolves mention"@en .
+
+mr:possiblySameAs a owl:ObjectProperty, owl:SymmetricProperty ;
+    rdfs:label "possibly same as"@en .
+
+#################################################################
+# Sources, documents, streams, and archived content
+#################################################################
+
+mr:InformationSource a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "information source"@en .
+
+mr:SourceArtifact a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "source artifact"@en .
+
+mr:ArchivedArtifact a owl:Class ;
+    rdfs:subClassOf mr:SourceArtifact, mr:FingerprintedArtifact ;
+    rdfs:label "archived artifact"@en .
+
+mr:SourceDocument a owl:Class ;
+    rdfs:subClassOf mr:SourceArtifact ;
+    rdfs:label "source document"@en .
+
+mr:DocumentChunk a owl:Class ;
+    rdfs:subClassOf mr:SourceArtifact ;
+    rdfs:label "document chunk"@en .
+
+mr:Filing a owl:Class ;
+    rdfs:subClassOf mr:SourceDocument ;
+    rdfs:label "filing"@en .
+
+mr:FilingExhibit a owl:Class ;
+    rdfs:subClassOf mr:SourceDocument ;
+    rdfs:label "filing exhibit"@en .
+
+mr:NewsArticle a owl:Class ;
+    rdfs:subClassOf mr:SourceDocument ;
+    rdfs:label "news article"@en .
+
+mr:SocialPost a owl:Class ;
+    rdfs:subClassOf mr:SourceDocument ;
+    rdfs:label "social post"@en .
+
+mr:AudioStream a owl:Class ;
+    rdfs:subClassOf mr:SourceArtifact ;
+    rdfs:label "audio stream"@en .
+
+mr:AudioSegment a owl:Class ;
+    rdfs:subClassOf mr:ArchivedArtifact ;
+    rdfs:label "audio segment"@en .
+
+mr:TranscriptSegment a owl:Class ;
+    rdfs:subClassOf mr:SourceDocument ;
+    rdfs:label "transcript segment"@en .
+
+mr:SpeakerTurn a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "speaker turn"@en .
+
+mr:FetchReceipt a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "fetch receipt"@en .
+
+mr:UsagePolicy a owl:Class ;
+    rdfs:subClassOf mr:Policy ;
+    rdfs:label "usage policy"@en .
+
+mr:providedBy a owl:ObjectProperty ;
+    rdfs:domain mr:SourceArtifact ;
+    rdfs:range mr:InformationSource ;
+    rdfs:label "provided by"@en .
+
+mr:hasPart a owl:ObjectProperty, owl:TransitiveProperty ;
+    rdfs:label "has part"@en .
+
+mr:partOf a owl:ObjectProperty, owl:TransitiveProperty ;
+    owl:inverseOf mr:hasPart ;
+    rdfs:label "part of"@en .
+
+mr:republicationOf a owl:ObjectProperty ;
+    rdfs:domain mr:SourceDocument ;
+    rdfs:range mr:SourceDocument ;
+    rdfs:label "republication of"@en .
+
+mr:replyTo a owl:ObjectProperty ;
+    rdfs:domain mr:SocialPost ;
+    rdfs:range mr:SocialPost ;
+    rdfs:label "reply to"@en .
+
+mr:transcribedFrom a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:domain mr:TranscriptSegment ;
+    rdfs:range mr:AudioSegment ;
+    rdfs:label "transcribed from"@en .
+
+mr:spokenBy a owl:ObjectProperty ;
+    rdfs:domain mr:SpeakerTurn ;
+    rdfs:range prov:Agent ;
+    rdfs:label "spoken by"@en .
+
+mr:mentions a owl:ObjectProperty ;
+    rdfs:domain mr:SourceArtifact ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "mentions"@en .
+
+mr:governedByUsagePolicy a owl:ObjectProperty ;
+    rdfs:domain mr:SourceArtifact ;
+    rdfs:range mr:UsagePolicy ;
+    rdfs:label "governed by usage policy"@en .
+
+mr:sourceUrl a owl:DatatypeProperty ;
+    rdfs:domain mr:SourceArtifact ;
+    rdfs:range xsd:anyURI ;
+    rdfs:label "source URL"@en .
+
+mr:sourceRecordId a owl:DatatypeProperty ;
+    rdfs:domain mr:SourceArtifact ;
+    rdfs:range xsd:string ;
+    rdfs:label "source record identifier"@en .
+
+mr:accessionNumber a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:Filing ;
+    rdfs:range xsd:string ;
+    rdfs:label "accession number"@en .
+
+mr:formType a owl:DatatypeProperty ;
+    rdfs:domain mr:Filing ;
+    rdfs:range xsd:string ;
+    rdfs:label "form type"@en .
+
+mr:storageUri a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ArchivedArtifact ;
+    rdfs:range xsd:anyURI ;
+    rdfs:label "storage URI"@en .
+
+mr:mediaType a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:SourceArtifact ;
+    rdfs:range xsd:string ;
+    rdfs:label "media type"@en .
+
+mr:byteLength a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ArchivedArtifact ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "byte length"@en .
+
+mr:offsetMilliseconds a owl:DatatypeProperty ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "offset in milliseconds"@en .
+
+mr:recognitionScore a owl:DatatypeProperty ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "recognition score"@en .
+
+#################################################################
+# Events, observations, claims, and evidence
+#################################################################
+
+mr:Event a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "event"@en .
+
+mr:CorporateEvent a owl:Class ;
+    rdfs:subClassOf mr:Event ;
+    rdfs:label "corporate event"@en .
+
+mr:FilingEvent a owl:Class ;
+    rdfs:subClassOf mr:Event ;
+    rdfs:label "filing event"@en .
+
+mr:FinancingEvent a owl:Class ;
+    rdfs:subClassOf mr:Event ;
+    rdfs:label "financing event"@en .
+
+mr:EarningsEvent a owl:Class ;
+    rdfs:subClassOf mr:Event ;
+    rdfs:label "earnings event"@en .
+
+mr:RegulatoryEvent a owl:Class ;
+    rdfs:subClassOf mr:Event ;
+    rdfs:label "regulatory event"@en .
+
+mr:Observation a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "observation"@en ;
+    skos:definition "A source-reported or measured record kept distinct from interpretations derived from it."@en .
+
+mr:MarketObservation a owl:Class ;
+    rdfs:subClassOf mr:Observation ;
+    rdfs:label "market observation"@en .
+
+mr:TradeObservation a owl:Class ;
+    rdfs:subClassOf mr:MarketObservation ;
+    rdfs:label "trade observation"@en .
+
+mr:QuoteObservation a owl:Class ;
+    rdfs:subClassOf mr:MarketObservation ;
+    rdfs:label "quote observation"@en .
+
+mr:VolumeObservation a owl:Class ;
+    rdfs:subClassOf mr:MarketObservation ;
+    rdfs:label "volume observation"@en .
+
+mr:FinancialFactObservation a owl:Class ;
+    rdfs:subClassOf mr:Observation ;
+    rdfs:label "financial fact observation"@en .
+
+mr:FilingObservation a owl:Class ;
+    rdfs:subClassOf mr:Observation ;
+    rdfs:label "filing observation"@en .
+
+mr:NewsObservation a owl:Class ;
+    rdfs:subClassOf mr:Observation ;
+    rdfs:label "news observation"@en .
+
+mr:SocialObservation a owl:Class ;
+    rdfs:subClassOf mr:Observation ;
+    rdfs:label "social observation"@en .
+
+mr:BroadcastObservation a owl:Class ;
+    rdfs:subClassOf mr:Observation ;
+    rdfs:label "broadcast observation"@en .
+
+mr:Claim a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "claim"@en .
+
+mr:ReportedClaim a owl:Class ;
+    rdfs:subClassOf mr:Claim ;
+    rdfs:label "reported claim"@en .
+
+mr:DerivedClaim a owl:Class ;
+    rdfs:subClassOf mr:Claim ;
+    rdfs:label "derived claim"@en .
+
+mr:UnverifiedClaim a owl:Class ;
+    rdfs:subClassOf mr:Claim ;
+    rdfs:label "unverified claim"@en .
+
+mr:ClassificationClaim a owl:Class ;
+    rdfs:subClassOf mr:DerivedClaim ;
+    rdfs:label "classification claim"@en .
+
+mr:ResearchPriorityClaim a owl:Class ;
+    rdfs:subClassOf mr:DerivedClaim ;
+    rdfs:label "research priority claim"@en ;
+    skos:definition "A transparent prioritization for investigation, not a prediction, recommendation, or estimate of profit."@en .
+
+mr:Observation owl:disjointWith mr:Claim .
+
+mr:aboutEntity a owl:ObjectProperty ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "about entity"@en .
+
+mr:observes a owl:ObjectProperty ;
+    rdfs:domain mr:Observation ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:subPropertyOf mr:aboutEntity ;
+    rdfs:label "observes"@en .
+
+mr:observedProperty a owl:ObjectProperty ;
+    rdfs:domain mr:Observation ;
+    rdfs:range skos:Concept ;
+    rdfs:label "observed property"@en .
+
+mr:obtainedFrom a owl:ObjectProperty ;
+    rdfs:domain mr:Observation ;
+    rdfs:range mr:SourceArtifact ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:label "obtained from"@en .
+
+mr:supportedBy a owl:ObjectProperty ;
+    rdfs:domain mr:Claim ;
+    rdfs:range prov:Entity ;
+    owl:inverseOf mr:supports ;
+    rdfs:label "supported by"@en .
+
+mr:supports a owl:ObjectProperty ;
+    rdfs:domain prov:Entity ;
+    rdfs:range mr:Claim ;
+    rdfs:label "supports"@en .
+
+mr:contradictedBy a owl:ObjectProperty ;
+    rdfs:domain mr:Claim ;
+    rdfs:range prov:Entity ;
+    rdfs:label "contradicted by"@en .
+
+mr:basedOn a owl:ObjectProperty ;
+    rdfs:range prov:Entity ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:label "based on"@en .
+
+mr:affects a owl:ObjectProperty ;
+    rdfs:domain mr:Event ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "affects"@en .
+
+mr:verificationStatus a owl:ObjectProperty ;
+    rdfs:domain mr:Claim ;
+    rdfs:range mr:VerificationStatus ;
+    rdfs:label "verification status"@en .
+
+mr:numericValue a owl:DatatypeProperty ;
+    rdfs:domain mr:Observation ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "numeric value"@en .
+
+mr:textValue a owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "text value"@en .
+
+mr:unitCode a owl:DatatypeProperty ;
+    rdfs:domain mr:Observation ;
+    rdfs:range xsd:string ;
+    rdfs:label "unit code"@en .
+
+mr:priorityValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ResearchPriorityClaim ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "priority value"@en .
+
+#################################################################
+# Semantic states and transition definitions
+#################################################################
+
+mr:SemanticState a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "semantic state"@en .
+
+mr:StateMachineDefinition a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "state-machine definition"@en .
+
+mr:TransitionRule a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "transition rule"@en .
+
+mr:GuardDefinition a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "guard definition"@en .
+
+mr:StateAssessment a owl:Class ;
+    rdfs:subClassOf
+        mr:DerivedClaim,
+        [
+            a owl:Restriction ;
+            owl:onProperty mr:stateOf ;
+            owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onClass mr:DomainEntity
+        ],
+        [
+            a owl:Restriction ;
+            owl:onProperty mr:assertsState ;
+            owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onClass mr:SemanticState
+        ],
+        [
+            a owl:Restriction ;
+            owl:onProperty prov:wasGeneratedBy ;
+            owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onClass mr:StateAssessmentActivity
+        ] ;
+    rdfs:label "state assessment"@en .
+
+mr:stateOf a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:StateAssessment ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:subPropertyOf mr:aboutEntity ;
+    rdfs:label "state of"@en .
+
+mr:assertsState a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:StateAssessment ;
+    rdfs:range mr:SemanticState ;
+    rdfs:label "asserts state"@en .
+
+mr:governsEntityType a owl:ObjectProperty ;
+    rdfs:domain mr:StateMachineDefinition ;
+    rdfs:range owl:Class ;
+    rdfs:label "governs entity type"@en .
+
+mr:hasState a owl:ObjectProperty ;
+    rdfs:domain mr:StateMachineDefinition ;
+    rdfs:range mr:SemanticState ;
+    rdfs:label "has state"@en .
+
+mr:hasTransitionRule a owl:ObjectProperty ;
+    rdfs:domain mr:StateMachineDefinition ;
+    rdfs:range mr:TransitionRule ;
+    rdfs:label "has transition rule"@en .
+
+mr:sourceState a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:TransitionRule ;
+    rdfs:range mr:SemanticState ;
+    rdfs:label "source state"@en .
+
+mr:targetState a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:TransitionRule ;
+    rdfs:range mr:SemanticState ;
+    rdfs:label "target state"@en .
+
+mr:hasGuard a owl:ObjectProperty ;
+    rdfs:domain mr:TransitionRule ;
+    rdfs:range mr:GuardDefinition ;
+    rdfs:label "has guard"@en .
+
+mr:previousAssessment a owl:ObjectProperty ;
+    rdfs:domain mr:StateTransitionActivity ;
+    rdfs:range mr:StateAssessment ;
+    rdfs:label "previous assessment"@en .
+
+mr:resultingAssessment a owl:ObjectProperty ;
+    rdfs:domain mr:StateTransitionActivity ;
+    rdfs:range mr:StateAssessment ;
+    rdfs:label "resulting assessment"@en .
+
+mr:appliedRule a owl:ObjectProperty ;
+    rdfs:domain mr:StateTransitionActivity ;
+    rdfs:range mr:TransitionRule ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:label "applied rule"@en .
+
+#################################################################
+# Time series, features, datasets, and models
+#################################################################
+
+mr:TimeSeries a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "time series"@en .
+
+mr:TimeSeriesSample a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "time-series sample"@en .
+
+mr:TimeSeriesWindow a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "time-series window"@en .
+
+mr:FeatureDefinition a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "feature definition"@en .
+
+mr:FeatureValue a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "feature value"@en .
+
+mr:DatasetSnapshot a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "dataset snapshot"@en .
+
+mr:ModelSpecification a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "model specification"@en .
+
+mr:ModelArtifact a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "model artifact"@en .
+
+mr:ModelEvaluation a owl:Class ;
+    rdfs:subClassOf mr:ResearchArtifact ;
+    rdfs:label "model evaluation"@en .
+
+mr:describesEntity a owl:ObjectProperty ;
+    rdfs:domain mr:TimeSeries ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "describes entity"@en .
+
+mr:hasSample a owl:ObjectProperty ;
+    rdfs:domain mr:TimeSeries ;
+    rdfs:range mr:TimeSeriesSample ;
+    rdfs:label "has sample"@en .
+
+mr:windowOf a owl:ObjectProperty ;
+    rdfs:domain mr:TimeSeriesWindow ;
+    rdfs:range mr:TimeSeries ;
+    rdfs:label "window of"@en .
+
+mr:implementsFeature a owl:ObjectProperty ;
+    rdfs:domain mr:FeatureValue ;
+    rdfs:range mr:FeatureDefinition ;
+    rdfs:label "implements feature"@en .
+
+mr:computedFromWindow a owl:ObjectProperty ;
+    rdfs:domain mr:FeatureValue ;
+    rdfs:range mr:TimeSeriesWindow ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:label "computed from window"@en .
+
+mr:evaluatesModel a owl:ObjectProperty ;
+    rdfs:domain mr:ModelEvaluation ;
+    rdfs:range mr:ModelArtifact ;
+    rdfs:label "evaluates model"@en .
+
+mr:evaluationStatus a owl:ObjectProperty ;
+    rdfs:domain mr:ModelEvaluation ;
+    rdfs:range skos:Concept ;
+    rdfs:label "evaluation status"@en .
+
+mr:randomSeed a owl:DatatypeProperty ;
+    rdfs:domain mr:TrainingActivity ;
+    rdfs:range xsd:integer ;
+    rdfs:label "random seed"@en .
+
+#################################################################
+# Investigations, decisions, and paper execution
+#################################################################
+
+mr:Investigation a owl:Class ;
+    rdfs:subClassOf mr:ResearchArtifact ;
+    rdfs:label "investigation"@en .
+
+mr:Hypothesis a owl:Class ;
+    rdfs:subClassOf mr:Claim ;
+    rdfs:label "hypothesis"@en .
+
+mr:ResearchNote a owl:Class ;
+    rdfs:subClassOf mr:ResearchArtifact ;
+    rdfs:label "research note"@en .
+
+mr:Decision a owl:Class ;
+    rdfs:subClassOf mr:ResearchArtifact ;
+    rdfs:label "decision"@en .
+
+mr:ActionIntent a owl:Class ;
+    rdfs:subClassOf mr:ResearchArtifact ;
+    rdfs:label "action intent"@en .
+
+mr:OrderIntent a owl:Class ;
+    rdfs:subClassOf mr:ActionIntent ;
+    rdfs:label "order intent"@en .
+
+mr:PaperOrderIntent a owl:Class ;
+    rdfs:subClassOf
+        mr:OrderIntent,
+        [
+            a owl:Restriction ;
+            owl:onProperty mr:executionMode ;
+            owl:hasValue mr:PaperExecutionMode
+        ] ;
+    rdfs:label "paper-order intent"@en .
+
+mr:Order a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "order"@en .
+
+mr:PaperOrder a owl:Class ;
+    rdfs:subClassOf mr:Order ;
+    rdfs:label "paper order"@en .
+
+mr:Fill a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "fill"@en .
+
+mr:PaperFill a owl:Class ;
+    rdfs:subClassOf mr:Fill ;
+    rdfs:label "paper fill"@en .
+
+mr:Position a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "position"@en .
+
+mr:PaperPosition a owl:Class ;
+    rdfs:subClassOf mr:Position ;
+    rdfs:label "paper position"@en .
+
+mr:RiskAssessment a owl:Class ;
+    rdfs:subClassOf mr:DerivedClaim ;
+    rdfs:label "risk assessment"@en .
+
+mr:Authorization a owl:Class ;
+    rdfs:subClassOf mr:ResearchArtifact ;
+    rdfs:label "authorization"@en .
+
+mr:investigates a owl:ObjectProperty ;
+    rdfs:domain mr:Investigation ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "investigates"@en .
+
+mr:recordsHypothesis a owl:ObjectProperty ;
+    rdfs:domain mr:Investigation ;
+    rdfs:range mr:Hypothesis ;
+    rdfs:label "records hypothesis"@en .
+
+mr:recordsDecision a owl:ObjectProperty ;
+    rdfs:domain mr:Investigation ;
+    rdfs:range mr:Decision ;
+    rdfs:label "records decision"@en .
+
+mr:hasRiskAssessment a owl:ObjectProperty ;
+    rdfs:domain mr:OrderIntent ;
+    rdfs:range mr:RiskAssessment ;
+    rdfs:label "has risk assessment"@en .
+
+mr:hasAuthorization a owl:ObjectProperty ;
+    rdfs:domain mr:ActionIntent ;
+    rdfs:range mr:Authorization ;
+    rdfs:label "has authorization"@en .
+
+mr:executionMode a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:OrderIntent ;
+    rdfs:range mr:ExecutionMode ;
+    rdfs:label "execution mode"@en .
+
+mr:orderForListing a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:OrderIntent ;
+    rdfs:range mr:Listing ;
+    rdfs:label "order for listing"@en .
+
+mr:orderSide a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:OrderIntent ;
+    rdfs:range mr:OrderSide ;
+    rdfs:label "order side"@en .
+
+mr:orderType a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:OrderIntent ;
+    rdfs:range mr:OrderType ;
+    rdfs:label "order type"@en .
+
+mr:quantity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:OrderIntent ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "quantity"@en .
+
+mr:limitPrice a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:OrderIntent ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "limit price"@en .
+
+mr:rationale a owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "rationale"@en .
+
+#################################################################
+# Activities and agents
+#################################################################
+
+mr:IngestionActivity a owl:Class ;
+    rdfs:subClassOf prov:Activity ;
+    rdfs:label "ingestion activity"@en .
+
+mr:RetrievalActivity a owl:Class ;
+    rdfs:subClassOf mr:IngestionActivity ;
+    rdfs:label "retrieval activity"@en .
+
+mr:ParsingActivity a owl:Class ;
+    rdfs:subClassOf mr:IngestionActivity ;
+    rdfs:label "parsing activity"@en .
+
+mr:NormalizationActivity a owl:Class ;
+    rdfs:subClassOf mr:IngestionActivity ;
+    rdfs:label "normalization activity"@en .
+
+mr:EntityResolutionActivity a owl:Class ;
+    rdfs:subClassOf mr:IngestionActivity ;
+    rdfs:label "entity-resolution activity"@en .
+
+mr:DeduplicationActivity a owl:Class ;
+    rdfs:subClassOf mr:IngestionActivity ;
+    rdfs:label "deduplication activity"@en .
+
+mr:ValidationActivity a owl:Class ;
+    rdfs:subClassOf prov:Activity ;
+    rdfs:label "validation activity"@en .
+
+mr:ComputationActivity a owl:Class ;
+    rdfs:subClassOf prov:Activity ;
+    rdfs:label "computation activity"@en .
+
+mr:StateAssessmentActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "state-assessment activity"@en .
+
+mr:StateTransitionActivity a owl:Class ;
+    rdfs:subClassOf mr:StateAssessmentActivity ;
+    rdfs:label "state-transition activity"@en .
+
+mr:TrainingActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "training activity"@en .
+
+mr:InferenceActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "inference activity"@en .
+
+mr:SpeechRecognitionActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "speech-recognition activity"@en .
+
+mr:DecisionActivity a owl:Class ;
+    rdfs:subClassOf prov:Activity ;
+    rdfs:label "decision activity"@en .
+
+mr:ExecutionActivity a owl:Class ;
+    rdfs:subClassOf prov:Activity ;
+    rdfs:label "execution activity"@en .
+
+mr:ProjectionActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "projection activity"@en .
+
+#################################################################
+# Fingerprints, configurations, manifests, and replay artifacts
+#################################################################
+
+mr:FingerprintedArtifact a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "fingerprinted artifact"@en .
+
+mr:CodeArtifact a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "code artifact"@en .
+
+mr:ConfigurationSnapshot a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "configuration snapshot"@en .
+
+mr:OntologyRelease a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "ontology release"@en .
+
+mr:ShapeSetRelease a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "shape-set release"@en .
+
+mr:RuntimeEnvironment a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "runtime environment"@en .
+
+mr:ConnectorDefinition a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "connector definition"@en .
+
+mr:ParserDefinition a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "parser definition"@en .
+
+mr:ProjectionDefinition a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "projection definition"@en .
+
+mr:DataManifest a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "data manifest"@en .
+
+mr:ReplayCheckpoint a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "replay checkpoint"@en .
+
+mr:StateDelta a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "state delta"@en .
+
+mr:ProjectionArtifact a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "projection artifact"@en .
+
+mr:fingerprint a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:FingerprintedArtifact ;
+    rdfs:range xsd:string ;
+    rdfs:label "SHA-256 fingerprint"@en .
+
+mr:contentHash a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "content hash"@en .
+
+mr:versionIdentifier a owl:DatatypeProperty ;
+    rdfs:domain mr:FingerprintedArtifact ;
+    rdfs:range xsd:string ;
+    rdfs:label "version identifier"@en .
+
+mr:commitIdentifier a owl:DatatypeProperty ;
+    rdfs:domain mr:CodeArtifact ;
+    rdfs:range xsd:string ;
+    rdfs:label "commit identifier"@en .
+
+mr:usedConfiguration a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain prov:Activity ;
+    rdfs:range mr:ConfigurationSnapshot ;
+    rdfs:label "used configuration"@en .
+
+mr:usedCode a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain prov:Activity ;
+    rdfs:range mr:CodeArtifact ;
+    rdfs:label "used code"@en .
+
+mr:usedModel a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain prov:Activity ;
+    rdfs:range mr:ModelArtifact ;
+    rdfs:label "used model"@en .
+
+mr:usedDataset a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain prov:Activity ;
+    rdfs:range mr:DatasetSnapshot ;
+    rdfs:label "used dataset"@en .
+
+mr:usedOntology a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain prov:Activity ;
+    rdfs:range mr:OntologyRelease ;
+    rdfs:label "used ontology"@en .
+
+mr:usedShapeSet a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain prov:Activity ;
+    rdfs:range mr:ShapeSetRelease ;
+    rdfs:label "used shape set"@en .
+
+mr:usedRuntime a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain prov:Activity ;
+    rdfs:range mr:RuntimeEnvironment ;
+    rdfs:label "used runtime"@en .
+
+mr:usedConnector a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain mr:RetrievalActivity ;
+    rdfs:range mr:ConnectorDefinition ;
+    rdfs:label "used connector"@en .
+
+mr:usedParser a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain mr:ParsingActivity ;
+    rdfs:range mr:ParserDefinition ;
+    rdfs:label "used parser"@en .
+
+mr:hasManifest a owl:ObjectProperty ;
+    rdfs:range mr:DataManifest ;
+    rdfs:label "has manifest"@en .
+
+mr:checkpointAt a owl:DatatypeProperty ;
+    rdfs:domain mr:ReplayCheckpoint ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "checkpoint at"@en .
+
+mr:rowCount a owl:DatatypeProperty ;
+    rdfs:domain mr:DataManifest ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "row count"@en .
+
+mr:partitionDateUtc a owl:DatatypeProperty ;
+    rdfs:range xsd:date ;
+    rdfs:label "UTC partition date"@en .
+
+#################################################################
+# Operational and source time
+#################################################################
+
+mr:occurredAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "occurred at"@en .
+
+mr:publishedAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "published at"@en .
+
+mr:firstSeenAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "first seen at"@en .
+
+mr:receivedAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "received at"@en .
+
+mr:computedAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "computed at"@en .
+
+mr:validFrom a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "valid from"@en .
+
+mr:validTo a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "valid to"@en .
+
+mr:validDuring a owl:ObjectProperty ;
+    rdfs:range time:Interval ;
+    rdfs:label "valid during"@en .
+
+mr:estimatedAiredAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:AudioSegment ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "estimated aired at"@en .
+
+mr:timestampUncertaintySeconds a owl:DatatypeProperty ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "timestamp uncertainty in seconds"@en .
+
+mr:sourceTimestampLexical a owl:DatatypeProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "source timestamp lexical form"@en .
+
+#################################################################
+# Processing, governance, and controlled concepts
+#################################################################
+
+mr:ProcessingState a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "processing state"@en .
+
+mr:VerificationStatus a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "verification status"@en .
+
+mr:ExecutionMode a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "execution mode"@en .
+
+mr:OrderSide a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "order side"@en .
+
+mr:OrderType a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "order type"@en .
+
+mr:CatalystCategory a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "catalyst category"@en .
+
+mr:RiskCategory a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "risk category"@en .
+
+mr:hasProcessingState a owl:ObjectProperty ;
+    rdfs:range mr:ProcessingState ;
+    rdfs:label "has processing state"@en .
+
+mr:isFictional a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "is fictional"@en .
+
+mr:redistributionPermitted a owl:DatatypeProperty ;
+    rdfs:domain mr:UsagePolicy ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "redistribution permitted"@en .
+
+mr:secretReference a owl:DatatypeProperty ;
+    rdfs:domain mr:ConfigurationSnapshot ;
+    rdfs:range xsd:string ;
+    rdfs:label "secret reference"@en ;
+    mr:securityNote "A reference to an external secret, never the secret value itself."@en .
+
+mr:Scheduled a owl:NamedIndividual, mr:ProcessingState ;
+    skos:prefLabel "scheduled"@en .
+
+mr:Fetching a owl:NamedIndividual, mr:ProcessingState ;
+    skos:prefLabel "fetching"@en .
+
+mr:Received a owl:NamedIndividual, mr:ProcessingState ;
+    skos:prefLabel "received"@en .
+
+mr:Archived a owl:NamedIndividual, mr:ProcessingState ;
+    skos:prefLabel "archived"@en .
+
+mr:Parsed a owl:NamedIndividual, mr:ProcessingState ;
+    skos:prefLabel "parsed"@en .
+
+mr:Validated a owl:NamedIndividual, mr:ProcessingState ;
+    skos:prefLabel "validated"@en .
+
+mr:Published a owl:NamedIndividual, mr:ProcessingState ;
+    skos:prefLabel "published"@en .
+
+mr:Quarantined a owl:NamedIndividual, mr:ProcessingState ;
+    skos:prefLabel "quarantined"@en .
+
+mr:Reported a owl:NamedIndividual, mr:VerificationStatus ;
+    skos:prefLabel "reported"@en .
+
+mr:Derived a owl:NamedIndividual, mr:VerificationStatus ;
+    skos:prefLabel "derived"@en .
+
+mr:Unverified a owl:NamedIndividual, mr:VerificationStatus ;
+    skos:prefLabel "unverified"@en .
+
+mr:Corroborated a owl:NamedIndividual, mr:VerificationStatus ;
+    skos:prefLabel "corroborated"@en .
+
+mr:Contradicted a owl:NamedIndividual, mr:VerificationStatus ;
+    skos:prefLabel "contradicted"@en .
+
+mr:PaperExecutionMode a owl:NamedIndividual, mr:ExecutionMode ;
+    skos:prefLabel "paper execution"@en .
+
+mr:Buy a owl:NamedIndividual, mr:OrderSide ;
+    skos:prefLabel "buy"@en .
+
+mr:Sell a owl:NamedIndividual, mr:OrderSide ;
+    skos:prefLabel "sell"@en .
+
+mr:LimitOrder a owl:NamedIndividual, mr:OrderType ;
+    skos:prefLabel "limit order"@en .
+
+#################################################################
+# Connector configuration properties
+#################################################################
+
+mr:endpointTemplate a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ConnectorDefinition ;
+    rdfs:range xsd:anyURI ;
+    rdfs:label "endpoint template"@en ;
+    mr:securityNote "Endpoint templates must exclude credentials and signed secret parameters."@en .
+
+mr:scheduleExpression a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ConnectorDefinition ;
+    rdfs:range xsd:string ;
+    rdfs:label "schedule expression"@en .
+
+mr:rateLimitPerMinute a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ConnectorDefinition ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "rate limit per minute"@en .
+
+mr:retryLimit a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ConnectorDefinition ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "retry limit"@en .
+
+mr:enabled a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "enabled"@en .
+
+mr:authenticationReference a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ConnectorDefinition ;
+    rdfs:range xsd:string ;
+    rdfs:label "authentication reference"@en ;
+    mr:securityNote "An opaque reference to an external secret. It is never a credential value."@en .
+
+#################################################################
+# Predictions and prospective evaluation
+#################################################################
+
+mr:PredictionClaim a owl:Class ;
+    rdfs:subClassOf mr:DerivedClaim ;
+    rdfs:label "prediction claim"@en ;
+    skos:definition "A time-bounded model output with an explicit target and horizon. It is not automatically a fact, recommendation, or authorization to act."@en .
+
+mr:PredictionTarget a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "prediction target"@en .
+
+mr:PredictionDistribution a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "prediction distribution"@en .
+
+mr:PredictionEvaluation a owl:Class ;
+    rdfs:subClassOf mr:ModelEvaluation ;
+    rdfs:label "prediction evaluation"@en .
+
+mr:predictsFor a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:PredictionClaim ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:subPropertyOf mr:aboutEntity ;
+    rdfs:label "predicts for"@en .
+
+mr:predictionTarget a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:PredictionClaim ;
+    rdfs:range mr:PredictionTarget ;
+    rdfs:label "prediction target"@en .
+
+mr:hasPredictionDistribution a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:PredictionClaim ;
+    rdfs:range mr:PredictionDistribution ;
+    rdfs:label "has prediction distribution"@en .
+
+mr:predictionHorizon a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:PredictionClaim ;
+    rdfs:range xsd:duration ;
+    rdfs:label "prediction horizon"@en .
+
+mr:predictionValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:PredictionClaim ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "prediction value"@en .
+
+mr:probabilityValue a owl:DatatypeProperty ;
+    rdfs:domain mr:PredictionDistribution ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "probability value"@en .
+
+mr:lowerBound a owl:DatatypeProperty ;
+    rdfs:domain mr:PredictionDistribution ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "lower bound"@en .
+
+mr:upperBound a owl:DatatypeProperty ;
+    rdfs:domain mr:PredictionDistribution ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "upper bound"@en .
+
+mr:asOfTime a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "as-of time"@en .
+
+mr:trainingCutoff a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "training cutoff"@en .
+
+mr:leakageCheckStatus a owl:ObjectProperty ;
+    rdfs:range skos:Concept ;
+    rdfs:label "leakage-check status"@en .
+
+#################################################################
+# Simulation and deterministic replay
+#################################################################
+
+mr:SimulationScenario a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "simulation scenario"@en .
+
+mr:CounterfactualScenario a owl:Class ;
+    rdfs:subClassOf mr:SimulationScenario ;
+    rdfs:label "counterfactual scenario"@en .
+
+mr:SimulationEventTape a owl:Class ;
+    rdfs:subClassOf mr:DatasetSnapshot ;
+    rdfs:label "simulation event tape"@en ;
+    skos:definition "An immutable, deterministically ordered sequence of canonical events and observations exposed to a simulator according to an explicit clock policy."@en .
+
+mr:InitialStateSnapshot a owl:Class ;
+    rdfs:subClassOf mr:ReplayCheckpoint ;
+    rdfs:label "initial-state snapshot"@en .
+
+mr:SimulationPolicy a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "simulation policy"@en .
+
+mr:SimulationClockMode a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "simulation clock mode"@en .
+
+mr:SimulationRun a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "simulation run"@en .
+
+mr:SimulationStep a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "simulation step"@en .
+
+mr:SimulationResult a owl:Class ;
+    rdfs:subClassOf mr:ResearchArtifact ;
+    rdfs:label "simulation result"@en .
+
+mr:ExogenousEvent a owl:Class ;
+    rdfs:subClassOf mr:Event ;
+    rdfs:label "exogenous event"@en .
+
+mr:usesScenario a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain mr:SimulationRun ;
+    rdfs:range mr:SimulationScenario ;
+    rdfs:label "uses scenario"@en .
+
+mr:usesEventTape a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain mr:SimulationRun ;
+    rdfs:range mr:SimulationEventTape ;
+    rdfs:label "uses event tape"@en .
+
+mr:usesInitialState a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain mr:SimulationRun ;
+    rdfs:range mr:InitialStateSnapshot ;
+    rdfs:label "uses initial state"@en .
+
+mr:usesSimulationPolicy a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain mr:SimulationRun ;
+    rdfs:range mr:SimulationPolicy ;
+    rdfs:label "uses simulation policy"@en .
+
+mr:clockMode a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:SimulationScenario ;
+    rdfs:range mr:SimulationClockMode ;
+    rdfs:label "clock mode"@en .
+
+mr:simulationSeed a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:SimulationRun ;
+    rdfs:range xsd:integer ;
+    rdfs:label "simulation seed"@en .
+
+mr:simulationStart a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "simulation start"@en .
+
+mr:simulationEnd a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "simulation end"@en .
+
+mr:hasSimulationStep a owl:ObjectProperty ;
+    rdfs:domain mr:SimulationRun ;
+    rdfs:range mr:SimulationStep ;
+    rdfs:label "has simulation step"@en .
+
+mr:hasSimulationResult a owl:ObjectProperty ;
+    rdfs:domain mr:SimulationRun ;
+    rdfs:range mr:SimulationResult ;
+    rdfs:label "has simulation result"@en .
+
+mr:comparesWith a owl:ObjectProperty ;
+    rdfs:domain mr:SimulationResult ;
+    rdfs:range mr:SimulationResult ;
+    rdfs:label "compares with"@en .
+
+mr:KnowledgeTimeClock a owl:NamedIndividual, mr:SimulationClockMode ;
+    skos:prefLabel "knowledge-time clock"@en ;
+    skos:definition "Releases an event to the simulation no earlier than the time Market Radar first knew it."@en .
+
+mr:EventTimeClock a owl:NamedIndividual, mr:SimulationClockMode ;
+    skos:prefLabel "event-time clock"@en ;
+    skos:definition "Orders by asserted occurrence time. It is unsuitable for unbiased historical evaluation unless delayed knowledge is modeled separately."@en .
+
+#################################################################
+# Natural-language questions, constrained query plans, and explanations
+#################################################################
+
+mr:UserQuestion a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "user question"@en .
+
+mr:QueryIntent a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "query intent"@en .
+
+mr:QueryInterpretation a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "query interpretation"@en .
+
+mr:QueryTemplate a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "allowlisted query template"@en .
+
+mr:QueryPlan a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "query plan"@en ;
+    skos:definition "A typed, parameter-bound, authorization-scoped and read-only plan produced from a question interpretation."@en .
+
+mr:StructuredAnswer a owl:Class ;
+    rdfs:subClassOf mr:ResearchArtifact ;
+    rdfs:label "structured answer"@en .
+
+mr:Explanation a owl:Class ;
+    rdfs:subClassOf mr:ResearchArtifact ;
+    rdfs:label "explanation"@en .
+
+mr:QuestionInterpretationActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "question-interpretation activity"@en .
+
+mr:QueryExecutionActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "query-execution activity"@en .
+
+mr:ExplanationRenderingActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "explanation-rendering activity"@en .
+
+mr:questionText a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:UserQuestion ;
+    rdfs:range xsd:string ;
+    rdfs:label "question text"@en .
+
+mr:interpretsQuestion a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:QueryInterpretation ;
+    rdfs:range mr:UserQuestion ;
+    rdfs:label "interprets question"@en .
+
+mr:interpretedIntent a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:QueryInterpretation ;
+    rdfs:range mr:QueryIntent ;
+    rdfs:label "interpreted intent"@en .
+
+mr:ambiguityStatus a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:QueryInterpretation ;
+    rdfs:range skos:Concept ;
+    rdfs:label "ambiguity status"@en .
+
+mr:resolvesEntity a owl:ObjectProperty ;
+    rdfs:domain mr:QueryInterpretation ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "resolves entity"@en .
+
+mr:usesQueryTemplate a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain mr:QueryPlan ;
+    rdfs:range mr:QueryTemplate ;
+    rdfs:label "uses query template"@en .
+
+mr:implementsInterpretation a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:QueryPlan ;
+    rdfs:range mr:QueryInterpretation ;
+    rdfs:label "implements interpretation"@en .
+
+mr:isReadOnly a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:QueryPlan ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "is read only"@en .
+
+mr:planSerialization a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:QueryPlan ;
+    rdfs:range xsd:string ;
+    rdfs:label "redacted plan serialization"@en .
+
+mr:executesQueryPlan a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain mr:QueryExecutionActivity ;
+    rdfs:range mr:QueryPlan ;
+    rdfs:label "executes query plan"@en .
+
+mr:answersQuestion a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:StructuredAnswer ;
+    rdfs:range mr:UserQuestion ;
+    rdfs:label "answers question"@en .
+
+mr:usesStructuredAnswer a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:domain mr:ExplanationRenderingActivity ;
+    rdfs:range mr:StructuredAnswer ;
+    rdfs:label "uses structured answer"@en .
+
+mr:explainsAnswer a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:Explanation ;
+    rdfs:range mr:StructuredAnswer ;
+    rdfs:label "explains answer"@en .
+
+mr:citesEvidence a owl:ObjectProperty ;
+    rdfs:domain mr:StructuredAnswer ;
+    rdfs:range prov:Entity ;
+    rdfs:label "cites evidence"@en .
+
+mr:answerText a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "answer text"@en .
+
+mr:Unambiguous a owl:NamedIndividual, skos:Concept ;
+    skos:prefLabel "unambiguous"@en .
+
+mr:ClarificationRequired a owl:NamedIndividual, skos:Concept ;
+    skos:prefLabel "clarification required"@en .
+
+mr:UnsupportedIntent a owl:NamedIndividual, skos:Concept ;
+    skos:prefLabel "unsupported intent"@en .
+
+#################################################################
+# Security controls, guardrails, and promotion gates
+#################################################################
+
+mr:Control a owl:Class ;
+    rdfs:subClassOf mr:Policy ;
+    rdfs:label "control"@en .
+
+mr:SecurityControl a owl:Class ;
+    rdfs:subClassOf mr:Control ;
+    rdfs:label "security control"@en .
+
+mr:Guardrail a owl:Class ;
+    rdfs:subClassOf mr:Control ;
+    rdfs:label "guardrail"@en .
+
+mr:PromotionGate a owl:Class ;
+    rdfs:subClassOf mr:Control ;
+    rdfs:label "promotion gate"@en .
+
+mr:DeploymentEnvironment a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "deployment environment"@en .
+
+mr:ControlOutcome a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "control outcome"@en .
+
+mr:ControlEvaluation a owl:Class ;
+    rdfs:subClassOf mr:DerivedClaim ;
+    rdfs:label "control evaluation"@en .
+
+mr:ControlEvaluationActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "control-evaluation activity"@en .
+
+mr:evaluatesControl a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ControlEvaluation ;
+    rdfs:range mr:Control ;
+    rdfs:label "evaluates control"@en .
+
+mr:controlOutcome a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ControlEvaluation ;
+    rdfs:range mr:ControlOutcome ;
+    rdfs:label "control outcome"@en .
+
+mr:appliesInEnvironment a owl:ObjectProperty ;
+    rdfs:range mr:DeploymentEnvironment ;
+    rdfs:label "applies in environment"@en .
+
+mr:protectsArtifact a owl:ObjectProperty ;
+    rdfs:domain mr:Control ;
+    rdfs:range prov:Entity ;
+    rdfs:label "protects artifact"@en .
+
+mr:enforcesInvariant a owl:DatatypeProperty ;
+    rdfs:domain mr:Guardrail ;
+    rdfs:range xsd:string ;
+    rdfs:label "enforces invariant"@en .
+
+mr:blocksPromotion a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:Control ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "blocks promotion"@en .
+
+mr:ControlPassed a owl:NamedIndividual, mr:ControlOutcome ;
+    skos:prefLabel "control passed"@en .
+
+mr:ControlFailed a owl:NamedIndividual, mr:ControlOutcome ;
+    skos:prefLabel "control failed"@en .
+
+mr:ControlWarning a owl:NamedIndividual, mr:ControlOutcome ;
+    skos:prefLabel "control warning"@en .
+
+mr:ControlNotApplicable a owl:NamedIndividual, mr:ControlOutcome ;
+    skos:prefLabel "control not applicable"@en .
+
+#################################################################
+# Tests, audits, and archive evidence
+#################################################################
+
+mr:TestSuite a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "test suite"@en .
+
+mr:TestCase a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "test case"@en .
+
+mr:RegressionFixture a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "regression fixture"@en .
+
+mr:TestExecutionActivity a owl:Class ;
+    rdfs:subClassOf mr:ValidationActivity ;
+    rdfs:label "test-execution activity"@en .
+
+mr:TestResult a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "test result"@en .
+
+mr:AuditActivity a owl:Class ;
+    rdfs:subClassOf mr:ValidationActivity ;
+    rdfs:label "audit activity"@en .
+
+mr:AuditReport a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "audit report"@en .
+
+mr:AuditFinding a owl:Class ;
+    rdfs:subClassOf mr:DerivedClaim ;
+    rdfs:label "audit finding"@en .
+
+mr:ArchiveManifest a owl:Class ;
+    rdfs:subClassOf mr:DataManifest ;
+    rdfs:label "archive manifest"@en .
+
+mr:testsArtifact a owl:ObjectProperty ;
+    rdfs:domain mr:TestExecutionActivity ;
+    rdfs:range prov:Entity ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:label "tests artifact"@en .
+
+mr:executesTestCase a owl:ObjectProperty ;
+    rdfs:domain mr:TestExecutionActivity ;
+    rdfs:range mr:TestCase ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:label "executes test case"@en .
+
+mr:hasTestResult a owl:ObjectProperty ;
+    rdfs:domain mr:TestExecutionActivity ;
+    rdfs:range mr:TestResult ;
+    rdfs:label "has test result"@en .
+
+mr:auditsArtifact a owl:ObjectProperty ;
+    rdfs:domain mr:AuditActivity ;
+    rdfs:range prov:Entity ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:label "audits artifact"@en .
+
+mr:hasAuditFinding a owl:ObjectProperty ;
+    rdfs:domain mr:AuditReport ;
+    rdfs:range mr:AuditFinding ;
+    rdfs:label "has audit finding"@en .
+
+mr:manifestFor a owl:ObjectProperty ;
+    rdfs:domain mr:ArchiveManifest ;
+    rdfs:range prov:Entity ;
+    rdfs:label "manifest for"@en .
+
+mr:testPassed a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:TestResult ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "test passed"@en .
+
+mr:expectedFingerprint a owl:DatatypeProperty ;
+    rdfs:domain mr:RegressionFixture ;
+    rdfs:range xsd:string ;
+    rdfs:label "expected fingerprint"@en .
+
+mr:archiveRoot a owl:DatatypeProperty ;
+    rdfs:domain mr:ArchiveManifest ;
+    rdfs:range xsd:anyURI ;
+    rdfs:label "archive root"@en .

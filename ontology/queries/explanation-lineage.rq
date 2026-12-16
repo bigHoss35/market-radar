@@ -1,0 +1,24 @@
+PREFIX ex: <https://example.org/market-radar/demo/>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+# Demonstrates that the prose explanation is downstream of a structured,
+# evidence-citing answer and an allowlisted read-only plan.
+SELECT ?questionText ?intent ?template ?readOnly ?evidence ?explanationText
+WHERE {
+  GRAPH ex:natural-language-explanation {
+    ex:StateExplanation a mr:Explanation ;
+      mr:explainsAnswer ?answer ;
+      mr:answerText ?explanationText .
+    ?answer mr:answersQuestion ?question ;
+      mr:citesEvidence ?evidence ;
+      prov:wasGeneratedBy ?queryRun .
+    ?question mr:questionText ?questionText .
+    ?queryRun mr:executesQueryPlan ?plan .
+    ?plan mr:implementsInterpretation ?interpretation ;
+      mr:usesQueryTemplate ?template ;
+      mr:isReadOnly ?readOnly .
+    ?interpretation mr:interpretedIntent ?intent .
+  }
+}
+ORDER BY ?evidence

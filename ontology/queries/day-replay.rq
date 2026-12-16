@@ -1,0 +1,22 @@
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+# Canonical knowledge-time tape for the fictional UTC day. firstSeenAt and
+# receivedAt are release times; computation time is included for derived output.
+SELECT ?releaseTime ?item ?type ?timeProperty
+WHERE {
+  VALUES (?dayStart ?dayEnd) {
+    ("2026-12-16T00:00:00Z"
+     "2026-12-17T00:00:00Z")
+  }
+  GRAPH ?graph {
+    VALUES ?timeProperty { mr:firstSeenAt mr:receivedAt mr:computedAt }
+    ?item ?timeProperty ?releaseTime .
+    OPTIONAL { ?item rdf:type ?type }
+  }
+  # The fixture guarantees canonical UTC lexical form. Production query adapters
+  # bind native timestamp values supported by the selected SPARQL engine.
+  FILTER (STR(?releaseTime) >= ?dayStart && STR(?releaseTime) < ?dayEnd)
+}
+ORDER BY ?releaseTime ?item ?timeProperty

@@ -1,0 +1,923 @@
+@prefix ex: <https://example.org/market-radar/demo/> .
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Every organization, event, source, observation, claim, price, prediction,
+# decision, and action in this dataset is fictional. The values are designed to
+# exercise lineage and replay; they are not historical market data.
+
+ex:configuration {
+    ex:MarketRadarV2
+        a prov:Agent, prov:SoftwareAgent ;
+        rdfs:label "Fictional Market Radar v2 worker" ;
+        mr:isFictional true .
+
+    ex:ConfigSnapshot
+        a mr:ConfigurationSnapshot ;
+        rdfs:label "Fictional demo configuration" ;
+        mr:fingerprint "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" ;
+        mr:versionIdentifier "demo-config-1" ;
+        mr:isFictional true .
+
+    ex:CodeArtifact
+        a mr:CodeArtifact ;
+        rdfs:label "Fictional v2 reference code" ;
+        mr:fingerprint "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" ;
+        mr:commitIdentifier "fictional-demo-commit" ;
+        mr:versionIdentifier "0.1.0-demo" ;
+        mr:isFictional true .
+
+    ex:OntologyRelease
+        a mr:OntologyRelease ;
+        mr:fingerprint "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" ;
+        mr:versionIdentifier "0.1.0-conceptual" ;
+        mr:isFictional true .
+
+    ex:ShapeSetRelease
+        a mr:ShapeSetRelease ;
+        mr:fingerprint "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" ;
+        mr:versionIdentifier "0.1.0-conceptual" ;
+        mr:isFictional true .
+
+    ex:RuntimeEnvironment
+        a mr:RuntimeEnvironment ;
+        mr:fingerprint "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" ;
+        mr:versionIdentifier "fictional-rust-runtime" ;
+        mr:isFictional true .
+
+    ex:FilingConnector
+        a mr:ConnectorDefinition ;
+        rdfs:label "Fictional filing connector" ;
+        mr:fingerprint "sha256:f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1" ;
+        mr:versionIdentifier "1.0.0-demo" ;
+        mr:endpointTemplate "https://filings.example.invalid/submissions"^^xsd:anyURI ;
+        mr:rateLimitPerMinute 10 ;
+        mr:retryLimit 3 ;
+        mr:enabled true ;
+        mr:isFictional true .
+
+    ex:MarketConnector
+        a mr:ConnectorDefinition ;
+        rdfs:label "Fictional market-data connector" ;
+        mr:fingerprint "sha256:f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2" ;
+        mr:versionIdentifier "1.0.0-demo" ;
+        mr:endpointTemplate "https://markets.example.invalid/snapshots"^^xsd:anyURI ;
+        mr:rateLimitPerMinute 30 ;
+        mr:retryLimit 3 ;
+        mr:enabled true ;
+        mr:isFictional true .
+
+    ex:AudioConnector
+        a mr:ConnectorDefinition ;
+        rdfs:label "Fictional licensed audio connector" ;
+        mr:fingerprint "sha256:f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3" ;
+        mr:versionIdentifier "1.0.0-demo" ;
+        mr:endpointTemplate "https://audio.example.invalid/authorized-stream"^^xsd:anyURI ;
+        mr:rateLimitPerMinute 2 ;
+        mr:retryLimit 2 ;
+        mr:enabled true ;
+        mr:isFictional true .
+
+    ex:SocialConnector
+        a mr:ConnectorDefinition ;
+        rdfs:label "Fictional authorized social connector" ;
+        mr:fingerprint "sha256:f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4" ;
+        mr:versionIdentifier "1.0.0-demo" ;
+        mr:endpointTemplate "https://social.example.invalid/api/posts"^^xsd:anyURI ;
+        mr:rateLimitPerMinute 15 ;
+        mr:retryLimit 2 ;
+        mr:enabled true ;
+        mr:isFictional true .
+
+    ex:FilingParser
+        a mr:ParserDefinition ;
+        mr:fingerprint "sha256:1111111111111111111111111111111111111111111111111111111111111111" ;
+        mr:versionIdentifier "fictional-filing-parser-1" ;
+        mr:isFictional true .
+
+    ex:MarketParser
+        a mr:ParserDefinition ;
+        mr:fingerprint "sha256:1212121212121212121212121212121212121212121212121212121212121212" ;
+        mr:versionIdentifier "fictional-market-parser-1" ;
+        mr:isFictional true .
+
+    ex:TranscriptParser
+        a mr:ParserDefinition ;
+        mr:fingerprint "sha256:1313131313131313131313131313131313131313131313131313131313131313" ;
+        mr:versionIdentifier "fictional-transcript-parser-1" ;
+        mr:isFictional true .
+
+    ex:SocialParser
+        a mr:ParserDefinition ;
+        mr:fingerprint "sha256:1414141414141414141414141414141414141414141414141414141414141414" ;
+        mr:versionIdentifier "fictional-social-parser-1" ;
+        mr:isFictional true .
+
+    ex:ListingStateMachine
+        a mr:StateMachineDefinition ;
+        rdfs:label "Fictional listing research-state machine" ;
+        mr:fingerprint "sha256:2222222222222222222222222222222222222222222222222222222222222222" ;
+        mr:versionIdentifier "listing-state-machine-1" ;
+        mr:governsEntityType mr:Listing ;
+        mr:hasState ex:MonitoringState, ex:InvestigatingState ;
+        mr:hasTransitionRule ex:EscalateForInvestigationRule ;
+        mr:isFictional true .
+
+    ex:EscalateForInvestigationRule
+        a mr:TransitionRule ;
+        rdfs:label "Fictional escalation rule" ;
+        mr:fingerprint "sha256:3333333333333333333333333333333333333333333333333333333333333333" ;
+        mr:versionIdentifier "escalate-1" ;
+        mr:sourceState ex:MonitoringState ;
+        mr:targetState ex:InvestigatingState ;
+        mr:hasGuard ex:PriorityGuard ;
+        mr:isFictional true .
+
+    ex:PriorityGuard
+        a mr:GuardDefinition ;
+        rdfs:label "Fictional research-priority threshold guard" ;
+        mr:fingerprint "sha256:4444444444444444444444444444444444444444444444444444444444444444" ;
+        mr:versionIdentifier "priority-guard-1" ;
+        mr:textValue "research priority must be at least 70" ;
+        mr:isFictional true .
+
+    ex:PredictionModel
+        a mr:ModelArtifact ;
+        rdfs:label "Fictional next-window return model" ;
+        mr:fingerprint "sha256:5555555555555555555555555555555555555555555555555555555555555555" ;
+        mr:versionIdentifier "fictional-model-1" ;
+        mr:trainingCutoff "2026-12-15T23:59:59Z"^^xsd:dateTimeStamp ;
+        mr:isFictional true .
+
+    ex:TrainingDataset
+        a mr:DatasetSnapshot ;
+        rdfs:label "Fictional point-in-time training dataset" ;
+        mr:fingerprint "sha256:6666666666666666666666666666666666666666666666666666666666666666" ;
+        mr:versionIdentifier "fictional-training-dataset-1" ;
+        mr:trainingCutoff "2026-12-15T23:59:59Z"^^xsd:dateTimeStamp ;
+        mr:isFictional true .
+
+    ex:DemoScenario
+        a mr:SimulationScenario ;
+        rdfs:label "Fictional market-day knowledge-time simulation" ;
+        mr:fingerprint "sha256:7777777777777777777777777777777777777777777777777777777777777777" ;
+        mr:versionIdentifier "fictional-scenario-1" ;
+        mr:clockMode mr:KnowledgeTimeClock ;
+        mr:simulationStart "2026-12-16T14:30:00Z"^^xsd:dateTimeStamp ;
+        mr:simulationEnd "2026-12-16T21:00:00Z"^^xsd:dateTimeStamp ;
+        mr:isFictional true .
+
+    ex:DemoEventTape
+        a mr:SimulationEventTape ;
+        rdfs:label "Fictional canonical event tape" ;
+        mr:fingerprint "sha256:8888888888888888888888888888888888888888888888888888888888888888" ;
+        mr:versionIdentifier "fictional-event-tape-1" ;
+        mr:isFictional true .
+
+    ex:SimulationPolicy
+        a mr:SimulationPolicy ;
+        rdfs:label "Fictional no-look-ahead policy" ;
+        mr:fingerprint "sha256:9090909090909090909090909090909090909090909090909090909090909090" ;
+        mr:versionIdentifier "fictional-simulation-policy-1" ;
+        mr:isFictional true .
+}
+
+ex:identity {
+    ex:FictionalVenue
+        a mr:MarketVenue ;
+        rdfs:label "Fictional Exchange" ;
+        mr:isFictional true .
+
+    ex:FictionalIssuer
+        a mr:Issuer ;
+        rdfs:label "Fictional Robotics Corporation" ;
+        mr:issues ex:FictionalSecurity ;
+        mr:hasIdentifier ex:FictionalCik ;
+        mr:isFictional true .
+
+    ex:FictionalSecurity
+        a mr:EquitySecurity ;
+        rdfs:label "Fictional Robotics common stock" ;
+        mr:issuedBy ex:FictionalIssuer ;
+        mr:hasListing ex:FictionalListing ;
+        mr:isFictional true .
+
+    ex:FictionalListing
+        a mr:Listing ;
+        rdfs:label "Fictional XYZ listing" ;
+        mr:listingOf ex:FictionalSecurity ;
+        mr:listedOn ex:FictionalVenue ;
+        mr:hasIdentifier ex:FictionalTicker ;
+        mr:isFictional true .
+
+    ex:CikScheme a skos:Concept ;
+        skos:prefLabel "fictional CIK scheme" .
+
+    ex:TickerScheme a skos:Concept ;
+        skos:prefLabel "fictional ticker scheme" .
+
+    ex:FictionalCik
+        a mr:Identifier ;
+        mr:identifierFor ex:FictionalIssuer ;
+        mr:identifierScheme ex:CikScheme ;
+        mr:identifierValue "0000000000" ;
+        mr:validFrom "2026-01-01T00:00:00Z"^^xsd:dateTimeStamp ;
+        mr:isFictional true .
+
+    ex:FictionalTicker
+        a mr:Identifier ;
+        mr:identifierFor ex:FictionalListing ;
+        mr:identifierScheme ex:TickerScheme ;
+        mr:identifierValue "XYZF" ;
+        mr:validFrom "2026-01-01T00:00:00Z"^^xsd:dateTimeStamp ;
+        mr:isFictional true .
+}
+
+ex:sources {
+    ex:FictionalFilingSource
+        a mr:InformationSource ;
+        rdfs:label "Fictional filing source" ;
+        mr:isFictional true .
+
+    ex:FictionalMarketSource
+        a mr:InformationSource ;
+        rdfs:label "Fictional market-data source" ;
+        mr:isFictional true .
+
+    ex:FictionalBroadcastSource
+        a mr:InformationSource ;
+        rdfs:label "Fictional licensed business-radio stream" ;
+        mr:isFictional true .
+
+    ex:FictionalSocialSource
+        a mr:InformationSource ;
+        rdfs:label "Fictional authorized social API" ;
+        mr:isFictional true .
+
+    ex:DemoUsagePolicy
+        a mr:UsagePolicy ;
+        rdfs:label "Fictional demo redistribution policy" ;
+        mr:redistributionPermitted true ;
+        mr:isFictional true .
+
+    ex:FictionalFiling
+        a mr:Filing, mr:ArchivedArtifact ;
+        rdfs:label "Fictional 8-K filing" ;
+        mr:providedBy ex:FictionalFilingSource ;
+        mr:accessionNumber "0000000000-26-000001" ;
+        mr:formType "8-K" ;
+        mr:sourceRecordId "fictional-filing-1" ;
+        mr:sourceUrl "https://filings.example.invalid/0000000000-26-000001"^^xsd:anyURI ;
+        mr:publishedAt "2026-12-16T14:31:00Z"^^xsd:dateTimeStamp ;
+        mr:mediaType "text/html" ;
+        mr:storageUri "s3://fictional-market-radar/raw/received_date=2026-12-16/source=filing/filing-1.html.gz"^^xsd:anyURI ;
+        mr:byteLength 4096 ;
+        mr:fingerprint "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" ;
+        mr:governedByUsagePolicy ex:DemoUsagePolicy ;
+        mr:isFictional true .
+
+    ex:FictionalMarketPayload
+        a mr:ArchivedArtifact ;
+        rdfs:label "Fictional market snapshot payload" ;
+        mr:providedBy ex:FictionalMarketSource ;
+        mr:sourceRecordId "fictional-snapshot-1" ;
+        mr:sourceUrl "https://markets.example.invalid/snapshots/XYZF"^^xsd:anyURI ;
+        mr:mediaType "application/json" ;
+        mr:storageUri "s3://fictional-market-radar/raw/received_date=2026-12-16/source=market/snapshot-1.json.gz"^^xsd:anyURI ;
+        mr:byteLength 1024 ;
+        mr:fingerprint "sha256:a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2" ;
+        mr:governedByUsagePolicy ex:DemoUsagePolicy ;
+        mr:isFictional true .
+
+    ex:FictionalAudioSegment
+        a mr:AudioSegment ;
+        rdfs:label "Fictional licensed radio segment" ;
+        mr:providedBy ex:FictionalBroadcastSource ;
+        mr:sourceRecordId "fictional-audio-segment-1" ;
+        mr:sourceUrl "https://audio.example.invalid/segments/1"^^xsd:anyURI ;
+        mr:mediaType "audio/ogg" ;
+        mr:storageUri "s3://fictional-market-radar/raw/received_date=2026-12-16/source=audio/segment-1.ogg"^^xsd:anyURI ;
+        mr:byteLength 8192 ;
+        mr:fingerprint "sha256:a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3" ;
+        mr:receivedAt "2026-12-16T14:32:35Z"^^xsd:dateTimeStamp ;
+        mr:estimatedAiredAt "2026-12-16T14:32:30Z"^^xsd:dateTimeStamp ;
+        mr:timestampUncertaintySeconds 5.0 ;
+        mr:governedByUsagePolicy ex:DemoUsagePolicy ;
+        mr:isFictional true .
+
+    ex:FictionalSocialPost
+        a mr:SocialPost ;
+        rdfs:label "Fictional social post" ;
+        mr:providedBy ex:FictionalSocialSource ;
+        mr:sourceRecordId "fictional-post-1" ;
+        mr:sourceUrl "https://social.example.invalid/posts/fictional-post-1"^^xsd:anyURI ;
+        mr:publishedAt "2026-12-16T14:32:10Z"^^xsd:dateTimeStamp ;
+        mr:textValue "Fictional rumor about a financing announcement." ;
+        mr:mentions ex:FictionalIssuer ;
+        mr:governedByUsagePolicy ex:DemoUsagePolicy ;
+        mr:isFictional true .
+}
+
+ex:ingestion {
+    ex:FilingRetrieval
+        a mr:RetrievalActivity ;
+        prov:startedAtTime "2026-12-16T14:31:10Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:31:11Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:generated ex:FilingReceipt, ex:FictionalFiling ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedConnector ex:FilingConnector ;
+        mr:hasProcessingState mr:Published .
+
+    ex:MarketRetrieval
+        a mr:RetrievalActivity ;
+        prov:startedAtTime "2026-12-16T14:32:00Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:32:01Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:generated ex:MarketReceipt, ex:FictionalMarketPayload ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedConnector ex:MarketConnector ;
+        mr:hasProcessingState mr:Published .
+
+    ex:MarketRetrievalRetry
+        a mr:RetrievalActivity ;
+        rdfs:label "Fictional repeated retrieval of identical source content" ;
+        prov:startedAtTime "2026-12-16T14:32:03Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:32:04Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:generated ex:MarketReceiptRetry ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedConnector ex:MarketConnector ;
+        mr:hasProcessingState mr:Published .
+
+    ex:AudioRetrieval
+        a mr:RetrievalActivity ;
+        prov:startedAtTime "2026-12-16T14:32:05Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:32:35Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:generated ex:AudioReceipt, ex:FictionalAudioSegment ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedConnector ex:AudioConnector ;
+        mr:hasProcessingState mr:Published .
+
+    ex:SocialRetrieval
+        a mr:RetrievalActivity ;
+        prov:startedAtTime "2026-12-16T14:32:20Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:32:21Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:generated ex:SocialReceipt, ex:FictionalSocialPost ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedConnector ex:SocialConnector ;
+        mr:hasProcessingState mr:Published .
+
+    ex:FilingReceipt
+        a mr:FetchReceipt ;
+        prov:wasGeneratedBy ex:FilingRetrieval ;
+        prov:specializationOf ex:FictionalFiling ;
+        mr:receivedAt "2026-12-16T14:31:11Z"^^xsd:dateTimeStamp ;
+        mr:contentHash "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" ;
+        mr:isFictional true .
+
+    ex:MarketReceipt
+        a mr:FetchReceipt ;
+        prov:wasGeneratedBy ex:MarketRetrieval ;
+        prov:specializationOf ex:FictionalMarketPayload ;
+        mr:receivedAt "2026-12-16T14:32:01Z"^^xsd:dateTimeStamp ;
+        mr:contentHash "sha256:a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2" ;
+        mr:isFictional true .
+
+    ex:MarketReceiptRetry
+        a mr:FetchReceipt ;
+        rdfs:label "Fictional duplicate-content receipt retained for audit" ;
+        prov:wasGeneratedBy ex:MarketRetrievalRetry ;
+        prov:specializationOf ex:FictionalMarketPayload ;
+        mr:receivedAt "2026-12-16T14:32:04Z"^^xsd:dateTimeStamp ;
+        mr:contentHash "sha256:a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2" ;
+        mr:isFictional true .
+
+    ex:AudioReceipt
+        a mr:FetchReceipt ;
+        prov:wasGeneratedBy ex:AudioRetrieval ;
+        prov:specializationOf ex:FictionalAudioSegment ;
+        mr:receivedAt "2026-12-16T14:32:35Z"^^xsd:dateTimeStamp ;
+        mr:contentHash "sha256:a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3" ;
+        mr:isFictional true .
+
+    ex:SocialReceipt
+        a mr:FetchReceipt ;
+        prov:wasGeneratedBy ex:SocialRetrieval ;
+        prov:specializationOf ex:FictionalSocialPost ;
+        mr:receivedAt "2026-12-16T14:32:21Z"^^xsd:dateTimeStamp ;
+        mr:contentHash "sha256:a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4" ;
+        mr:isFictional true .
+
+    ex:SpeechRecognition
+        a mr:SpeechRecognitionActivity ;
+        prov:startedAtTime "2026-12-16T14:32:35Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:32:36Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:FictionalAudioSegment ;
+        prov:generated ex:FictionalTranscript ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment ;
+        mr:usedModel ex:PredictionModel .
+
+    ex:FictionalTranscript
+        a mr:TranscriptSegment ;
+        rdfs:label "Fictional radio transcript segment" ;
+        mr:transcribedFrom ex:FictionalAudioSegment ;
+        mr:providedBy ex:FictionalBroadcastSource ;
+        mr:textValue "The fictional presenter reports that Fictional Robotics may announce financing." ;
+        mr:mentions ex:FictionalIssuer ;
+        prov:wasGeneratedBy ex:SpeechRecognition ;
+        mr:isFictional true .
+
+    ex:FilingParsing
+        a mr:ParsingActivity ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease .
+
+    ex:MarketParsing
+        a mr:ParsingActivity ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease .
+
+    ex:TranscriptParsing
+        a mr:ParsingActivity ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease .
+
+    ex:SocialParsing
+        a mr:ParsingActivity ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease .
+
+    ex:FilingParsing
+        prov:startedAtTime "2026-12-16T14:31:11Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:31:12Z"^^xsd:dateTime ;
+        prov:used ex:FictionalFiling ;
+        prov:generated ex:FilingObservation ;
+        mr:usedParser ex:FilingParser .
+
+    ex:MarketParsing
+        prov:startedAtTime "2026-12-16T14:32:01Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:32:02Z"^^xsd:dateTime ;
+        prov:used ex:FictionalMarketPayload ;
+        prov:generated ex:QuoteObservation ;
+        mr:usedParser ex:MarketParser .
+
+    ex:TranscriptParsing
+        prov:startedAtTime "2026-12-16T14:32:36Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:32:37Z"^^xsd:dateTime ;
+        prov:used ex:FictionalTranscript ;
+        prov:generated ex:BroadcastObservation ;
+        mr:usedParser ex:TranscriptParser .
+
+    ex:SocialParsing
+        prov:startedAtTime "2026-12-16T14:32:21Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:32:22Z"^^xsd:dateTime ;
+        prov:used ex:FictionalSocialPost ;
+        prov:generated ex:SocialObservation ;
+        mr:usedParser ex:SocialParser .
+
+    ex:FilingObservation
+        a mr:FilingObservation ;
+        rdfs:label "Fictional financing filing observation" ;
+        mr:observes ex:FictionalIssuer ;
+        mr:obtainedFrom ex:FictionalFiling ;
+        mr:textValue "The fictional filing reports a proposed financing facility." ;
+        mr:occurredAt "2026-12-16T14:31:00Z"^^xsd:dateTimeStamp ;
+        mr:publishedAt "2026-12-16T14:31:00Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:31:11Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:FilingParsing ;
+        mr:isFictional true .
+
+    ex:QuoteObservation
+        a mr:QuoteObservation ;
+        rdfs:label "Fictional quote observation" ;
+        mr:observes ex:FictionalListing ;
+        mr:obtainedFrom ex:FictionalMarketPayload ;
+        mr:numericValue 12.34 ;
+        mr:unitCode "USD" ;
+        mr:occurredAt "2026-12-16T14:31:59Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:32:01Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:MarketParsing ;
+        mr:isFictional true .
+
+    ex:BroadcastObservation
+        a mr:BroadcastObservation ;
+        rdfs:label "Fictional broadcast statement observation" ;
+        mr:observes ex:FictionalIssuer ;
+        mr:obtainedFrom ex:FictionalTranscript ;
+        mr:textValue "A presenter reported a possible financing announcement." ;
+        mr:occurredAt "2026-12-16T14:32:30Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:32:37Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:TranscriptParsing ;
+        mr:isFictional true .
+
+    ex:SocialObservation
+        a mr:SocialObservation ;
+        rdfs:label "Fictional social rumor observation" ;
+        mr:observes ex:FictionalIssuer ;
+        mr:obtainedFrom ex:FictionalSocialPost ;
+        mr:textValue "A social account repeated an unverified financing rumor." ;
+        mr:occurredAt "2026-12-16T14:32:10Z"^^xsd:dateTimeStamp ;
+        mr:publishedAt "2026-12-16T14:32:10Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:32:21Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:SocialParsing ;
+        mr:isFictional true .
+}
+
+ex:derived {
+    ex:MonitoringState a mr:SemanticState ;
+        skos:prefLabel "monitoring" .
+
+    ex:InvestigatingState a mr:SemanticState ;
+        skos:prefLabel "investigating" .
+
+    ex:NextFiveMinuteReturn a mr:PredictionTarget ;
+        skos:prefLabel "next five-minute simple return" .
+
+    ex:BroadcastFinancingClaim
+        a mr:ReportedClaim, mr:UnverifiedClaim ;
+        rdfs:label "Fictional unverified broadcast financing claim" ;
+        mr:aboutEntity ex:FictionalIssuer ;
+        mr:verificationStatus mr:Unverified ;
+        mr:supportedBy ex:BroadcastObservation, ex:SocialObservation ;
+        mr:firstSeenAt "2026-12-16T14:32:37Z"^^xsd:dateTimeStamp ;
+        mr:isFictional true .
+
+    ex:PriorityComputation
+        a mr:ComputationActivity ;
+        prov:startedAtTime "2026-12-16T14:33:00Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:33:00.020Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:FilingObservation, ex:QuoteObservation, ex:BroadcastObservation ;
+        prov:generated ex:PriorityClaim ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:PriorityClaim
+        a mr:ResearchPriorityClaim ;
+        rdfs:label "Fictional elevated research-priority claim" ;
+        mr:aboutEntity ex:FictionalListing ;
+        mr:verificationStatus mr:Derived ;
+        mr:priorityValue 72.0 ;
+        mr:supportedBy ex:FilingObservation, ex:QuoteObservation, ex:BroadcastObservation ;
+        mr:computedAt "2026-12-16T14:33:00.020Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:33:00.020Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:PriorityComputation ;
+        mr:isFictional true .
+
+    ex:InitialStateComputation
+        a mr:StateAssessmentActivity ;
+        prov:startedAtTime "2026-12-16T14:30:00Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:30:00.010Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:FictionalListing ;
+        prov:generated ex:MonitoringAssessment ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:MonitoringAssessment
+        a mr:StateAssessment ;
+        rdfs:label "Fictional monitoring-state assessment" ;
+        mr:aboutEntity ex:FictionalListing ;
+        mr:stateOf ex:FictionalListing ;
+        mr:assertsState ex:MonitoringState ;
+        mr:verificationStatus mr:Derived ;
+        mr:supportedBy ex:FictionalListing ;
+        mr:computedAt "2026-12-16T14:30:00.010Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:30:00.010Z"^^xsd:dateTimeStamp ;
+        mr:validFrom "2026-12-16T14:30:00Z"^^xsd:dateTimeStamp ;
+        mr:validTo "2026-12-16T14:33:01Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:InitialStateComputation ;
+        mr:isFictional true .
+
+    ex:StateTransition
+        a mr:StateTransitionActivity ;
+        prov:startedAtTime "2026-12-16T14:33:01Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:33:01.010Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:MonitoringAssessment, ex:PriorityClaim, ex:FilingObservation ;
+        prov:generated ex:InvestigatingAssessment ;
+        mr:previousAssessment ex:MonitoringAssessment ;
+        mr:resultingAssessment ex:InvestigatingAssessment ;
+        mr:appliedRule ex:EscalateForInvestigationRule ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:InvestigatingAssessment
+        a mr:StateAssessment ;
+        rdfs:label "Fictional investigating-state assessment" ;
+        mr:aboutEntity ex:FictionalListing ;
+        mr:stateOf ex:FictionalListing ;
+        mr:assertsState ex:InvestigatingState ;
+        mr:verificationStatus mr:Derived ;
+        mr:supportedBy ex:PriorityClaim, ex:FilingObservation ;
+        mr:computedAt "2026-12-16T14:33:01.010Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:33:01.010Z"^^xsd:dateTimeStamp ;
+        mr:validFrom "2026-12-16T14:33:01Z"^^xsd:dateTimeStamp ;
+        mr:validTo "2026-12-16T21:00:00Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:StateTransition ;
+        mr:isFictional true .
+
+    ex:PredictionDistribution
+        a mr:PredictionDistribution ;
+        mr:lowerBound -0.02 ;
+        mr:upperBound 0.03 ;
+        mr:probabilityValue 0.55 ;
+        mr:isFictional true .
+
+    ex:InferenceRun
+        a mr:InferenceActivity ;
+        prov:startedAtTime "2026-12-16T14:33:02Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:33:02.030Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:QuoteObservation, ex:PriorityClaim ;
+        prov:generated ex:ReturnPrediction ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment ;
+        mr:usedModel ex:PredictionModel ;
+        mr:usedDataset ex:TrainingDataset .
+
+    ex:ReturnPrediction
+        a mr:PredictionClaim ;
+        rdfs:label "Fictional unverified five-minute return prediction" ;
+        mr:aboutEntity ex:FictionalListing ;
+        mr:predictsFor ex:FictionalListing ;
+        mr:predictionTarget ex:NextFiveMinuteReturn ;
+        mr:predictionHorizon "PT5M"^^xsd:duration ;
+        mr:predictionValue 0.004 ;
+        mr:hasPredictionDistribution ex:PredictionDistribution ;
+        mr:asOfTime "2026-12-16T14:33:02Z"^^xsd:dateTimeStamp ;
+        mr:verificationStatus mr:Unverified ;
+        mr:supportedBy ex:QuoteObservation, ex:PriorityClaim ;
+        mr:computedAt "2026-12-16T14:33:02.030Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:33:02.030Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:InferenceRun ;
+        mr:isFictional true .
+
+    ex:DecisionRun
+        a mr:DecisionActivity ;
+        prov:startedAtTime "2026-12-16T14:34:00Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:34:00.010Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:InvestigatingAssessment, ex:PriorityClaim, ex:ReturnPrediction ;
+        prov:generated ex:ReviewDecision ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease .
+
+    ex:ReviewDecision
+        a mr:Decision ;
+        rdfs:label "Fictional decision to continue research" ;
+        mr:basedOn ex:InvestigatingAssessment, ex:PriorityClaim, ex:ReturnPrediction ;
+        mr:rationale "Fictional example: continue investigation; prediction remains unverified." ;
+        prov:wasGeneratedBy ex:DecisionRun ;
+        mr:isFictional true .
+
+    ex:RiskComputation
+        a mr:ComputationActivity ;
+        prov:startedAtTime "2026-12-16T14:34:01Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:34:01.010Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:QuoteObservation, ex:ReviewDecision ;
+        prov:generated ex:PaperRiskAssessment ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:PaperRiskAssessment
+        a mr:RiskAssessment ;
+        rdfs:label "Fictional paper-risk assessment" ;
+        mr:aboutEntity ex:FictionalListing ;
+        mr:verificationStatus mr:Derived ;
+        mr:supportedBy ex:QuoteObservation, ex:ReviewDecision ;
+        mr:computedAt "2026-12-16T14:34:01.010Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:34:01.010Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:RiskComputation ;
+        mr:isFictional true .
+
+    ex:PaperAuthorization
+        a mr:Authorization ;
+        rdfs:label "Fictional paper-only authorization" ;
+        mr:rationale "Fictional demonstration only; not submitted." ;
+        mr:isFictional true .
+
+    ex:PaperIntent
+        a mr:PaperOrderIntent ;
+        rdfs:label "Fictional unsubmitted paper-order intent" ;
+        mr:executionMode mr:PaperExecutionMode ;
+        mr:orderForListing ex:FictionalListing ;
+        mr:orderSide mr:Buy ;
+        mr:orderType mr:LimitOrder ;
+        mr:quantity 3 ;
+        mr:limitPrice 12.20 ;
+        mr:hasRiskAssessment ex:PaperRiskAssessment ;
+        mr:hasAuthorization ex:PaperAuthorization ;
+        mr:basedOn ex:ReviewDecision ;
+        mr:rationale "Fictional paper-only example; no order was submitted." ;
+        mr:isFictional true .
+}
+
+ex:simulation-and-audit {
+    ex:CheckpointComputation
+        a mr:ComputationActivity ;
+        prov:startedAtTime "2026-12-16T14:29:59Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:29:59.010Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:FictionalListing ;
+        prov:generated ex:InitialSnapshot ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:InitialSnapshot
+        a mr:InitialStateSnapshot ;
+        rdfs:label "Fictional opening state snapshot" ;
+        mr:fingerprint "sha256:9999999999999999999999999999999999999999999999999999999999999999" ;
+        mr:checkpointAt "2026-12-16T14:30:00Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:CheckpointComputation ;
+        mr:isFictional true .
+
+    ex:SimulationRun
+        a mr:SimulationRun ;
+        prov:startedAtTime "2026-12-16T22:00:00Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T22:00:01Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:generated ex:SimulationResult ;
+        mr:usesScenario ex:DemoScenario ;
+        mr:usesEventTape ex:DemoEventTape ;
+        mr:usesInitialState ex:InitialSnapshot ;
+        mr:usesSimulationPolicy ex:SimulationPolicy ;
+        mr:simulationSeed 42 ;
+        mr:hasSimulationResult ex:SimulationResult ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:SimulationResult
+        a mr:SimulationResult ;
+        rdfs:label "Fictional deterministic simulation result" ;
+        mr:rationale "Fictional result used to demonstrate reproducible knowledge-time replay." ;
+        prov:wasGeneratedBy ex:SimulationRun ;
+        mr:isFictional true .
+
+    ex:ArchiveManifest
+        a mr:ArchiveManifest ;
+        rdfs:label "Fictional UTC-day archive manifest" ;
+        mr:fingerprint "sha256:abababababababababababababababababababababababababababababababab" ;
+        mr:partitionDateUtc "2026-12-16"^^xsd:date ;
+        mr:rowCount 4 ;
+        mr:archiveRoot "s3://fictional-market-radar/"^^xsd:anyURI ;
+        mr:manifestFor ex:DemoEventTape ;
+        mr:isFictional true .
+}
+
+ex:natural-language-explanation {
+    ex:WhyStateIntent
+        a mr:QueryIntent ;
+        skos:prefLabel "why was this entity in this state at this time" ;
+        mr:isFictional true .
+
+    ex:WhyStateTemplate
+        a mr:QueryTemplate ;
+        rdfs:label "Fictional allowlisted why-state template" ;
+        mr:fingerprint "sha256:1212121212121212121212121212121212121212121212121212121212121212" ;
+        mr:versionIdentifier "why-state-v1" ;
+        mr:isFictional true .
+
+    ex:UserQuestion
+        a mr:UserQuestion ;
+        mr:questionText "Why was Fictional Example Holdings under investigation at 14:33 UTC?" ;
+        mr:isFictional true .
+
+    ex:QuestionInterpretationRun
+        a mr:QuestionInterpretationActivity ;
+        prov:startedAtTime "2026-12-16T22:01:00Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T22:01:00.010Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:UserQuestion ;
+        prov:generated ex:QuestionInterpretation ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:QuestionInterpretation
+        a mr:QueryInterpretation ;
+        mr:fingerprint "sha256:1313131313131313131313131313131313131313131313131313131313131313" ;
+        mr:interpretsQuestion ex:UserQuestion ;
+        mr:interpretedIntent ex:WhyStateIntent ;
+        mr:ambiguityStatus mr:Unambiguous ;
+        mr:resolvesEntity ex:FictionalIssuer ;
+        prov:wasGeneratedBy ex:QuestionInterpretationRun ;
+        mr:isFictional true .
+
+    ex:WhyStateQueryPlan
+        a mr:QueryPlan ;
+        mr:fingerprint "sha256:1414141414141414141414141414141414141414141414141414141414141414" ;
+        mr:implementsInterpretation ex:QuestionInterpretation ;
+        mr:usesQueryTemplate ex:WhyStateTemplate ;
+        mr:isReadOnly true ;
+        mr:planSerialization "template=why-state-v1; entity=FictionalIssuer; knowledge_time=2026-12-16T14:33:00Z" ;
+        mr:isFictional true .
+
+    ex:QueryExecutionRun
+        a mr:QueryExecutionActivity ;
+        prov:startedAtTime "2026-12-16T22:01:00.011Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T22:01:00.020Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:WhyStateQueryPlan, ex:InvestigatingAssessment, ex:StateTransition ;
+        prov:generated ex:StructuredStateAnswer ;
+        mr:executesQueryPlan ex:WhyStateQueryPlan ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:StructuredStateAnswer
+        a mr:StructuredAnswer ;
+        mr:answersQuestion ex:UserQuestion ;
+        mr:citesEvidence ex:InvestigatingAssessment, ex:StateTransition, ex:FilingObservation, ex:BroadcastFinancingClaim ;
+        prov:wasGeneratedBy ex:QueryExecutionRun ;
+        mr:isFictional true .
+
+    ex:ExplanationRenderingRun
+        a mr:ExplanationRenderingActivity ;
+        prov:startedAtTime "2026-12-16T22:01:00.021Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T22:01:00.030Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:StructuredStateAnswer ;
+        prov:generated ex:StateExplanation ;
+        mr:usesStructuredAnswer ex:StructuredStateAnswer ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:StateExplanation
+        a mr:Explanation ;
+        mr:explainsAnswer ex:StructuredStateAnswer ;
+        mr:answerText "Fictional explanation: the state followed a validated filing observation and a still-unverified broadcast claim under the recorded state rule." ;
+        prov:wasGeneratedBy ex:ExplanationRenderingRun ;
+        mr:isFictional true .
+}

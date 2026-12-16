@@ -1,0 +1,31 @@
+PREFIX ex: <https://example.org/market-radar/demo/>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?output ?activity ?input ?artifactRole ?artifact ?fingerprint
+WHERE {
+  VALUES ?output { ex:ReturnPrediction }
+  GRAPH ?outputGraph { ?output prov:wasGeneratedBy ?activity }
+  {
+    GRAPH ?activityGraph { ?activity prov:used ?input }
+    BIND("input" AS ?artifactRole)
+    BIND(?input AS ?artifact)
+  }
+  UNION
+  {
+    GRAPH ?activityGraph {
+      VALUES (?property ?artifactRole) {
+        (mr:usedConfiguration "configuration")
+        (mr:usedCode "code")
+        (mr:usedModel "model")
+        (mr:usedDataset "dataset")
+        (mr:usedOntology "ontology")
+        (mr:usedShapeSet "shape-set")
+        (mr:usedRuntime "runtime")
+      }
+      ?activity ?property ?artifact .
+    }
+  }
+  OPTIONAL { GRAPH ?artifactGraph { ?artifact mr:fingerprint ?fingerprint } }
+}
+ORDER BY ?artifactRole ?artifact

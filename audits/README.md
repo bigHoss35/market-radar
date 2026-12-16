@@ -1,0 +1,13 @@
+# Audit evidence contract
+
+This Git folder contains audit policies and deterministic regression baselines.
+Generated audit bundles belong in ignored `audits/generated/`, CI artifact
+storage, or the operational object archive.
+
+Audit evidence must be structured, redacted, content-addressed, and traceable to
+the code, configuration, ontology, shapes, runtime, data, rule, and model
+versions used. A passing audit establishes control conformance for its declared
+scope; it does not prove that a source statement or prediction is true.
+
+- `policies/` defines required controls and promotion gates.
+- `baselines/` contains small deterministic expected results.

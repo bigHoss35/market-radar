@@ -1,0 +1,63 @@
+{
+  "manifest_schema_version": "1.0.0",
+  "manifest_id": "sha256:abababababababababababababababababababababababababababababababab",
+  "environment": "fictional-demo",
+  "artifact_type": "simulation-event-tape",
+  "partition": {
+    "knowledge_date_utc": "2026-12-16",
+    "source_id": "fictional-mixed-sources"
+  },
+  "time_coverage": {
+    "occurred_min_utc": "2026-12-16T14:30:00Z",
+    "occurred_max_utc": "2026-12-16T14:34:01Z",
+    "published_min_utc": "2026-12-16T13:45:00Z",
+    "published_max_utc": "2026-12-16T14:32:20Z",
+    "first_seen_min_utc": "2026-12-16T14:30:01Z",
+    "first_seen_max_utc": "2026-12-16T14:34:01.010Z",
+    "computed_min_utc": "2026-12-16T14:32:00.010Z",
+    "computed_max_utc": "2026-12-16T14:34:01.010Z"
+  },
+  "objects": [
+    {
+      "uri": "s3://fictional-market-radar/demo/event-tapes/knowledge_date=2026-12-16/tape_version=demo-1/events.parquet",
+      "media_type": "application/vnd.apache.parquet",
+      "compression": "zstd",
+      "byte_length": 4096,
+      "sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+      "record_count": 4
+    }
+  ],
+  "record_count": 4,
+  "fingerprints": {
+    "schema": "sha256:1010101010101010101010101010101010101010101010101010101010101010",
+    "ontology": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "shapes": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "code": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "configuration": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "runtime": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "lineage": {
+    "activity_id": "https://example.org/market-radar/demo/SimulationRun",
+    "agent_id": "https://example.org/market-radar/demo/MarketRadarV2",
+    "parent_manifest_ids": []
+  },
+  "policy": {
+    "fictional": true,
+    "license_class": "generated-fictional",
+    "retention_class": "repository-fixture",
+    "confidentiality": "public",
+    "redistribution": "allowed"
+  },
+  "quality_counts": {
+    "late": 0,
+    "corrected": 0,
+    "deleted": 0,
+    "quarantined": 0,
+    "duplicate_receipts": 1
+  },
+  "ordering": [
+    "first_seen_at_utc",
+    "source_sequence_or_zero",
+    "canonical_event_id"
+  ]
+}
