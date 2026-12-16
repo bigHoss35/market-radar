@@ -1,6 +1,7 @@
 # Market Radar v2 architecture program
 
-Status: design baseline. The working Python v0.2 application remains unchanged.
+Status: semantic baseline plus the first Rust vertical slice. The working Python
+v0.2 application remains preserved by the `v0.2` tag.
 
 Market Radar v2 is an ontology-governed, replayable market-intelligence system.
 Its first public demonstration must be fictional or redistribution-safe,
@@ -83,20 +84,22 @@ training/evaluation             replay, queries, explanations
 - [CI/CD and operations](cicd-and-operations.md)
 - [Security and guardrails](security-and-guardrails.md)
 - [Governance, GitHub and hosting](governance-and-hosting.md)
+- [Rust vertical slice](rust-vertical-slice.md)
+- [Data quality, fusion, and concurrency](data-quality-fusion-and-concurrency.md)
 
 ## Repository boundaries
 
 ```text
 market_radar/          Python v0.2 reference application
-config/                Versioned v0.2 defaults
+config/                Versioned v0.2 defaults and fictional v2 policies
+crates/                 Dependency-free Rust v2 vertical-slice workspace
 ontology/              OWL, SHACL, UI metadata, examples, SPARQL
 docs/architecture/     Reviewed v2 specifications and decisions
 archives/              Archive contract, manifests, tiny fictional fixtures
 audits/                Policies and committed deterministic baselines
 tests/                 Standard-library regression and safety tests
 
-# Added only after the semantic review
-crates/                 Rust v2 workspace
+# Added in later phases
 ml/                     Python training and evaluation package
 web/                    React/TypeScript frontend
 deploy/                 Container and Kubernetes/GitOps definitions

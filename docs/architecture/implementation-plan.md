@@ -4,6 +4,13 @@ This plan works the large pieces into the product in dependency order. A phase
 is complete only when its acceptance evidence exists; dates and velocity are not
 substitutes for passing gates.
 
+Current status: the public v0.2 tag is preserved, the semantic baseline is
+published, and the first dependency-free Rust Phase 2 slice is implemented with
+Jenkins CI, bounded concurrency, field fusion, quality quarantine, replay,
+simulation, restore, and audit tests. Phase 1 remains open for a permanent
+namespace and pinned full RDF/OWL toolchain. Argo, S3, production connectors,
+ML training, and the portfolio frontend have not been promoted or implemented.
+
 ## Phase 0 — preserve and publish the baseline
 
 Deliverables:
@@ -41,9 +48,10 @@ crates/domain       typed IDs, time, envelopes, errors, fingerprints
 crates/ontology     term bindings and validation interfaces
 crates/archive      local object store, receipts, manifests, verification
 crates/intake       connector/parser lifecycle, quarantine and checkpoints
+crates/fusion       per-field source arbitration and conflict lineage
 crates/replay       event tape, state reducers, checkpoints and time travel
 crates/simulation   clock, scenario, policy, execution model and recorder
-crates/api          read-only HTTP/SSE boundary
+crates/api          orchestration and read-only HTTP boundary
 ```
 
 The first connector reads a fictional local/API fixture and proves the complete
@@ -139,11 +147,16 @@ Every change includes:
 
 ## Work in now: immediate backlog
 
-1. Resolve GitHub authentication, repository visibility and software license.
-2. Preserve/tag v0.2 and publish the architecture baseline separately.
-3. Decide the permanent ontology namespace and pin semantic validation tooling.
-4. Write ADRs for canonical serialization, RDF engine and local/S3 storage.
-5. Create the Rust workspace and implement only the fictional vertical slice.
-6. Add Jenkins after the Rust/frontend toolchains exist; deploy with Argo only
-   after signed images and an isolated dev environment exist.
+1. Decide the permanent ontology namespace, software license, branch-protection
+   policy, and pinned RDF/OWL/SHACL/SPARQL CI image.
+2. Add negative correction, late-arrival, crash-injection, quarantine-storm,
+   saturation, slow-client, and restore-load fixtures.
+3. Write the RDF-engine, Parquet/Zstandard, and S3 adapter ADRs; retain the
+   immutable local adapter as the reference oracle.
+4. Build the read-only React/TypeScript portfolio UI against the current API and
+   fictional contracts, including timeline, evidence, fusion, and audit views.
+5. Add signed container/SBOM delivery in Jenkins. Add Argo only after an
+   isolated development cluster and immutable image promotion exist.
+6. Start the point-in-time dataset builder only after the canonical event tape
+   and correction semantics pass the Phase 1 promotion gate.
 

@@ -61,6 +61,19 @@ prediction, profit estimate, or recommendation.
 - **CQ-IN-010:** Which licensing, retention, and redistribution policies apply to
   a stored source artifact?
 
+## Ingestion data quality
+
+- **CQ-DQ-001:** Which quality report was created for each receipt before its
+  observations were admitted to the canonical event tape?
+- **CQ-DQ-002:** Which byte, record-count, encoding, schema, timestamp,
+  destination, completeness, and semantic checks passed or failed?
+- **CQ-DQ-003:** Which failed control caused a receipt to be quarantined, and
+  where are the retained raw bytes and immutable receipt?
+- **CQ-DQ-004:** Which validator, SHACL shape set, code, configuration, runtime,
+  and policy versions produced a quality result?
+- **CQ-DQ-005:** Which quality thresholds are hard safety caps, and which may be
+  tightened by configuration?
+
 ## Documents, filings, news, social, and audio
 
 - **CQ-SRC-001:** Which filing, accession, exhibit, XBRL fact, or source document
@@ -100,6 +113,21 @@ prediction, profit estimate, or recommendation.
 - **CQ-EV-009:** Which classification or research-priority claims were computed
   from a specified set of observations?
 - **CQ-EV-010:** Why does Market Radar currently believe a specified claim?
+
+## Entity-field fusion and arbitration
+
+- **CQ-FUSE-001:** Which observations from different sources supplied candidate
+  values for the same entity field at knowledge time K?
+- **CQ-FUSE-002:** Which versioned field policy ranked those source kinds, and
+  which deterministic tie-break selected the projected value?
+- **CQ-FUSE-003:** Which candidate observation was selected, which alternatives
+  were retained, and did their values conflict?
+- **CQ-FUSE-004:** Which projected fields remained unresolved because policy
+  could not safely arbitrate a tie or because required evidence was absent?
+- **CQ-FUSE-005:** Can the fused field be reproduced from the exact candidates,
+  knowledge-time cutoff, policy, code, ontology, and configuration fingerprints?
+- **CQ-FUSE-006:** Can a later correction or policy version produce a new
+  projection without overwriting the earlier arbitration decision?
 
 ## Time, replay, and correction
 
@@ -297,5 +325,7 @@ questions against `ontology/examples/fictional-demo.trig`:
 | `unverified-claims.rq` | CQ-SRC-004, CQ-ML-009 |
 | `explanation-lineage.rq` | CQ-NL-001, CQ-NL-003 through CQ-NL-005 |
 | `ingestion-lineage.rq` | CQ-IN-001 through CQ-IN-008 |
+| `ingestion-quality.rq` | CQ-DQ-001 through CQ-DQ-004 |
+| `field-fusion-lineage.rq` | CQ-FUSE-001 through CQ-FUSE-005 |
 | `prediction-lineage.rq` | CQ-ML-004 through CQ-ML-009 |
 | `simulation-reproducibility.rq` | CQ-TIME-001, CQ-TIME-005, CQ-ST-008 |

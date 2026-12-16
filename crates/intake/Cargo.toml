@@ -1,0 +1,16 @@
+[package]
+name = "market-radar-intake"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+market-radar-archive = { path = "../archive" }
+market-radar-domain = { path = "../domain" }
+market-radar-ontology = { path = "../ontology" }
+
+[lints]
+workspace = true
+

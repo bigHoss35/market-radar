@@ -1,0 +1,7 @@
+MARKET-RADAR-FICTIONAL/1
+source_url=https://market.example.invalid/day/2026-12-16
+fictional=true
+---
+TradeObservation|issuer:ASTER|2026-12-16T14:30:00Z||1|last_price_usd|10.00|observation
+TradeObservation|issuer:BOREAL|2026-12-16T14:30:00Z||2|last_price_usd|25.50|observation
+

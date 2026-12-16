@@ -10,7 +10,7 @@
 <https://example.org/market-radar/shapes>
     a owl:Ontology ;
     rdfs:label "Market Radar SHACL Core shapes"@en ;
-    owl:versionInfo "0.1.0-conceptual" ;
+    owl:versionInfo "0.2.0-conceptual" ;
     owl:imports <https://example.org/market-radar/core> .
 
 # These shapes use SHACL Core only. OWL expresses meaning; this graph expresses
@@ -269,6 +269,152 @@ mrs:StateTransitionActivityShape
     sh:property [
         sh:path mr:resultingAssessment ;
         sh:class mr:StateAssessment ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:previousAssessment ;
+        sh:class mr:StateAssessment ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:used ;
+        sh:qualifiedValueShape [ sh:class mr:Observation ] ;
+        sh:qualifiedMinCount 1 ;
+        sh:message "A state transition must cite at least one observation as evidence."@en
+    ] .
+
+mrs:DataQualityReportShape
+    a sh:NodeShape ;
+    sh:targetClass mr:DataQualityReport ;
+    sh:property [
+        sh:path mr:assessesReceipt ;
+        sh:class mr:FetchReceipt ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:hasQualityFinding ;
+        sh:class mr:DataQualityFinding ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:conforms ;
+        sh:datatype xsd:boolean ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:QualityValidationActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:DataQualityFindingShape
+    a sh:NodeShape ;
+    sh:targetClass mr:DataQualityFinding ;
+    sh:property [
+        sh:path mr:controlIdentifier ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:checkStatus ;
+        sh:datatype xsd:string ;
+        sh:in ("pass" "fail" "warning") ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:findingMessage ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1
+    ] .
+
+mrs:FusionPolicyShape
+    a sh:NodeShape ;
+    sh:targetClass mr:FusionPolicy ;
+    sh:property [
+        sh:path mr:hasArbitrationRule ;
+        sh:class mr:FieldArbitrationRule ;
+        sh:minCount 1
+    ] .
+
+mrs:FieldArbitrationRuleShape
+    a sh:NodeShape ;
+    sh:targetClass mr:FieldArbitrationRule ;
+    sh:property [
+        sh:path mr:fieldPath ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:sourceKindPriority ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1
+    ] .
+
+mrs:FusedFieldProjectionShape
+    a sh:NodeShape ;
+    sh:targetClass mr:FusedFieldProjection ;
+    sh:property [
+        sh:path mr:aboutEntity ;
+        sh:class mr:DomainEntity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:fieldPath ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:candidateObservation ;
+        sh:class mr:Observation ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:governedByFusionPolicy ;
+        sh:class mr:FusionPolicy ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:conflictDetected ;
+        sh:datatype xsd:boolean ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:projectionAsOf ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:or (
+        [
+            sh:property [ sh:path mr:unresolved ; sh:hasValue true ; sh:minCount 1 ; sh:maxCount 1 ] ;
+            sh:property [ sh:path mr:selectedObservation ; sh:maxCount 0 ] ;
+            sh:property [ sh:path mr:projectedValue ; sh:maxCount 0 ]
+        ]
+        [
+            sh:property [ sh:path mr:unresolved ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ] ;
+            sh:property [ sh:path mr:selectedObservation ; sh:class mr:Observation ; sh:minCount 1 ; sh:maxCount 1 ] ;
+            sh:property [ sh:path mr:projectedValue ; sh:datatype xsd:string ; sh:minCount 1 ; sh:maxCount 1 ]
+        ]
+    ) ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class mr:FusionActivity ;
         sh:minCount 1 ;
         sh:maxCount 1
     ] .

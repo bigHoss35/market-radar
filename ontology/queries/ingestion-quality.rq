@@ -1,0 +1,17 @@
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?report ?receipt ?conforms ?control ?status ?message ?activity
+WHERE {
+  GRAPH ?graph {
+    ?report a mr:DataQualityReport ;
+      mr:assessesReceipt ?receipt ;
+      mr:conforms ?conforms ;
+      mr:hasQualityFinding ?finding ;
+      prov:wasGeneratedBy ?activity .
+    ?finding mr:controlIdentifier ?control ;
+      mr:checkStatus ?status ;
+      mr:findingMessage ?message .
+  }
+}
+ORDER BY ?report ?control

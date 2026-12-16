@@ -10,3 +10,9 @@ source content.
 `fictional-demo-semantic-baseline.json` pins the accepted ontology/UI/example
 hashes, graph sizes, SHACL result and competency-query row counts. Updating it
 requires a reviewed explanation of the semantic change.
+
+Runtime audit bundles belong under ignored `audits/generated/`. They contain
+input receipts, quality and transition reports, manifests, projections,
+simulation results, code/config/ontology/shape fingerprints, Git source state,
+and a checksum inventory. Load tests emit evidence during CI; machine-specific
+timings are not treated as portable performance promises.

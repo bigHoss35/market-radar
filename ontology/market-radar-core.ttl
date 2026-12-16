@@ -13,8 +13,8 @@
     dcterms:title "Market Radar core ontology"@en ;
     dcterms:description "OWL 2 DL conceptual model for evidence-first market research, semantic states, reproducible computation, and constrained paper execution."@en ;
     dcterms:issued "2026-12-16"^^xsd:date ;
-    owl:versionInfo "0.1.0-conceptual" ;
-    owl:versionIRI <https://example.org/market-radar/core/0.1.0> ;
+    owl:versionInfo "0.2.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/core/0.2.0> ;
     owl:imports
         <http://www.w3.org/2004/02/skos/core>,
         <http://www.w3.org/2006/time#>,
@@ -598,6 +598,161 @@ mr:appliedRule a owl:ObjectProperty ;
     rdfs:label "applied rule"@en .
 
 #################################################################
+# Ingestion quality and policy-driven field fusion
+#################################################################
+
+mr:DataQualityReport a owl:Class ;
+    rdfs:subClassOf
+        mr:FingerprintedArtifact,
+        [
+            a owl:Restriction ;
+            owl:onProperty mr:assessesReceipt ;
+            owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onClass mr:FetchReceipt
+        ],
+        [
+            a owl:Restriction ;
+            owl:onProperty mr:hasQualityFinding ;
+            owl:minQualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onClass mr:DataQualityFinding
+        ] ;
+    rdfs:label "data-quality report"@en ;
+    skos:definition "An immutable report of intake checks evaluated before observations are admitted to a canonical event tape."@en .
+
+mr:DataQualityFinding a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "data-quality finding"@en .
+
+mr:FusionPolicy a owl:Class ;
+    rdfs:subClassOf mr:Policy, mr:FingerprintedArtifact ;
+    rdfs:label "fusion policy"@en ;
+    skos:definition "A versioned policy that ranks eligible sources separately for each projected entity field."@en .
+
+mr:FieldArbitrationRule a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "field-arbitration rule"@en .
+
+mr:ArbitrationDecision a owl:Class ;
+    rdfs:subClassOf mr:ResearchArtifact ;
+    rdfs:label "arbitration decision"@en .
+
+mr:FusedFieldProjection a owl:Class ;
+    rdfs:subClassOf
+        mr:DerivedClaim,
+        [
+            a owl:Restriction ;
+            owl:onProperty mr:aboutEntity ;
+            owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onClass mr:DomainEntity
+        ],
+        [
+            a owl:Restriction ;
+            owl:onProperty mr:governedByFusionPolicy ;
+            owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onClass mr:FusionPolicy
+        ],
+        [
+            a owl:Restriction ;
+            owl:onProperty mr:candidateObservation ;
+            owl:minQualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onClass mr:Observation
+        ],
+        [
+            a owl:Restriction ;
+            owl:onProperty prov:wasGeneratedBy ;
+            owl:qualifiedCardinality "1"^^xsd:nonNegativeInteger ;
+            owl:onClass mr:FusionActivity
+        ] ;
+    rdfs:label "fused-field projection"@en ;
+    skos:definition "A derived best-available field value at a declared knowledge time. It retains all candidates and is not an assertion of absolute truth."@en .
+
+mr:assessesReceipt a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:DataQualityReport ;
+    rdfs:range mr:FetchReceipt ;
+    rdfs:label "assesses receipt"@en .
+
+mr:hasQualityFinding a owl:ObjectProperty ;
+    rdfs:domain mr:DataQualityReport ;
+    rdfs:range mr:DataQualityFinding ;
+    rdfs:label "has quality finding"@en .
+
+mr:conforms a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:DataQualityReport ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "conforms"@en .
+
+mr:controlIdentifier a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:DataQualityFinding ;
+    rdfs:range xsd:string ;
+    rdfs:label "control identifier"@en .
+
+mr:checkStatus a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:DataQualityFinding ;
+    rdfs:range xsd:string ;
+    rdfs:label "check status"@en .
+
+mr:findingMessage a owl:DatatypeProperty ;
+    rdfs:domain mr:DataQualityFinding ;
+    rdfs:range xsd:string ;
+    rdfs:label "finding message"@en .
+
+mr:hasArbitrationRule a owl:ObjectProperty ;
+    rdfs:domain mr:FusionPolicy ;
+    rdfs:range mr:FieldArbitrationRule ;
+    rdfs:label "has arbitration rule"@en .
+
+mr:governedByFusionPolicy a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:FusedFieldProjection ;
+    rdfs:range mr:FusionPolicy ;
+    rdfs:label "governed by fusion policy"@en .
+
+mr:candidateObservation a owl:ObjectProperty ;
+    rdfs:domain mr:FusedFieldProjection ;
+    rdfs:range mr:Observation ;
+    rdfs:subPropertyOf mr:supportedBy ;
+    rdfs:label "candidate observation"@en .
+
+mr:selectedObservation a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:FusedFieldProjection ;
+    rdfs:range mr:Observation ;
+    rdfs:subPropertyOf mr:supportedBy ;
+    rdfs:label "selected observation"@en .
+
+mr:fieldPath a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "field path"@en .
+
+mr:fieldValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:Observation ;
+    rdfs:range xsd:string ;
+    rdfs:label "field value"@en .
+
+mr:sourceKindPriority a owl:DatatypeProperty ;
+    rdfs:domain mr:FieldArbitrationRule ;
+    rdfs:range xsd:string ;
+    rdfs:label "source-kind priority"@en .
+
+mr:projectedValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:FusedFieldProjection ;
+    rdfs:range xsd:string ;
+    rdfs:label "projected value"@en .
+
+mr:conflictDetected a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:FusedFieldProjection ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "conflict detected"@en .
+
+mr:unresolved a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:FusedFieldProjection ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "unresolved"@en .
+
+mr:projectionAsOf a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:FusedFieldProjection ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "projection as of"@en .
+
+#################################################################
 # Time series, features, datasets, and models
 #################################################################
 
@@ -874,6 +1029,14 @@ mr:ExecutionActivity a owl:Class ;
 mr:ProjectionActivity a owl:Class ;
     rdfs:subClassOf mr:ComputationActivity ;
     rdfs:label "projection activity"@en .
+
+mr:FusionActivity a owl:Class ;
+    rdfs:subClassOf mr:ProjectionActivity ;
+    rdfs:label "fusion activity"@en .
+
+mr:QualityValidationActivity a owl:Class ;
+    rdfs:subClassOf mr:ValidationActivity ;
+    rdfs:label "quality-validation activity"@en .
 
 #################################################################
 # Fingerprints, configurations, manifests, and replay artifacts

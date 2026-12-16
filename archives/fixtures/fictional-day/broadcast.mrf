@@ -1,0 +1,5 @@
+MARKET-RADAR-FICTIONAL/1
+source_url=https://radio.example.invalid/program/segment-7
+fictional=true
+---
+BroadcastObservation|issuer:ASTER|2026-12-16T14:33:30Z|2026-12-16T14:33:30Z|1|issuer_status|rumored-pause|observation

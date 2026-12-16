@@ -1,0 +1,7 @@
+MARKET-RADAR-FICTIONAL/1
+source_url=https://filings.example.invalid/accession/ASTER-001
+fictional=true
+---
+FilingObservation|issuer:ASTER|2026-12-16T13:45:00Z|2026-12-16T13:45:00Z|1|issuer_status|operating|observation
+FilingObservation|issuer:ASTER|2026-12-16T13:45:00Z|2026-12-16T13:45:00Z|2|filing_accession|ASTER-001|observation
+

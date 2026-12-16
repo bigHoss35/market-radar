@@ -1,0 +1,23 @@
+[package]
+name = "market-radar-api"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+market-radar-archive = { path = "../archive" }
+market-radar-domain = { path = "../domain" }
+market-radar-fusion = { path = "../fusion" }
+market-radar-intake = { path = "../intake" }
+market-radar-replay = { path = "../replay" }
+market-radar-simulation = { path = "../simulation" }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "market-radar-v2"
+path = "src/main.rs"
+

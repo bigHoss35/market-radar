@@ -1,6 +1,51 @@
 # Market Radar
-A local, paper-only market research workstation. Version 0.2.
-## Start (Mac)
+
+Market Radar is an ontology-first, replayable market-intelligence research
+system. The repository contains two deliberately separate implementations:
+
+- **v0.2 reference:** the working standard-library Python application preserved
+  by the immutable `v0.2` Git tag.
+- **v2 vertical slice:** a dependency-free Rust workspace that proves fictional
+  receipt-first intake, data-quality quarantine, semantic event deduplication,
+  policy-driven field fusion, validated state transitions, replay, simulation,
+  explanations, restore, and audit bundles.
+
+All committed demonstrations are fictional. Research priority, fused fields,
+semantic states, and simulations are derived research artifacts—not verified
+facts, profit forecasts, recommendations, or authorization to trade. The v2
+slice has no broker adapter or order execution capability.
+
+## Run the Rust v2 fictional slice
+
+Rust 1.100.1 is pinned in `rust-toolchain.toml`. On macOS, the repository helper
+uses Cargo from the shell or the Homebrew `rustup` location:
+
+```sh
+scripts/v2.sh run
+scripts/v2.sh verify
+scripts/v2.sh serve
+```
+
+Generated immutable objects go under ignored `archives/generated/`; audit
+bundles go under ignored `audits/generated/`. The read-only API defaults to
+`http://127.0.0.1:8787` and exposes health, manifest, state, explanation, and
+field-fusion routes over fictional data.
+
+Validation:
+
+```sh
+python3 -m unittest discover -s tests -v
+scripts/validate-ontology.sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets
+cargo test --locked --workspace
+scripts/test-v2-deep.sh
+```
+
+See [the v2 architecture program](docs/architecture/README.md) and
+[vertical-slice guide](docs/architecture/rust-vertical-slice.md).
+
+## Start the Python v0.2 reference (Mac)
 1. Unzip this folder into `~/Projects/market_radar`.
 2. Double-click **Launch Market Radar.command**. If macOS blocks the downloaded script, open Terminal, type `cd ~/Projects/market_radar` then `python3 -m market_radar`. Python 3.10+ is required; no pip packages.
 3. Your browser opens http://127.0.0.1:8765. The terminal must remain open. Ctrl-C stops the server.
@@ -26,6 +71,6 @@ Versioned defaults live in `config/*.yaml`. They cover the watchlist, scanning, 
 The Settings tab validates and writes complete per-section overrides to `.radar/config/*.yaml`; credentials are rejected. Most changes apply immediately. Changing the configured server port requires a restart. Fixed provider domains, credential handling, paper-only routing, order restrictions and the maximum reviewed risk ceilings are intentionally not configurable.
 Market data and news API endpoints were checked against Alpaca documentation; authenticated API behavior requires the user's own paper credentials, which were not available in the build environment. 
 The SEC filings tab supports manual issuer lookup, recent selected filing types, and a limited set of latest annual US GAAP facts. A declared contact email is sent to SEC only for fair access, and is not persisted; use your own contact. Requests default to spacing greater than one second and the ticker mapping defaults to a one-day cache; validation prevents a request interval below the reviewed minimum. These data are not a complete financial statement or point-in-time backtest series. Full report analysis, automatic SEC RSS, and social integration are not implemented. See SOURCE_PLAN.md for the remaining source roadmap.
-## Testing
+## Python v0.2 testing
 `python3 -m unittest discover -s tests -v`
 No external dependencies are needed. Tests use mock provider data and do not send orders.

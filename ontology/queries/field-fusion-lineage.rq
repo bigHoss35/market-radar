@@ -1,0 +1,18 @@
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?projection ?entity ?field ?value ?selected ?candidate ?policy ?asOf ?activity
+WHERE {
+  GRAPH ?graph {
+    ?projection a mr:FusedFieldProjection ;
+      mr:aboutEntity ?entity ;
+      mr:fieldPath ?field ;
+      mr:projectedValue ?value ;
+      mr:selectedObservation ?selected ;
+      mr:candidateObservation ?candidate ;
+      mr:governedByFusionPolicy ?policy ;
+      mr:projectionAsOf ?asOf ;
+      prov:wasGeneratedBy ?activity .
+  }
+}
+ORDER BY ?projection ?candidate

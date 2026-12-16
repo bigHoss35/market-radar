@@ -185,6 +185,23 @@ ex:configuration {
         mr:fingerprint "sha256:9090909090909090909090909090909090909090909090909090909090909090" ;
         mr:versionIdentifier "fictional-simulation-policy-1" ;
         mr:isFictional true .
+
+    ex:IssuerFieldFusionPolicy
+        a mr:FusionPolicy ;
+        rdfs:label "Fictional issuer-field fusion policy" ;
+        mr:fingerprint "sha256:1515151515151515151515151515151515151515151515151515151515151515" ;
+        mr:versionIdentifier "fictional-fusion-policy-1" ;
+        mr:hasArbitrationRule ex:IssuerStatusArbitrationRule ;
+        mr:isFictional true .
+
+    ex:IssuerStatusArbitrationRule
+        a mr:FieldArbitrationRule ;
+        rdfs:label "Fictional issuer-status field arbitration rule" ;
+        mr:fingerprint "sha256:1616161616161616161616161616161616161616161616161616161616161616" ;
+        mr:versionIdentifier "issuer-status-rule-1" ;
+        mr:fieldPath "issuer_status" ;
+        mr:sourceKindPriority "FilingObservation>BroadcastObservation" ;
+        mr:isFictional true .
 }
 
 ex:identity {
@@ -415,6 +432,41 @@ ex:ingestion {
         mr:contentHash "sha256:a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2" ;
         mr:isFictional true .
 
+    ex:MarketQualityValidation
+        a mr:QualityValidationActivity ;
+        prov:startedAtTime "2026-12-16T14:32:01Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:32:01.010Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:MarketReceipt ;
+        prov:generated ex:MarketQualityReport ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease .
+
+    ex:MarketQualityReport
+        a mr:DataQualityReport ;
+        mr:fingerprint "sha256:1717171717171717171717171717171717171717171717171717171717171717" ;
+        mr:assessesReceipt ex:MarketReceipt ;
+        mr:hasQualityFinding ex:MarketSizeFinding, ex:MarketSemanticFinding ;
+        mr:conforms true ;
+        prov:wasGeneratedBy ex:MarketQualityValidation ;
+        mr:isFictional true .
+
+    ex:MarketSizeFinding
+        a mr:DataQualityFinding ;
+        mr:controlIdentifier "MR-DATA-002" ;
+        mr:checkStatus "pass" ;
+        mr:findingMessage "The fictional payload is within its configured byte cap." ;
+        mr:isFictional true .
+
+    ex:MarketSemanticFinding
+        a mr:DataQualityFinding ;
+        mr:controlIdentifier "MR-SEM-INGEST-000" ;
+        mr:checkStatus "pass" ;
+        mr:findingMessage "The fictional observations conform to the typed intake shape contract." ;
+        mr:isFictional true .
+
     ex:AudioReceipt
         a mr:FetchReceipt ;
         prov:wasGeneratedBy ex:AudioRetrieval ;
@@ -521,6 +573,8 @@ ex:ingestion {
         mr:observes ex:FictionalIssuer ;
         mr:obtainedFrom ex:FictionalFiling ;
         mr:textValue "The fictional filing reports a proposed financing facility." ;
+        mr:fieldPath "issuer_status" ;
+        mr:fieldValue "operating" ;
         mr:occurredAt "2026-12-16T14:31:00Z"^^xsd:dateTimeStamp ;
         mr:publishedAt "2026-12-16T14:31:00Z"^^xsd:dateTimeStamp ;
         mr:firstSeenAt "2026-12-16T14:31:11Z"^^xsd:dateTimeStamp ;
@@ -545,6 +599,8 @@ ex:ingestion {
         mr:observes ex:FictionalIssuer ;
         mr:obtainedFrom ex:FictionalTranscript ;
         mr:textValue "A presenter reported a possible financing announcement." ;
+        mr:fieldPath "issuer_status" ;
+        mr:fieldValue "rumored-pause" ;
         mr:occurredAt "2026-12-16T14:32:30Z"^^xsd:dateTimeStamp ;
         mr:firstSeenAt "2026-12-16T14:32:37Z"^^xsd:dateTimeStamp ;
         prov:wasGeneratedBy ex:TranscriptParsing ;
@@ -664,6 +720,38 @@ ex:derived {
         mr:validFrom "2026-12-16T14:33:01Z"^^xsd:dateTimeStamp ;
         mr:validTo "2026-12-16T21:00:00Z"^^xsd:dateTimeStamp ;
         prov:wasGeneratedBy ex:StateTransition ;
+        mr:isFictional true .
+
+    ex:IssuerStatusFusion
+        a mr:FusionActivity ;
+        prov:startedAtTime "2026-12-16T14:32:37Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:32:37.010Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:FilingObservation, ex:BroadcastObservation, ex:IssuerFieldFusionPolicy ;
+        prov:generated ex:IssuerStatusProjection ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:IssuerStatusProjection
+        a mr:FusedFieldProjection ;
+        rdfs:label "Fictional best-available issuer-status projection" ;
+        mr:aboutEntity ex:FictionalIssuer ;
+        mr:fieldPath "issuer_status" ;
+        mr:candidateObservation ex:FilingObservation, ex:BroadcastObservation ;
+        mr:selectedObservation ex:FilingObservation ;
+        mr:projectedValue "operating" ;
+        mr:conflictDetected true ;
+        mr:unresolved false ;
+        mr:projectionAsOf "2026-12-16T14:32:37Z"^^xsd:dateTimeStamp ;
+        mr:governedByFusionPolicy ex:IssuerFieldFusionPolicy ;
+        mr:verificationStatus mr:Derived ;
+        mr:supportedBy ex:FilingObservation, ex:BroadcastObservation ;
+        mr:computedAt "2026-12-16T14:32:37.010Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:32:37.010Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:IssuerStatusFusion ;
         mr:isFictional true .
 
     ex:PredictionDistribution

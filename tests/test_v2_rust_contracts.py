@@ -1,0 +1,84 @@
+import re
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class RustWorkspaceContractTests(unittest.TestCase):
+    def test_workspace_contains_expected_dependency_free_crates(self):
+        cargo = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+        for crate in ("domain", "ontology", "archive", "intake", "fusion", "replay", "simulation", "api"):
+            self.assertIn(f'"crates/{crate}"', cargo)
+        lock = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
+        self.assertNotIn("source =", lock)
+        package_names = re.findall(r'^name = "([^"]+)"$', lock, re.MULTILINE)
+        self.assertTrue(package_names)
+        self.assertTrue(all(name.startswith("market-radar-") for name in package_names))
+
+    def test_toolchain_and_safety_lints_are_pinned(self):
+        toolchain = (ROOT / "rust-toolchain.toml").read_text(encoding="utf-8")
+        workspace = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+        self.assertIn('channel = "1.100.1"', toolchain)
+        self.assertIn('unsafe_code = "forbid"', workspace)
+        self.assertIn('all = "deny"', workspace)
+
+    def test_fictional_inputs_are_non_resolving_and_labeled(self):
+        fixtures = sorted((ROOT / "archives" / "fixtures" / "fictional-day").glob("*.mrf"))
+        self.assertGreaterEqual(len(fixtures), 3)
+        for fixture in fixtures:
+            text = fixture.read_text(encoding="utf-8")
+            self.assertIn("fictional=true", text, fixture.name)
+            urls = re.findall(r"https://[^\s|]+", text)
+            self.assertTrue(urls, fixture.name)
+            self.assertTrue(all(".example.invalid/" in url for url in urls), fixture.name)
+
+    def test_v2_has_no_broker_or_order_execution_capability(self):
+        source = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted((ROOT / "crates").glob("**/*.rs"))
+        ).lower()
+        for forbidden in ("alpaca", "submit_order", "broker adapter", "live order"):
+            self.assertNotIn(forbidden, source)
+        self.assertIn(r'\"orders_created\":0', source)
+
+    def test_quality_and_transition_controls_are_explicit(self):
+        intake = (ROOT / "crates" / "intake" / "src" / "lib.rs").read_text(encoding="utf-8")
+        ontology = (ROOT / "crates" / "ontology" / "src" / "lib.rs").read_text(encoding="utf-8")
+        for control in ("MR-DATA-001", "MR-DATA-002", "MR-SEC-INPUT-001", "MR-SEM-INGEST-000"):
+            self.assertIn(control, intake)
+        for control in ("MR-SEM-STATE-001", "MR-SEM-STATE-007"):
+            self.assertIn(control, ontology)
+
+    def test_fusion_policy_is_field_specific_and_auditable(self):
+        policy = (ROOT / "config" / "v2-fusion-policy.conf").read_text(encoding="utf-8")
+        self.assertIn("field.issuer_status=FilingObservation>BroadcastObservation", policy)
+        core = (ROOT / "ontology" / "market-radar-core.ttl").read_text(encoding="utf-8")
+        shapes = (ROOT / "ontology" / "market-radar-shapes.ttl").read_text(encoding="utf-8")
+        self.assertIn("mr:FusedFieldProjection", core)
+        self.assertIn("mrs:FusedFieldProjectionShape", shapes)
+
+    def test_jenkins_runs_regression_lint_integration_and_audit(self):
+        jenkins = (ROOT / "Jenkinsfile").read_text(encoding="utf-8")
+        for command in (
+            "python3 -m unittest discover -s tests -v",
+            "scripts/validate-ontology.sh",
+            "cargo fmt --all -- --check",
+            "cargo clippy --locked --workspace --all-targets",
+            "cargo test --locked --workspace",
+            "market-radar-v2 -- run",
+            "market-radar-v2 -- verify",
+        ):
+            self.assertIn(command, jenkins)
+
+    def test_semantic_validator_is_pinned_and_uses_full_shapes(self):
+        script = (ROOT / "scripts" / "validate-ontology.sh").read_text(encoding="utf-8")
+        self.assertIn("pyshacl==0.40.2", script)
+        self.assertIn("market-radar-shapes.ttl", script)
+        self.assertIn("market-radar-core.ttl", script)
+        self.assertIn("fictional-demo.trig", script)
+
+
+if __name__ == "__main__":
+    unittest.main()

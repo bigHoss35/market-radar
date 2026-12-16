@@ -17,7 +17,8 @@ trade. The current operational model contains paper execution only.
   reference SHACL shapes without changing domain semantics.
 - `docs/competency-questions.md` — semantic acceptance criteria.
 - `examples/fictional-demo.trig` — fictional named graphs covering intake,
-  evidence, state, prediction, decision, simulation, and paper-only intent.
+  quality validation, field fusion, evidence, state, prediction, decision,
+  simulation, and paper-only intent.
 - `queries/*.rq` — executable SPARQL representatives of the competency
   questions.
 
@@ -48,6 +49,14 @@ ontology release.
    machine learning, or state-machine code.
 10. UI projections and forms are rebuildable views over the semantic contract,
     not the authoritative record.
+11. Intake quality reports and findings are immutable provenance-bearing data;
+    rejected records remain archived but cannot contribute canonical events.
+12. Field fusion is a versioned, per-field policy activity. It preserves every
+    candidate, conflict, selected observation, and unresolved outcome; a fused
+    projection is a derived best-available claim, not objective truth.
+13. State transitions are valid only when their evidence, declared state atom,
+    entity, knowledge time, and fingerprints satisfy the state-machine and
+    SHACL contracts.
 
 ## Why OWL and SHACL are separate
 
@@ -97,6 +106,9 @@ constraint information, then add presentation hints from `market-radar-ui.ttl`.
 13. Inspect `examples/fictional-demo.trig` in an RDF dataset tool that preserves
     named graphs. TriG separates configuration, identity, sources, ingestion,
     derived knowledge, and simulation/audit evidence.
+14. Inspect `DataQualityReport`, `FieldArbitrationRule`,
+    `FusedFieldProjection`, and `StateTransitionActivity`, then run the quality,
+    fusion-lineage, and transition-history competency queries.
 
 ## Acceptance workflow
 
