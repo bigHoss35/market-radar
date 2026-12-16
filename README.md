@@ -8,7 +8,7 @@ system. The repository contains two deliberately separate implementations:
 - **v2 vertical slice:** a dependency-free Rust workspace that proves fictional
   receipt-first intake, data-quality quarantine, semantic event deduplication,
   policy-driven field fusion, validated state transitions, replay, simulation,
-  explanations, restore, and audit bundles.
+  explanations, restore, and audit bundles, with a React/TypeScript guided UI.
 
 All committed demonstrations are fictional. Research priority, fused fields,
 semantic states, and simulations are derived research artifacts—not verified
@@ -28,8 +28,40 @@ scripts/v2.sh serve
 
 Generated immutable objects go under ignored `archives/generated/`; audit
 bundles go under ignored `audits/generated/`. The read-only API defaults to
-`http://127.0.0.1:8787` and exposes health, manifest, state, explanation, and
-field-fusion routes over fictional data.
+`http://127.0.0.1:8787` and exposes health, manifest, state, explanation,
+field-fusion, and active-config metadata over fictional data.
+
+## Open the guided v2 UI
+
+Node.js 24+ is required for the frontend toolchain. Run the fictional slice and
+its API, then start the web client in a second terminal:
+
+```sh
+scripts/v2.sh run
+scripts/v2.sh serve
+```
+
+```sh
+scripts/web.sh dev
+```
+
+Open `http://127.0.0.1:4173`. The interface reveals one layer at a time: plain
+summary, evidence, source arbitration, then fingerprints and audit details. If
+the Rust API is unavailable, it uses a clearly labeled committed fictional
+snapshot.
+
+The public-safe server is read-only. For a local, fictional development session
+only, configuration editing can be enabled explicitly:
+
+```sh
+scripts/v2.sh serve --allow-config-edits true
+```
+
+Editable mode is restricted to a numeric loopback bind. Every candidate is
+parsed and exercised against the full fictional event tape, activation requires
+the reviewed base fingerprint, and the session exposes its config audit. Changes
+are memory-only and restart restores the committed files; this is intentional
+until authenticated, durable config promotion is implemented.
 
 Validation:
 
@@ -39,6 +71,8 @@ scripts/validate-ontology.sh
 cargo fmt --all -- --check
 cargo clippy --locked --workspace --all-targets
 cargo test --locked --workspace
+scripts/web.sh check
+scripts/web.sh e2e
 scripts/test-v2-deep.sh
 ```
 

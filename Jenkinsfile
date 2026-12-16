@@ -33,6 +33,22 @@ pipeline {
             }
         }
 
+        stage('Web type, component and build') {
+            steps {
+                sh 'cd web && npm ci'
+                sh 'cd web && npm run typecheck'
+                sh 'cd web && npm test'
+                sh 'cd web && npm run build'
+            }
+        }
+
+        stage('Web browser integration') {
+            steps {
+                sh 'cd web && npx playwright install chromium'
+                sh 'cd web && npm run test:e2e'
+            }
+        }
+
         stage('Rust quality') {
             steps {
                 sh 'cargo fmt --all -- --check'
@@ -65,7 +81,7 @@ pipeline {
 
     post {
         always {
-            archiveArtifacts artifacts: 'archives/generated/jenkins/**,audits/generated/jenkins/**', allowEmptyArchive: true, fingerprint: true
+            archiveArtifacts artifacts: 'archives/generated/jenkins/**,audits/generated/jenkins/**,web/dist/**,web/playwright-report/**,web/test-results/**', allowEmptyArchive: true, fingerprint: true
         }
     }
 }

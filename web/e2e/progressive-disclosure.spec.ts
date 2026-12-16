@@ -1,0 +1,71 @@
+import { expect, test } from "@playwright/test";
+import axe from "axe-core";
+
+test("walks from a simple answer to a verifiable audit", async ({ page }) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "What did the system know?" })
+  ).toBeVisible();
+  await expect(page.getByText("Show technical fingerprints")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Show me why" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Why did the state change?" })
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "How were sources combined?" }).click();
+  await expect(page.getByText("Selected by policy")).toBeVisible();
+
+  await page.getByRole("button", { name: "Verify the audit trail" }).click();
+  await expect(page.getByText("Show technical fingerprints")).toBeVisible();
+});
+
+test("reviews a runtime policy before activating it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(/Radio mention first/).check();
+  await dialog.getByRole("button", { name: "Review changes" }).click();
+  await expect(dialog.getByText("Passed")).toHaveCount(2);
+  await expect(
+    dialog.getByRole("button", { name: "Activate for this session" })
+  ).toBeEnabled();
+  await dialog.getByRole("button", { name: "Activate for this session" }).click();
+  await expect(dialog.getByText(/Updated in this browser preview/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Show me why" }).click();
+  await page.getByRole("button", { name: "How were sources combined?" }).click();
+  await expect(
+    page.locator(".fusion-answer").getByText("Rumored pause", { exact: true })
+  ).toBeVisible();
+  await expect(page.getByText(/considered the radio mention first/)).toBeVisible();
+});
+
+test("keeps the initial view visually calm", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveScreenshot("calm-overview.png", {
+    fullPage: true,
+    animations: "disabled"
+  });
+});
+
+test("has no automated accessibility violations in the rendered overview", async ({
+  page
+}) => {
+  await page.goto("/");
+  await page.addScriptTag({ content: axe.source });
+  const violations = await page.evaluate(async () => {
+    const axeApi = (
+      window as unknown as {
+        axe: {
+          run: () => Promise<{
+            violations: Array<{ id: string; impact: string | null }>;
+          }>;
+        };
+      }
+    ).axe;
+    const result = await axeApi.run();
+    return result.violations.map(({ id, impact }) => ({ id, impact }));
+  });
+  expect(violations).toEqual([]);
+});

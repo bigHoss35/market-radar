@@ -38,7 +38,7 @@ configured fictional request
 | `market-radar-fusion` | per-field source arbitration with conflicts and candidates preserved |
 | `market-radar-replay` | config-driven state machine, transition checks, state fingerprints, explanations |
 | `market-radar-simulation` | deterministic knowledge-time scenarios; no action or broker interface |
-| `market-radar-api` | orchestration, verification, CLI, and bounded read-only HTTP routing |
+| `market-radar-api` | orchestration, verification, CLI, bounded public reads, and guarded local runtime config |
 
 The workspace intentionally has no third-party runtime crates. `Cargo.lock`
 contains only workspace packages, Rust is pinned, unsafe code is forbidden, and
@@ -60,12 +60,20 @@ a new generated run directory or archive partition. `verify` validates event and
 manifest sidecars, reconstructs state from the tape, compares the closing state
 fingerprint, and verifies every audit-bundle checksum.
 
-The API accepts only `GET`. State, explanation, and fusion queries require an
-explicit entity and UTC knowledge time. Example:
+The default/public API accepts only `GET`. State, explanation, and fusion queries
+require an explicit entity and UTC knowledge time. Example:
 
 ```text
 /v1/explanation?entity=issuer%3AASTER&at=2026-12-16T16%3A00%3A00Z
 ```
+
+For local development only, `serve --allow-config-edits true` enables the config
+validation and activation routes. Editable mode refuses non-loopback binds,
+limits request bodies to 16 KiB, validates policies and state rules by executing
+the fictional replay/fusion path, constrains workers to 1–32, rejects stale base
+fingerprints, and records a bounded in-memory audit. Activation is immediate for
+subsequent requests; restart restores committed config. The public deployment
+must not enable this flag.
 
 ## Semantic validation boundary
 

@@ -84,7 +84,7 @@ replaces. Failures remain visible after remediation.
 
 ## Work in now
 
-- Keep the 22-test v0.2 suite as the first regression baseline.
+- Keep the v0.2 suite intact as a permanent regression baseline.
 - Add standard-library repository safety and manifest tests immediately.
 - Add RDF parser, SHACL and SPARQL golden checks to CI using pinned tooling.
 - Define the first fictional-day expected event, state and simulation hashes.

@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use market_radar_api::{ApiState, restore_and_verify, run_pipeline, serve};
+use market_radar_fusion::FusionPolicy;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -108,6 +109,138 @@ fn complete_slice_is_deterministic_restorable_and_read_only() {
     assert!(serve((*api).clone(), "127.0.0.1:0", 0).is_err());
     assert!(serve((*api).clone(), "127.0.0.1:0", 129).is_err());
 
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn runtime_config_is_guarded_validated_atomic_and_audited() {
+    let root = temporary_root("runtime-config");
+    let archive = root.join("archive");
+    let audit = root.join("audit");
+    let repo = repo_root();
+    run_pipeline(&repo, &archive, &audit).unwrap();
+
+    let read_only = ApiState::load(&repo, &archive).unwrap();
+    let public_config = read_only.route("GET", "/v1/config");
+    assert_eq!(public_config.status, 200);
+    assert!(public_config.body.contains("\"editable\":false"));
+    assert_eq!(
+        read_only
+            .route_with_body(
+                "PUT",
+                "/v1/config/runtime?base=runtime-workers%3A4&at=2026-12-16T17%3A00%3A00Z",
+                "runtime_version=1.0.0\nmax_workers=8\n",
+            )
+            .status,
+        403
+    );
+
+    let editable = ApiState::load_with_config_edits(&repo, &archive, true).unwrap();
+    let default_policy_text =
+        fs::read_to_string(repo.join("config/v2-fusion-policy.conf")).unwrap();
+    let default_policy = FusionPolicy::parse(&default_policy_text).unwrap();
+    let reversed_policy = concat!(
+        "policy_version=1.0.1\n",
+        "field.last_price_usd=TradeObservation\n",
+        "field.issuer_status=BroadcastObservation>FilingObservation\n",
+        "field.filing_accession=FilingObservation\n"
+    );
+    let validation =
+        editable.route_with_body("POST", "/v1/config/fusion-policy/validate", reversed_policy);
+    assert_eq!(validation.status, 200);
+    assert!(validation.body.contains("\"valid\":true"));
+    assert!(
+        validation.body.contains("\"affected_projection_count\":4"),
+        "{}",
+        validation.body
+    );
+
+    let activation = editable.route_with_body(
+        "PUT",
+        &format!(
+            "/v1/config/fusion-policy?base={}&at=2026-12-16T17%3A00%3A00Z",
+            default_policy.policy_id
+        ),
+        reversed_policy,
+    );
+    assert_eq!(activation.status, 200);
+    assert!(activation.body.contains("\"revision\":1"));
+    assert!(activation.body.contains("\"kind\":\"fusion-policy\""));
+    assert!(activation.body.contains("\"actor\":\"local-admin-ui\""));
+
+    let fusion = editable.route(
+        "GET",
+        "/v1/fusion?entity=issuer%3AASTER&at=2026-12-16T16%3A00%3A00Z",
+    );
+    assert_eq!(fusion.status, 200);
+    assert!(fusion.body.contains("\"selected_value\":\"rumored-pause\""));
+    assert!(fusion.body.contains("\"conflicting_values\":true"));
+    assert_eq!(fusion.body.matches("\"event_id\"").count(), 4);
+
+    let stale = editable.route_with_body(
+        "PUT",
+        &format!(
+            "/v1/config/fusion-policy?base={}&at=2026-12-16T17%3A00%3A01Z",
+            default_policy.policy_id
+        ),
+        &default_policy_text,
+    );
+    assert_eq!(stale.status, 409);
+
+    let invalid_machine = concat!(
+        "state_machine_version=1.0.1\n",
+        "TradeObservation=attention-observed\n",
+        "FilingObservation=filing-evidence-available\n",
+        "BroadcastObservation=attention-observed\n"
+    );
+    let invalid =
+        editable.route_with_body("POST", "/v1/config/state-machine/validate", invalid_machine);
+    assert_eq!(invalid.status, 200);
+    assert!(invalid.body.contains("\"valid\":false"));
+    let current_machine = market_radar_replay::StateMachine::parse(
+        &fs::read_to_string(repo.join("config/v2-state-machine.conf")).unwrap(),
+    )
+    .unwrap();
+    let rejected = editable.route_with_body(
+        "PUT",
+        &format!(
+            "/v1/config/state-machine?base={}&at=2026-12-16T17%3A00%3A02Z",
+            current_machine.fingerprint
+        ),
+        invalid_machine,
+    );
+    assert_eq!(rejected.status, 422);
+
+    let runtime = editable.route_with_body(
+        "PUT",
+        "/v1/config/runtime?base=runtime-workers%3A4&at=2026-12-16T17%3A00%3A03Z",
+        "runtime_version=1.0.0\nmax_workers=8\n",
+    );
+    assert_eq!(runtime.status, 200);
+    assert!(runtime.body.contains("\"max_workers\":8"));
+    assert!(runtime.body.contains("\"revision\":2"));
+    assert_eq!(
+        editable
+            .route_with_body(
+                "POST",
+                "/v1/config/runtime/validate",
+                "runtime_version=1.0.0\nmax_workers=33\n",
+            )
+            .status,
+        200
+    );
+    assert!(
+        editable
+            .route_with_body(
+                "POST",
+                "/v1/config/runtime/validate",
+                "runtime_version=1.0.0\nmax_workers=33\n",
+            )
+            .body
+            .contains("\"valid\":false")
+    );
+
+    assert!(serve(editable, "0.0.0.0:0", 16).is_err());
     fs::remove_dir_all(root).unwrap();
 }
 

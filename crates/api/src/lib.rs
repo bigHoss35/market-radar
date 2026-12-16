@@ -3,11 +3,11 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use market_radar_archive::{
@@ -618,57 +618,415 @@ pub fn restore_and_verify(
     verify_restore(repo_root, destination_archive, audit_root)
 }
 
+const MAX_CONFIG_BYTES: usize = 16_384;
+const MAX_CONFIG_AUDIT_ENTRIES: usize = 256;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ConfigKind {
+    FusionPolicy,
+    Runtime,
+    StateMachine,
+}
+
+impl ConfigKind {
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "fusion-policy" => Some(Self::FusionPolicy),
+            "runtime" => Some(Self::Runtime),
+            "state-machine" => Some(Self::StateMachine),
+            _ => None,
+        }
+    }
+
+    fn token(self) -> &'static str {
+        match self {
+            Self::FusionPolicy => "fusion-policy",
+            Self::Runtime => "runtime",
+            Self::StateMachine => "state-machine",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ConfigAuditEntry {
+    revision: u64,
+    kind: ConfigKind,
+    prior_fingerprint: String,
+    active_fingerprint: String,
+    activated_at_utc: Timestamp,
+}
+
+impl ConfigAuditEntry {
+    fn to_json(&self) -> String {
+        format!(
+            concat!(
+                "{{\"revision\":{},\"kind\":\"{}\",",
+                "\"prior_fingerprint\":\"{}\",\"active_fingerprint\":\"{}\",",
+                "\"activated_at_utc\":\"{}\",\"actor\":\"local-admin-ui\"}}"
+            ),
+            self.revision,
+            self.kind.token(),
+            self.prior_fingerprint,
+            self.active_fingerprint,
+            self.activated_at_utc
+        )
+    }
+}
+
+#[derive(Debug, Clone)]
+struct RuntimeConfiguration {
+    machine: StateMachine,
+    machine_text: String,
+    machine_version: String,
+    fusion_policy: FusionPolicy,
+    fusion_policy_text: String,
+    max_workers: usize,
+    revision: u64,
+    audit: Vec<ConfigAuditEntry>,
+}
+
+impl RuntimeConfiguration {
+    fn runtime_fingerprint(&self) -> String {
+        format!("runtime-workers:{}", self.max_workers)
+    }
+
+    fn to_json(&self, editable: bool) -> String {
+        let audit = self
+            .audit
+            .iter()
+            .map(ConfigAuditEntry::to_json)
+            .collect::<Vec<_>>()
+            .join(",");
+        format!(
+            concat!(
+                "{{\"editable\":{},\"scope\":\"server-runtime\",\"revision\":{},",
+                "\"max_workers\":{},",
+                "\"state_machine\":{{\"fingerprint\":\"{}\",\"version\":\"{}\",\"text\":\"{}\"}},",
+                "\"fusion_policy\":{{\"fingerprint\":\"{}\",\"version\":\"{}\",\"text\":\"{}\"}},",
+                "\"audit\":[{}]}}\n"
+            ),
+            editable,
+            self.revision,
+            self.max_workers,
+            self.machine.fingerprint,
+            json_escape(&self.machine_version),
+            json_escape(&self.machine_text),
+            self.fusion_policy.policy_id,
+            json_escape(&self.fusion_policy.version),
+            json_escape(&self.fusion_policy_text),
+            audit
+        )
+    }
+}
+
+#[derive(Debug)]
+enum ValidatedConfig {
+    FusionPolicy(FusionPolicy),
+    Runtime(usize),
+    StateMachine(StateMachine),
+}
+
+impl ValidatedConfig {
+    fn fingerprint(&self, text: &str) -> String {
+        match self {
+            Self::FusionPolicy(policy) => policy.policy_id.clone(),
+            Self::StateMachine(machine) => machine.fingerprint.clone(),
+            Self::Runtime(_) => format!("sha256:{}", sha256_hex(text.as_bytes())),
+        }
+    }
+}
+
+#[derive(Debug)]
+struct ConfigValidation {
+    kind: ConfigKind,
+    candidate: ValidatedConfig,
+    affected_projection_count: usize,
+    affected_state_count: usize,
+}
+
+impl ConfigValidation {
+    fn to_json(&self, text: &str) -> String {
+        format!(
+            concat!(
+                "{{\"valid\":true,\"kind\":\"{}\",\"candidate_fingerprint\":\"{}\",",
+                "\"affected_projection_count\":{},\"affected_state_count\":{},",
+                "\"messages\":[\"All semantic and safety checks passed.\"]}}\n"
+            ),
+            self.kind.token(),
+            self.candidate.fingerprint(text),
+            self.affected_projection_count,
+            self.affected_state_count
+        )
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ApiState {
     events: Vec<CanonicalEvent>,
-    machine: StateMachine,
     fingerprints: Fingerprints,
-    fusion_policy: FusionPolicy,
-    max_workers: usize,
     manifest_json: String,
+    runtime: Arc<RwLock<RuntimeConfiguration>>,
+    config_edits_enabled: bool,
 }
 
 impl ApiState {
     pub fn load(repo_root: &Path, archive_root: &Path) -> Result<Self, DomainError> {
+        Self::load_with_config_edits(repo_root, archive_root, false)
+    }
+
+    pub fn load_with_config_edits(
+        repo_root: &Path,
+        archive_root: &Path,
+        config_edits_enabled: bool,
+    ) -> Result<Self, DomainError> {
         let config = SliceConfig::load(repo_root)?;
         let archive = LocalArchive::new(archive_root)?;
         let events = archive.read_event_tape(&archive.find_unique("events.mrtape")?)?;
-        let machine = StateMachine::parse(&fs::read_to_string(
-            repo_root.join("config/v2-state-machine.conf"),
-        )?)?;
-        let fusion_policy = FusionPolicy::parse(&fs::read_to_string(
-            repo_root.join("config/v2-fusion-policy.conf"),
-        )?)?;
+        let machine_text = fs::read_to_string(repo_root.join("config/v2-state-machine.conf"))?;
+        let machine = StateMachine::parse(&machine_text)?;
+        let fusion_policy_text =
+            fs::read_to_string(repo_root.join("config/v2-fusion-policy.conf"))?;
+        let fusion_policy = FusionPolicy::parse(&fusion_policy_text)?;
         let mut fingerprints = build_fingerprints(repo_root)?;
         fingerprints.insert_sha256(
             "state_machine",
             machine.fingerprint.trim_start_matches("sha256:"),
         );
+        let machine_version = config_value(&machine_text, "state_machine_version")?;
         Ok(Self {
             events,
-            machine,
             fingerprints,
-            fusion_policy,
-            max_workers: config.limits.max_workers,
             manifest_json: fs::read_to_string(archive.find_unique("day-manifest.json")?)?,
+            runtime: Arc::new(RwLock::new(RuntimeConfiguration {
+                machine,
+                machine_text,
+                machine_version,
+                fusion_policy,
+                fusion_policy_text,
+                max_workers: config.limits.max_workers,
+                revision: 0,
+                audit: Vec::new(),
+            })),
+            config_edits_enabled,
         })
     }
 
     #[must_use]
     pub fn route(&self, method: &str, target: &str) -> HttpResponse {
+        self.route_with_body(method, target, "")
+    }
+
+    #[must_use]
+    pub fn route_with_body(&self, method: &str, target: &str, body: &str) -> HttpResponse {
+        let (path, query) = target.split_once('?').unwrap_or((target, ""));
+        if path == "/v1/config" {
+            if method != "GET" {
+                return HttpResponse::error(405, "GET is required for this endpoint");
+            }
+            return self.config_response();
+        }
+        if let Some(suffix) = path.strip_prefix("/v1/config/") {
+            return self.route_config(method, suffix, query, body);
+        }
         if method != "GET" {
             return HttpResponse::json(405, "{\"error\":\"read-only API; GET required\"}\n");
         }
-        let (path, query) = target.split_once('?').unwrap_or((target, ""));
         match path {
             "/health" => HttpResponse::json(
                 200,
-                "{\"status\":\"ok\",\"mode\":\"read-only-fictional-demo\"}\n",
+                if self.config_edits_enabled {
+                    "{\"status\":\"ok\",\"mode\":\"local-runtime-config-fictional-demo\"}\n"
+                } else {
+                    "{\"status\":\"ok\",\"mode\":\"read-only-fictional-demo\"}\n"
+                },
             ),
             "/v1/manifest" => HttpResponse::json(200, &self.manifest_json),
             "/v1/state" | "/v1/explanation" | "/v1/fusion" => self.route_temporal(path, query),
             _ => HttpResponse::json(404, "{\"error\":\"not found\"}\n"),
         }
+    }
+
+    fn route_config(&self, method: &str, suffix: &str, query: &str, body: &str) -> HttpResponse {
+        if !self.config_edits_enabled {
+            return HttpResponse::error(403, "runtime configuration editing is disabled");
+        }
+        if body.len() > MAX_CONFIG_BYTES {
+            return HttpResponse::error(413, "configuration exceeds the 16 KiB limit");
+        }
+        let (kind_token, validate_only) = suffix
+            .strip_suffix("/validate")
+            .map_or((suffix, false), |value| (value, true));
+        let Some(kind) = ConfigKind::parse(kind_token) else {
+            return HttpResponse::error(404, "unknown configuration kind");
+        };
+        if validate_only {
+            if method != "POST" {
+                return HttpResponse::error(405, "POST is required for validation");
+            }
+            return match self.validate_config(kind, body) {
+                Ok(validation) => HttpResponse::json(200, &validation.to_json(body)),
+                Err(error) => {
+                    HttpResponse::json(200, &invalid_validation_json(kind, body, &error.0))
+                }
+            };
+        }
+        if method != "PUT" {
+            return HttpResponse::error(405, "PUT is required for activation");
+        }
+        let parameters = match parse_query(query) {
+            Ok(parameters) => parameters,
+            Err(error) => return HttpResponse::error(400, &error.0),
+        };
+        let Some(base) = parameters.get("base") else {
+            return HttpResponse::error(400, "base fingerprint is required");
+        };
+        let Some(activated_at) = parameters.get("at") else {
+            return HttpResponse::error(400, "activation time is required");
+        };
+        let activated_at = match Timestamp::parse(activated_at) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(400, &error.0),
+        };
+        let validation = match self.validate_config(kind, body) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(422, &error.0),
+        };
+        self.activate_config(validation, body, base, activated_at)
+    }
+
+    fn config_response(&self) -> HttpResponse {
+        match self.runtime.read() {
+            Ok(runtime) => HttpResponse::json(200, &runtime.to_json(self.config_edits_enabled)),
+            Err(_) => HttpResponse::error(500, "runtime configuration lock is poisoned"),
+        }
+    }
+
+    fn validate_config(
+        &self,
+        kind: ConfigKind,
+        text: &str,
+    ) -> Result<ConfigValidation, DomainError> {
+        if text.is_empty() {
+            return Err(DomainError("configuration is empty".to_owned()));
+        }
+        if text.len() > MAX_CONFIG_BYTES {
+            return Err(DomainError(
+                "configuration exceeds the 16 KiB limit".to_owned(),
+            ));
+        }
+        let runtime = self
+            .runtime
+            .read()
+            .map_err(|_| DomainError("runtime configuration lock is poisoned".to_owned()))?;
+        let cutoff = self.latest_knowledge_time()?;
+        match kind {
+            ConfigKind::FusionPolicy => {
+                let policy = FusionPolicy::parse(text)?;
+                let projections =
+                    fuse_parallel(&self.events, &policy, &cutoff, runtime.max_workers)?;
+                Ok(ConfigValidation {
+                    kind,
+                    candidate: ValidatedConfig::FusionPolicy(policy),
+                    affected_projection_count: projections.len(),
+                    affected_state_count: 0,
+                })
+            }
+            ConfigKind::Runtime => {
+                let max_workers = parse_runtime_workers(text)?;
+                replay_parallel(
+                    &self.events,
+                    &runtime.machine,
+                    &self.fingerprints,
+                    &cutoff,
+                    max_workers,
+                )?;
+                fuse_parallel(&self.events, &runtime.fusion_policy, &cutoff, max_workers)?;
+                Ok(ConfigValidation {
+                    kind,
+                    candidate: ValidatedConfig::Runtime(max_workers),
+                    affected_projection_count: 0,
+                    affected_state_count: 0,
+                })
+            }
+            ConfigKind::StateMachine => {
+                let machine = StateMachine::parse(text)?;
+                let replay = replay_parallel(
+                    &self.events,
+                    &machine,
+                    &self.fingerprints,
+                    &cutoff,
+                    runtime.max_workers,
+                )?;
+                Ok(ConfigValidation {
+                    kind,
+                    candidate: ValidatedConfig::StateMachine(machine),
+                    affected_projection_count: 0,
+                    affected_state_count: replay.states.len(),
+                })
+            }
+        }
+    }
+
+    fn activate_config(
+        &self,
+        validation: ConfigValidation,
+        text: &str,
+        base: &str,
+        activated_at_utc: Timestamp,
+    ) -> HttpResponse {
+        let mut runtime = match self.runtime.write() {
+            Ok(value) => value,
+            Err(_) => return HttpResponse::error(500, "runtime configuration lock is poisoned"),
+        };
+        let current = match validation.kind {
+            ConfigKind::FusionPolicy => runtime.fusion_policy.policy_id.clone(),
+            ConfigKind::Runtime => runtime.runtime_fingerprint(),
+            ConfigKind::StateMachine => runtime.machine.fingerprint.clone(),
+        };
+        if current != base {
+            return HttpResponse::error(
+                409,
+                "configuration changed after review; reload and review again",
+            );
+        }
+        let active_fingerprint = validation.candidate.fingerprint(text);
+        match validation.candidate {
+            ValidatedConfig::FusionPolicy(policy) => {
+                runtime.fusion_policy = policy;
+                runtime.fusion_policy_text = text.to_owned();
+            }
+            ValidatedConfig::Runtime(max_workers) => runtime.max_workers = max_workers,
+            ValidatedConfig::StateMachine(machine) => {
+                runtime.machine_version = match config_value(text, "state_machine_version") {
+                    Ok(value) => value,
+                    Err(error) => return HttpResponse::error(422, &error.0),
+                };
+                runtime.machine = machine;
+                runtime.machine_text = text.to_owned();
+            }
+        }
+        runtime.revision += 1;
+        let revision = runtime.revision;
+        runtime.audit.push(ConfigAuditEntry {
+            revision,
+            kind: validation.kind,
+            prior_fingerprint: current,
+            active_fingerprint,
+            activated_at_utc,
+        });
+        if runtime.audit.len() > MAX_CONFIG_AUDIT_ENTRIES {
+            runtime.audit.remove(0);
+        }
+        HttpResponse::json(200, &runtime.to_json(self.config_edits_enabled))
+    }
+
+    fn latest_knowledge_time(&self) -> Result<Timestamp, DomainError> {
+        self.events
+            .iter()
+            .map(|event| &event.first_seen_at_utc)
+            .max()
+            .cloned()
+            .ok_or_else(|| DomainError("event tape is empty".to_owned()))
     }
 
     fn route_temporal(&self, path: &str, query: &str) -> HttpResponse {
@@ -686,12 +1044,20 @@ impl ApiState {
             Ok(at) => at,
             Err(error) => return HttpResponse::error(400, &error.0),
         };
+        let runtime = match self.runtime.read() {
+            Ok(runtime) => runtime.clone(),
+            Err(_) => return HttpResponse::error(500, "runtime configuration lock is poisoned"),
+        };
         if path == "/v1/fusion" {
-            let projections =
-                match fuse_parallel(&self.events, &self.fusion_policy, &at, self.max_workers) {
-                    Ok(value) => value,
-                    Err(error) => return HttpResponse::error(500, &error.0),
-                };
+            let projections = match fuse_parallel(
+                &self.events,
+                &runtime.fusion_policy,
+                &at,
+                runtime.max_workers,
+            ) {
+                Ok(value) => value,
+                Err(error) => return HttpResponse::error(500, &error.0),
+            };
             let selected = projections
                 .into_iter()
                 .filter(|projection| projection.subject_id == *entity)
@@ -703,10 +1069,10 @@ impl ApiState {
         }
         let replay = match replay_parallel(
             &self.events,
-            &self.machine,
+            &runtime.machine,
             &self.fingerprints,
             &at,
-            self.max_workers,
+            runtime.max_workers,
         ) {
             Ok(value) => value,
             Err(error) => return HttpResponse::error(500, &error.0),
@@ -733,6 +1099,77 @@ impl ApiState {
             },
         )
     }
+}
+
+fn config_value(text: &str, key: &str) -> Result<String, DomainError> {
+    let values = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .filter_map(|line| line.split_once('='))
+        .filter(|(candidate, _)| *candidate == key)
+        .map(|(_, value)| value.to_owned())
+        .collect::<Vec<_>>();
+    match values.as_slice() {
+        [value] if !value.is_empty() => Ok(value.clone()),
+        [] => Err(DomainError(format!("missing configuration value: {key}"))),
+        _ => Err(DomainError(format!("duplicate configuration value: {key}"))),
+    }
+}
+
+fn parse_runtime_workers(text: &str) -> Result<usize, DomainError> {
+    let mut values = BTreeMap::new();
+    for (index, raw_line) in text.lines().enumerate() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (key, value) = line.split_once('=').ok_or_else(|| {
+            DomainError(format!(
+                "runtime configuration line {} lacks '='",
+                index + 1
+            ))
+        })?;
+        if !matches!(key, "runtime_version" | "max_workers") {
+            return Err(DomainError(format!(
+                "unknown runtime configuration key: {key}"
+            )));
+        }
+        if values.insert(key, value).is_some() {
+            return Err(DomainError(format!(
+                "duplicate runtime configuration key: {key}"
+            )));
+        }
+    }
+    if values.get("runtime_version") != Some(&"1.0.0") {
+        return Err(DomainError(
+            "runtime_version must be exactly 1.0.0".to_owned(),
+        ));
+    }
+    let workers = values
+        .get("max_workers")
+        .ok_or_else(|| DomainError("max_workers is required".to_owned()))?
+        .parse::<usize>()
+        .map_err(|error| DomainError(format!("invalid max_workers value: {error}")))?;
+    if !(1..=32).contains(&workers) {
+        return Err(DomainError(
+            "max_workers must stay between 1 and 32".to_owned(),
+        ));
+    }
+    Ok(workers)
+}
+
+fn invalid_validation_json(kind: ConfigKind, text: &str, message: &str) -> String {
+    format!(
+        concat!(
+            "{{\"valid\":false,\"kind\":\"{}\",\"candidate_fingerprint\":\"sha256:{}\",",
+            "\"affected_projection_count\":0,\"affected_state_count\":0,",
+            "\"messages\":[\"{}\"]}}\n"
+        ),
+        kind.token(),
+        sha256_hex(text.as_bytes()),
+        json_escape(message)
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -762,6 +1199,18 @@ pub fn serve(state: ApiState, bind: &str, max_connections: usize) -> Result<(), 
         return Err(DomainError(
             "HTTP worker count exceeds reviewed bounds".to_owned(),
         ));
+    }
+    if state.config_edits_enabled {
+        let address = bind.parse::<SocketAddr>().map_err(|error| {
+            DomainError(format!(
+                "editable runtime requires a numeric loopback bind address: {error}"
+            ))
+        })?;
+        if !address.ip().is_loopback() {
+            return Err(DomainError(
+                "editable runtime configuration may only bind to loopback".to_owned(),
+            ));
+        }
     }
     let listener = TcpListener::bind(bind)?;
     let state = Arc::new(state);
@@ -796,12 +1245,31 @@ impl Drop for ActiveGuard {
 
 fn handle_connection(stream: &mut TcpStream, state: &ApiState) -> Result<(), DomainError> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
-    let mut bytes = [0_u8; 8_192];
-    let count = stream.read(&mut bytes)?;
-    let request = std::str::from_utf8(&bytes[..count])
-        .map_err(|error| DomainError(format!("HTTP request is not UTF-8: {error}")))?;
-    let first_line = request
-        .lines()
+    let mut request_bytes = Vec::new();
+    let header_end = loop {
+        let mut chunk = [0_u8; 4_096];
+        let count = stream.read(&mut chunk)?;
+        if count == 0 {
+            return write_http(stream, &HttpResponse::error(400, "incomplete HTTP request"));
+        }
+        request_bytes.extend_from_slice(&chunk[..count]);
+        if let Some(index) = request_bytes
+            .windows(4)
+            .position(|value| value == b"\r\n\r\n")
+        {
+            break index + 4;
+        }
+        if request_bytes.len() > 8_192 {
+            return write_http(
+                stream,
+                &HttpResponse::error(413, "HTTP headers are too large"),
+            );
+        }
+    };
+    let headers = std::str::from_utf8(&request_bytes[..header_end])
+        .map_err(|error| DomainError(format!("HTTP headers are not UTF-8: {error}")))?;
+    let mut lines = headers.split("\r\n");
+    let first_line = lines
         .next()
         .ok_or_else(|| DomainError("HTTP request line is missing".to_owned()))?;
     let fields = first_line.split_whitespace().collect::<Vec<_>>();
@@ -811,15 +1279,74 @@ fn handle_connection(stream: &mut TcpStream, state: &ApiState) -> Result<(), Dom
             &HttpResponse::error(400, "invalid HTTP request line"),
         );
     }
-    write_http(stream, &state.route(fields[0], fields[1]))
+    let method = fields[0].to_owned();
+    let target = fields[1].to_owned();
+    let mut content_length = None;
+    let mut content_type_is_text = false;
+    for line in lines.filter(|line| !line.is_empty()) {
+        let (name, value) = match line.split_once(':') {
+            Some(parts) => parts,
+            None => return write_http(stream, &HttpResponse::error(400, "invalid HTTP header")),
+        };
+        if name.eq_ignore_ascii_case("transfer-encoding") {
+            return write_http(
+                stream,
+                &HttpResponse::error(400, "transfer-encoded requests are unsupported"),
+            );
+        }
+        if name.eq_ignore_ascii_case("content-length") {
+            if content_length.is_some() {
+                return write_http(
+                    stream,
+                    &HttpResponse::error(400, "duplicate Content-Length header"),
+                );
+            }
+            content_length =
+                Some(value.trim().parse::<usize>().map_err(|error| {
+                    DomainError(format!("invalid Content-Length header: {error}"))
+                })?);
+        }
+        if name.eq_ignore_ascii_case("content-type") {
+            content_type_is_text = value.trim().starts_with("text/plain");
+        }
+    }
+    let content_length = content_length.unwrap_or(0);
+    if content_length > MAX_CONFIG_BYTES {
+        return write_http(
+            stream,
+            &HttpResponse::error(413, "configuration exceeds the 16 KiB limit"),
+        );
+    }
+    if content_length > 0 && !content_type_is_text {
+        return write_http(
+            stream,
+            &HttpResponse::error(400, "configuration requests require text/plain"),
+        );
+    }
+    let expected_length = header_end + content_length;
+    while request_bytes.len() < expected_length {
+        let mut chunk = [0_u8; 4_096];
+        let count = stream.read(&mut chunk)?;
+        if count == 0 {
+            return write_http(stream, &HttpResponse::error(400, "incomplete HTTP body"));
+        }
+        request_bytes.extend_from_slice(&chunk[..count]);
+    }
+    let body = std::str::from_utf8(&request_bytes[header_end..expected_length])
+        .map_err(|error| DomainError(format!("HTTP body is not UTF-8: {error}")))?;
+    write_http(stream, &state.route_with_body(&method, &target, body))
 }
 
 fn write_http(stream: &mut TcpStream, response: &HttpResponse) -> Result<(), DomainError> {
     let reason = match response.status {
         200 => "OK",
         400 => "Bad Request",
+        403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        409 => "Conflict",
+        413 => "Content Too Large",
+        422 => "Unprocessable Content",
         503 => "Service Unavailable",
         _ => "Internal Server Error",
     };

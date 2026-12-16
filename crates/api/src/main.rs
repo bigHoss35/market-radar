@@ -50,6 +50,16 @@ fn run() -> Result<(), DomainError> {
         }
         "serve" => {
             let bind = options.get("bind").map_or("127.0.0.1:8787", String::as_str);
+            let allow_config_edits =
+                options
+                    .get("allow-config-edits")
+                    .map_or(Ok(false), |value| match value.as_str() {
+                        "true" => Ok(true),
+                        "false" => Ok(false),
+                        _ => Err(DomainError(
+                            "allow-config-edits must be true or false".to_owned(),
+                        )),
+                    })?;
             let max_connections = options
                 .get("max-connections")
                 .map_or(Ok(16_usize), |value| {
@@ -57,8 +67,14 @@ fn run() -> Result<(), DomainError> {
                         DomainError(format!("invalid max-connections value: {error}"))
                     })
                 })?;
-            let state = ApiState::load(&repo_root, &archive_root)?;
-            println!("read-only fictional API listening on http://{bind}");
+            let state =
+                ApiState::load_with_config_edits(&repo_root, &archive_root, allow_config_edits)?;
+            let mode = if allow_config_edits {
+                "local editable-session"
+            } else {
+                "read-only"
+            };
+            println!("{mode} fictional API listening on http://{bind}");
             serve(state, bind, max_connections)
         }
         "help" | "--help" | "-h" => {
@@ -96,7 +112,9 @@ fn print_help() {
         "  market-radar-v2 run [--repo-root PATH] [--archive-root PATH] [--audit-root PATH]\n",
         "  market-radar-v2 verify [same path options]\n",
         "  market-radar-v2 serve [--repo-root PATH] [--archive-root PATH] ",
-        "[--bind 127.0.0.1:8787] [--max-connections 16]\n\n",
-        "The server is read-only and serves only the committed fictional dataset.\n"
+        "[--bind 127.0.0.1:8787] [--max-connections 16] ",
+        "[--allow-config-edits false]\n\n",
+        "The server serves only the committed fictional dataset. Runtime config edits are ",
+        "off by default, loopback-only when enabled, audited in memory, and reset at restart.\n"
     ));
 }

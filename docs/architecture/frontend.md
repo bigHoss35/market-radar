@@ -24,7 +24,8 @@ rendering complexity.
   deterministic result and audit bundle.
 - **Archive/audit:** manifests, integrity, replay/restore checks and findings.
 - **Config studio:** ontology/SHACL-derived forms, diff, validation and impact;
-  read-only in the public demo.
+  read-only in the public demo, with an explicitly enabled loopback-only local
+  editor for development sessions.
 - **Question bar:** constrained natural-language questions with interpretation,
   citations and “open in replay.”
 
@@ -70,13 +71,29 @@ Playwright browser tests. Golden E2E flows cover day replay, state explanation,
 evidence traversal, scenario comparison, manifest verification and public-demo
 read-only boundaries. Visual snapshots are reviewed, not blindly updated.
 
+## Runtime config editing boundary
+
+The current local editor exposes only source-arbitration policy, semantic state
+rules and bounded worker count. It never exposes credentials, connector targets,
+risk settings or action controls. The service defaults to read-only and permits
+mutation only when `--allow-config-edits true` is passed on a numeric loopback
+bind. Validation executes the candidate against the fictional event tape;
+activation uses optimistic fingerprint comparison and appends a bounded session
+audit entry. The active configuration swaps in memory, so subsequent replay and
+fusion requests immediately use it. Restart rolls back to committed files.
+
+This session editor is a development tool, not the production promotion model.
+Durable changes will be proposed as versioned config, reviewed in Git, and
+deployed through CI/GitOps with authenticated authorization and immutable audit.
+
 ## Work in now
 
-1. Freeze JSON contracts for the fictional day, state explanation and manifests.
-2. Create low-fidelity routes and component boundaries from those contracts.
-3. Build the read-only timeline/evidence vertical slice against static fixtures.
-4. Swap in the Rust API without changing the component contract.
-5. Add ontology-generated config forms only after SHACL validation is stable.
+1. Generate the presentation metadata and supported forms from RDF UI metadata
+   and SHACL rather than maintaining the first JSON projection by hand.
+2. Publish an explicit OpenAPI contract and generate shared client fixtures.
+3. Add authenticated config proposal/promotion; keep the public demo read-only.
+4. Add large-timeline virtualization and degraded-network browser tests.
+5. Deploy the fictional static client and isolated read-only API.
 
 ## References
 

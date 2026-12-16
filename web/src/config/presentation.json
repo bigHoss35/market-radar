@@ -1,0 +1,101 @@
+{
+  "version": "1.0.0",
+  "demo": {
+    "entityId": "issuer:ASTER",
+    "displayName": "Aster Industries",
+    "finalTime": "2026-12-16T16:00:00.000Z",
+    "timeZone": "America/New_York",
+    "timeZoneLabel": "ET",
+    "title": "Understand what changed, one step at a time",
+    "intro": "Move through this fictional morning and open only the detail you want."
+  },
+  "levels": [
+    {
+      "id": "overview",
+      "navLabel": "What happened",
+      "eyebrow": "Simple answer",
+      "title": "What did the system know?",
+      "nextLabel": "Show me why"
+    },
+    {
+      "id": "evidence",
+      "navLabel": "Why",
+      "eyebrow": "Supporting observations",
+      "title": "Why did the state change?",
+      "nextLabel": "How were sources combined?"
+    },
+    {
+      "id": "fusion",
+      "navLabel": "Sources",
+      "eyebrow": "Source policy",
+      "title": "What happened when sources disagreed?",
+      "nextLabel": "Verify the audit trail"
+    },
+    {
+      "id": "audit",
+      "navLabel": "Audit",
+      "eyebrow": "Reproducibility",
+      "title": "Can this result be reproduced?",
+      "nextLabel": ""
+    }
+  ],
+  "stateLabels": {
+    "market-observed": {
+      "label": "Market activity was observed",
+      "shortLabel": "Market activity",
+      "description": "A market-data observation was received and passed intake checks."
+    },
+    "filing-evidence-available": {
+      "label": "A company filing became available",
+      "shortLabel": "Company filing",
+      "description": "A fictional filing was received with its source and receipt preserved."
+    },
+    "attention-observed": {
+      "label": "A broadcast mentioned the company",
+      "shortLabel": "Broadcast attention",
+      "description": "A fictional radio segment produced an observation, not a verified fact."
+    }
+  },
+  "observationKinds": {
+    "TradeObservation": {
+      "label": "Market data",
+      "description": "Observed market information",
+      "tone": "teal"
+    },
+    "FilingObservation": {
+      "label": "Company filing",
+      "description": "A filed company record",
+      "tone": "blue"
+    },
+    "BroadcastObservation": {
+      "label": "Radio mention",
+      "description": "An unverified broadcast observation",
+      "tone": "amber"
+    }
+  },
+  "fieldLabels": {
+    "last_price_usd": "Observed price",
+    "issuer_status": "Company status",
+    "filing_accession": "Filing reference"
+  },
+  "valueLabels": {
+    "operating": "Operating",
+    "rumored-pause": "Rumored pause",
+    "ASTER-001": "ASTER-001",
+    "10.00": "$10.00"
+  },
+  "guidedQuestions": [
+    {
+      "label": "Why did the state change?",
+      "level": "evidence"
+    },
+    {
+      "label": "Did the sources agree?",
+      "level": "fusion"
+    },
+    {
+      "label": "Can I verify this result?",
+      "level": "audit"
+    }
+  ]
+}

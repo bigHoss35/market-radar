@@ -188,7 +188,8 @@ and rebuilds into a clean environment before reopening.
 3. Model controls, evaluations and promotion gates in OWL/SHACL.
 4. Make the first Rust connector enforce allowlisted destinations, size/time
    limits, quarantine and secret-safe errors.
-5. Keep the first API entirely read-only; test authorization and resource limits.
+5. Keep the public API entirely read-only; keep the local session config editor
+   opt-in, loopback-only and absent from deployed demo configuration.
 6. Prove demo-to-paper network/identity isolation before a paper environment is
    ever created.
 
