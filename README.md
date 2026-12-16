@@ -1,0 +1,31 @@
+# Market Radar
+A local, paper-only market research workstation. Version 0.2.
+## Start (Mac)
+1. Unzip this folder into `~/Projects/market_radar`.
+2. Double-click **Launch Market Radar.command**. If macOS blocks the downloaded script, open Terminal, type `cd ~/Projects/market_radar` then `python3 -m market_radar`. Python 3.10+ is required; no pip packages.
+3. Your browser opens http://127.0.0.1:8765. The terminal must remain open. Ctrl-C stops the server.
+If the location is different, open the folder in Terminal and run `python3 -m market_radar`. For another port: `python3 -m market_radar --port 8766`.
+## First launch
+- Demo mode is explicitly fictional, not historical or live data. No credentials required.
+- Create a separate Alpaca **paper account** at https://app.alpaca.markets/ and generate its paper API keys. In the app click Connect Alpaca paper, enter only paper keys locally, then choose IEX (limited free coverage) or a feed to which you subscribe. Do not paste credentials into ChatGPT or store them in Git.
+- Connect validates against the fixed paper account URL before activating. Keys are kept in process memory, cleared on disconnect, not persisted to SQLite, and must be entered again after restart. Optional environment variables APCA_API_KEY_ID, APCA_API_SECRET_KEY and RADAR_FEED are also supported.
+- Scan the watchlist (up to 50 symbols). Optional top gainers may require feed entitlements. The scanner warns if market movers or news are unavailable and does not silently substitute demo data for failed real scans.
+- Select a ticker for observed price/quote timestamps, volume, flags and headline source links. Add notes and review persisted evidence in the journal.
+- Automatic refresh is opt-in and works while the browser tab is open; its interval defaults to 60 seconds and is configurable. Background browser throttling can slow it. No external daemon or always-on service.
+## Paper desk
+This is an explicitly approved **paper-order** interface, not an autonomous strategy and not real trading. Only regular-session, whole-share, US-equity limit orders are supported. Default buy safeguards are $100 ticket, $150 per symbol, $500 account exposure, no buys against delayed/stale quotes, $2 minimum reported trade and 1% maximum observed spread. Settings may tighten these values but validation prevents exceeding those reviewed ceilings. Sell only shares held. No short positions, margin, options or real-money endpoint. Open orders block further orders; cancel them directly in Alpaca if necessary. Broker limits and entitlement errors may reject requests. Paper fills do not model all realistic execution effects.
+Submitting an order requires typing PAPER and approving a separate confirmation. If an order request is not confirmed, check Alpaca's paper dashboard before trying again. The program records intent before submitting and does not automatically retry. Risk caps cannot control orders placed elsewhere in Alpaca. Use a dedicated paper account.
+## Data
+SQLite file: `.radar/radar.sqlite3` (local, ignored by Git). Live-provider scans, notes and order attempts/results are saved. Demo scans are never stored as market observations. Research priority is a simple transparent heuristic, not a calibrated predictor or a recommendation. Day price change may reflect splits or stale data; headline tagging is keyword-based, not factual verification. The volume metric compares cumulative daily volume with prior full-session volume, not time-adjusted RVOL. Initial scanner is watchlist plus provider's top gainers, not a comprehensive real-time premarket detection system.
+
+Source observations are stored separately from derived investigation-priority claims. Observations retain occurrence/publication time when available, first-seen time, every fetch receipt, source and link. Their rows and the derived claims are immutable at the SQLite layer. The Decision journal has a point-in-time replay that returns only evidence first seen and claims computed by the selected cutoff. Market observations currently use ticker identity; SEC observations use stable CIK identity. Point-in-time ticker/CIK history remains future work.
+
+## Configuration
+Versioned defaults live in `config/*.yaml`. They cover the watchlist, scanning, scoring, keyword classification, paper-risk thresholds, provider request behavior, SEC forms/facts, UI behavior and fictional demo rows. The files use the JSON-compatible subset of YAML 1.2 so the app remains standard-library-only and the UI can safely round-trip structured values.
+
+The Settings tab validates and writes complete per-section overrides to `.radar/config/*.yaml`; credentials are rejected. Most changes apply immediately. Changing the configured server port requires a restart. Fixed provider domains, credential handling, paper-only routing, order restrictions and the maximum reviewed risk ceilings are intentionally not configurable.
+Market data and news API endpoints were checked against Alpaca documentation; authenticated API behavior requires the user's own paper credentials, which were not available in the build environment. 
+The SEC filings tab supports manual issuer lookup, recent selected filing types, and a limited set of latest annual US GAAP facts. A declared contact email is sent to SEC only for fair access, and is not persisted; use your own contact. Requests default to spacing greater than one second and the ticker mapping defaults to a one-day cache; validation prevents a request interval below the reviewed minimum. These data are not a complete financial statement or point-in-time backtest series. Full report analysis, automatic SEC RSS, and social integration are not implemented. See SOURCE_PLAN.md for the remaining source roadmap.
+## Testing
+`python3 -m unittest discover -s tests -v`
+No external dependencies are needed. Tests use mock provider data and do not send orders.

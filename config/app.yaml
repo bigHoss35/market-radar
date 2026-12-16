@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "server": {
+    "default_port": 8765,
+    "max_request_bytes": 50000
+  },
+  "storage": {
+    "history_limit": 60,
+    "replay_limit": 250
+  },
+  "notes": {
+    "max_characters": 4000
+  },
+  "ui": {
+    "timezone": "America/New_York",
+    "refresh_seconds": 60,
+    "display_item_limit": 25
+  }
+}

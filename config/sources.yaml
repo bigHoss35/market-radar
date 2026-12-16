@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "alpaca": {
+    "allowed_feeds": ["iex", "sip", "delayed_sip"],
+    "default_feed": "iex",
+    "request_timeout_seconds": 15,
+    "news_lookback_hours": 36,
+    "news_limit": 50,
+    "movers_limit": 20,
+    "orders_limit": 100,
+    "articles_per_symbol_limit": 5
+  },
+  "sec": {
+    "forms": ["8-K", "8-K/A", "10-K", "10-K/A", "10-Q", "10-Q/A", "4", "4/A", "S-1", "S-3", "424B5", "SC 13D", "SC 13G", "6-K", "20-F"],
+    "request_interval_seconds": 1.05,
+    "ticker_cache_seconds": 86400,
+    "request_timeout_seconds": 20,
+    "max_response_bytes": 40000000,
+    "filings_limit": 25,
+    "annual_duration_min_days": 300,
+    "annual_duration_max_days": 400,
+    "metrics": [
+      {"label": "Revenue", "tags": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet"], "duration": true},
+      {"label": "Net income", "tags": ["NetIncomeLoss", "ProfitLoss"], "duration": true},
+      {"label": "Operating income", "tags": ["OperatingIncomeLoss"], "duration": true},
+      {"label": "Operating cash flow", "tags": ["NetCashProvidedByUsedInOperatingActivities"], "duration": true},
+      {"label": "Cash and equivalents", "tags": ["CashAndCashEquivalentsAtCarryingValue"], "duration": false},
+      {"label": "Total assets", "tags": ["Assets"], "duration": false}
+    ]
+  }
+}

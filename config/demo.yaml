@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "warning": "Illustrative, fictional data. No real market prices, news or orders.",
+  "examples": [
+    {"symbol": "DEMOA", "price": 4.82, "prior_close": 4.10, "volume": 2100000, "prior_volume": 800000, "headline": "Sample company announces a commercial agreement"},
+    {"symbol": "DEMOB", "price": 18.62, "prior_close": 17.15, "volume": 660000, "prior_volume": 950000, "headline": "Illustrative clinical trial milestone"},
+    {"symbol": "DEMOC", "price": 1.42, "prior_close": 1.02, "volume": 4000000, "prior_volume": 900000, "headline": "Example company announces financing offering"},
+    {"symbol": "DEMOD", "price": 74.11, "prior_close": 74.02, "volume": 120000, "prior_volume": 700000, "headline": ""}
+  ]
+}

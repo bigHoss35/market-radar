@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "move_threshold_percent": 3.0,
+  "large_move_threshold_percent": 10.0,
+  "volume_ratio_threshold": 1.0,
+  "points": {
+    "move": 25,
+    "large_move": 15,
+    "recent_news": 20,
+    "volume": 25,
+    "catalyst": 15
+  },
+  "catalyst_tags": ["Commercial", "Regulatory / clinical", "Earnings / guidance", "Corporate action"],
+  "keywords": {
+    "Commercial": ["contract", "agreement", "partnership", "customer", "purchase order", "awarded"],
+    "Regulatory / clinical": ["fda", "approval", "clinical", "phase 3", "clearance"],
+    "Earnings / guidance": ["earnings", "guidance", "revenue", "quarterly results"],
+    "Capital / dilution": ["offering", "dilution", "reverse split", "financing", "bankruptcy", "warrant"],
+    "Corporate action": ["acquisition", "merger", "takeover", "strategic alternatives"]
+  }
+}

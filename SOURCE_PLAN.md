@@ -1,0 +1,32 @@
+# Signal architecture
+## Source authority and ingestion priorities
+| Source | Intended observation | v0.1 status |
+| --- | --- | --- |
+| Alpaca equity snapshots / market movers | quote, trade, volume, change, reported time | implemented; key and entitlement required |
+| Alpaca news | headline, source, URL, publication time, ticker tags | implemented; first page, not exhaustive |
+| SEC EDGAR submissions / RSS | 8-K, 10-Q, 10-K, 4, 13D/G, S-1, shelf, financing filings | implemented: manual issuer filing lookup with current CIK mapping and declared user agent; always-on RSS planned |
+| SEC XBRL Company Facts | quarterly revenue, margins, cash, debt, share counts | implemented: selected latest US GAAP annual facts with source tags, fiscal dates, accessions; full point-in-time normalization planned |
+| Issuer investor relations / press releases | contracts, customers, launches, earnings | next: issuer-specific official feeds / licensed wire |
+| FDA / ClinicalTrials.gov | decision announcements, trial status/results | later: entity mapping by sponsor/drug |
+| X / Stocktwits / Reddit | public attention, official issuer posts, rumor detection | later: authorized APIs/licensed access only; check pricing and terms before enabling |
+| Earnings transcripts / consensus | guidance, change versus expectations | later: obtain licensed sources; distinguish consensus from actual |
+
+Official references:
+- https://docs.alpaca.markets/us/docs/paper-trading
+- https://docs.alpaca.markets/us/reference/stocksnapshots-1
+- https://docs.alpaca.markets/us/reference/news-3
+- https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+- https://www.sec.gov/about/webmaster-frequently-asked-questions
+- https://docs.x.com/
+- https://redditinc.com/policies/data-api-terms
+
+## Pipeline design
+1. Ingest immutable source observations; distinguish event occurrence, source publication, first seen and fetch time. **Foundation implemented:** live Alpaca scans and manual SEC lookups now populate immutable observations and fetch receipts; demo scans remain excluded.
+2. Map stable issuer ID (CIK) and point-in-time security/ticker identity. Do not assume an ambiguous cashtag is a company.
+3. Normalize distinct facts; deduplicate syndicated headlines without suppressing unique events.
+4. Classify catalyst, severity, direction uncertainty, source authority and dilution/financing risk.
+5. Join market activity as corroboration, not proof that a headline caused the move. Preserve reported quote/trade timestamps and feed.
+6. Score investigation priority, separately from estimated alpha. Missing data remains unknown, not zero. **Implemented:** claims are stored separately with scoring-config fingerprints and supporting observation IDs.
+7. Replay by first-seen time. **Foundation implemented:** the local API and Decision journal enforce an as-of cutoff for first-seen observations, fetch receipts and computed claims. Next, evaluate out of sample with delisted names, splits, transaction costs, liquidity, delays and rejected/cancelled orders. Never label later press coverage as information that was knowable earlier.
+8. Enable paper automation only after explicit prospective rules, holdout evaluation, and review. Compare results to no-trade and benchmark baselines.
+9. Social signal: monitor authorized sources, cashtag bursts versus baseline, unique posters, verified issuer posts, repeated promotion, suspicious duplication. Treat rumors as unverified claims; never trade solely because a post trended.

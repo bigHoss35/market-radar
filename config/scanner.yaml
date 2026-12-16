@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "default_symbols": ["CRWD", "FTNT", "RBRK", "S", "VOO", "NET", "PANW", "NTSK", "LIDR"],
+  "max_symbols": 50,
+  "include_movers_by_default": true
+}

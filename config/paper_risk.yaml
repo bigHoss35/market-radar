@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "max_ticket_usd": 100.0,
+  "max_symbol_exposure_usd": 150.0,
+  "max_total_exposure_usd": 500.0,
+  "minimum_price_usd": 2.0,
+  "maximum_spread_percent": 1.0,
+  "maximum_quote_age_seconds": 60,
+  "maximum_future_skew_seconds": 10,
+  "maximum_limit_over_ask_percent": 1.0,
+  "stale_trade_seconds": 120
+}
