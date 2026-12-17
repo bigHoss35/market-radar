@@ -1,5 +1,5 @@
 {
-  "baseline_version": "1.2.0",
+  "baseline_version": "1.3.0",
   "created_at_utc": "2026-12-17T00:00:00Z",
   "fictional": true,
   "validator": {
@@ -10,13 +10,15 @@
   },
   "artifact_sha256": {
     "ontology/market-radar-core.ttl": "95e5ca3422c57213133fbe4a619004c3865b3c44f2ef99fe9ac3285d8d18f672",
-    "ontology/market-radar-shapes.ttl": "e3aaa66de7b55072f5bf5e669b65bbcaa24e53d8e6d6ae274603d18011b6c7e5",
+    "ontology/market-radar-shapes.ttl": "98e1e6daa07320dbedb259448fd77b2dcd2b70a1129dbaf8eda31dfef353d3d5",
     "ontology/market-radar-ui.ttl": "9891219c52cb0f38074746809f281810a49983527b3f134bb4c351840516dc85",
     "ontology/market-radar-security-master.ttl": "f2d1671f391a5a056bf4829387e51b16b789093cf2adf09f3b45ffe90f392756",
     "ontology/market-radar-truth-surface.ttl": "11801b7a52bf15a576b8c04fe6562f4bf536a204165e599e010023d69216bdb1",
     "ontology/market-radar-intraday.ttl": "1af0d1b371a12090b9a7e8df8a962d669690617d34a9ab57590780500fa57043",
     "ontology/market-radar-data-products.ttl": "22fce18a1f2a344c2dd21efbf8c0759b728e70aaf5a1abbeb0367e61919bcf54",
     "ontology/market-radar-paper-simulation.ttl": "a8b2e9ae53902bbb5073f5d7ea5abd51fa42cc8230d155fa54cc9212cfe31015",
+    "ontology/market-radar-regimes.ttl": "16cdf5056aec2a5479c8644a1a1d01214f225a0d4412cb9f21a841e84f88d6fe",
+    "ontology/market-radar-objectives.ttl": "21bf7ae0db973cac445ea15c813f0ac2369b6aceecaa7ca90e795e6ea41f4dd1",
     "ontology/taxonomies/entity-types.ttl": "c552c630efe60dab50c680e0e2951d5bbeee25adcf8188fc784978610e6ec9e4",
     "ontology/taxonomies/event-types.ttl": "a81cfdef5f348fb0157189a309b199114af30328ed0d2c16dd62e30c977d6d5a",
     "ontology/taxonomies/industry-naics-2022-sectors.ttl": "6d80cf7e250f8358d71edbedaffe53eaf3637629a623b9b9028811c451ef719a",
@@ -24,26 +26,29 @@
     "ontology/taxonomies/market-metadata.ttl": "1935b5acfe4bd8f849ccc53d6d3d8eebfa15ac665e12acde05db88e26a412c8c",
     "ontology/taxonomies/relationship-types.ttl": "d9a10735fd54d8af55f275d91bb642f31d71bf7ac546685c8980e6b1bd616ca1",
     "ontology/taxonomies/uncertainty-and-evidence.ttl": "17b27d220cfa97cd97baded2681efa30ef7b65175a55339dbabe78ecd4c2de62",
-    "ontology/examples/fictional-demo.trig": "81010af555778c64136d1e06edd71117f8b0fff5ebd3417e326f7297986019c4"
+    "ontology/examples/fictional-demo.trig": "7bcb052cfcc5585a302300749729d3686a22352c3447d6991a381223c9b6a928"
   },
   "graph_counts": {
     "core_triples": 1620,
-    "shape_triples": 1454,
+    "shape_triples": 2116,
     "ui_triples": 257,
     "security_master_triples": 226,
     "truth_surface_triples": 120,
     "intraday_triples": 143,
     "data_product_triples": 149,
     "paper_simulation_triples": 252,
+    "regime_triples": 692,
+    "objective_triples": 347,
     "taxonomy_triples": 473,
-    "fictional_data_quads": 1221
+    "fictional_data_quads": 1868
   },
   "shacl_conforms": true,
   "query_row_counts": {
+    "algorithm-coordination.rq": 6,
     "change-capture-lineage.rq": 1,
-    "config-impact.rq": 37,
+    "config-impact.rq": 55,
     "data-product-lineage.rq": 4,
-    "day-replay.rq": 37,
+    "day-replay.rq": 61,
     "explanation-lineage.rq": 4,
     "field-fusion-lineage.rq": 2,
     "ingestion-lineage.rq": 1,
@@ -51,6 +56,7 @@
     "intraday-observation-context.rq": 1,
     "paper-simulation-eod.rq": 1,
     "prediction-lineage.rq": 2,
+    "regime-state-vector.rq": 6,
     "reproduce-computation.rq": 9,
     "semantic-duplicates.rq": 1,
     "security-master-identity.rq": 1,

@@ -1,0 +1,385 @@
+@prefix ob: <https://example.org/market-radar/objectives#> .
+@prefix rg: <https://example.org/market-radar/regimes#> .
+@prefix ps: <https://example.org/market-radar/paper-simulation#> .
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/objectives>
+    a owl:Ontology ;
+    dcterms:title "Market Radar multi-objective algorithm ontology"@en ;
+    dcterms:description "Auditable objective definitions, simulation-only algorithm deployments, state-conditioned proposals, interaction policies, vetoes, arbitration decisions, and realized objective evaluations."@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "0.1.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/objectives/0.1.0> ;
+    owl:imports
+        <https://example.org/market-radar/core>,
+        <https://example.org/market-radar/regimes>,
+        <https://example.org/market-radar/paper-simulation> .
+
+#################################################################
+# Algorithms, explicit objectives, and constraints
+#################################################################
+
+ob:AlgorithmDefinition a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "algorithm definition"@en ;
+    skos:definition "A versioned computational policy that can emit a proposal inside a simulation. Its output is not a recommendation or permission to route an order."@en .
+
+ob:AlgorithmInstance a owl:Class ;
+    rdfs:subClassOf prov:SoftwareAgent ;
+    rdfs:label "algorithm instance"@en .
+
+ob:OptimizationMetricDefinition a owl:Class ;
+    rdfs:subClassOf mr:FeatureDefinition ;
+    rdfs:label "optimization-metric definition"@en .
+
+ob:OptimizationObjective a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "optimization objective"@en .
+
+ob:ObjectiveSet a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "objective set"@en .
+
+ob:ObjectiveConstraint a owl:Class ;
+    rdfs:subClassOf mr:GuardDefinition ;
+    rdfs:label "objective constraint"@en .
+
+ob:ObjectiveDirection a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "objective direction"@en .
+
+ob:ConstraintKind a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "constraint kind"@en .
+
+ob:AlgorithmRole a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "algorithm role"@en .
+
+ob:hasObjectiveSet a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:AlgorithmDefinition ;
+    rdfs:range ob:ObjectiveSet ;
+    rdfs:label "has objective set"@en .
+
+ob:hasObjective a owl:ObjectProperty ;
+    rdfs:domain ob:ObjectiveSet ;
+    rdfs:range ob:OptimizationObjective ;
+    rdfs:label "has objective"@en .
+
+ob:hasObjectiveConstraint a owl:ObjectProperty ;
+    rdfs:domain ob:ObjectiveSet ;
+    rdfs:range ob:ObjectiveConstraint ;
+    rdfs:label "has objective constraint"@en .
+
+ob:optimizesMetric a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:OptimizationObjective ;
+    rdfs:range ob:OptimizationMetricDefinition ;
+    rdfs:label "optimizes metric"@en .
+
+ob:objectiveDirection a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:OptimizationObjective ;
+    rdfs:range ob:ObjectiveDirection ;
+    rdfs:label "objective direction"@en .
+
+ob:objectiveWeight a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:OptimizationObjective ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "objective weight"@en .
+
+ob:objectivePriority a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:OptimizationObjective ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "objective priority"@en .
+
+ob:objectiveHorizon a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:OptimizationObjective ;
+    rdfs:range xsd:duration ;
+    rdfs:label "objective horizon"@en .
+
+ob:targetValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:OptimizationObjective ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "target value"@en .
+
+ob:constraintMetric a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveConstraint ;
+    rdfs:range ob:OptimizationMetricDefinition ;
+    rdfs:label "constraint metric"@en .
+
+ob:constraintKind a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveConstraint ;
+    rdfs:range ob:ConstraintKind ;
+    rdfs:label "constraint kind"@en .
+
+ob:lowerBound a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveConstraint ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "lower bound"@en .
+
+ob:upperBound a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveConstraint ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "upper bound"@en .
+
+ob:constraintUnitCode a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveConstraint ;
+    rdfs:range xsd:string ;
+    rdfs:label "constraint unit code"@en .
+
+ob:algorithmRole a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:AlgorithmDefinition ;
+    rdfs:range ob:AlgorithmRole ;
+    rdfs:label "algorithm role"@en .
+
+ob:applicableState a owl:ObjectProperty ;
+    rdfs:domain ob:AlgorithmDefinition ;
+    rdfs:range mr:SemanticState ;
+    rdfs:label "applicable state"@en .
+
+ob:excludedState a owl:ObjectProperty ;
+    rdfs:domain ob:AlgorithmDefinition ;
+    rdfs:range mr:SemanticState ;
+    rdfs:label "excluded state"@en .
+
+ob:Minimize a ob:ObjectiveDirection ; skos:prefLabel "minimize"@en .
+ob:Maximize a ob:ObjectiveDirection ; skos:prefLabel "maximize"@en .
+ob:Target a ob:ObjectiveDirection ; skos:prefLabel "target"@en .
+
+ob:HardConstraint a ob:ConstraintKind ; skos:prefLabel "hard constraint"@en .
+ob:SoftConstraint a ob:ConstraintKind ; skos:prefLabel "soft constraint"@en .
+
+ob:StateClassifierRole a ob:AlgorithmRole ; skos:prefLabel "state classifier"@en .
+ob:OpportunityRole a ob:AlgorithmRole ; skos:prefLabel "opportunity proposer"@en .
+ob:SizingRole a ob:AlgorithmRole ; skos:prefLabel "position sizing"@en .
+ob:TimingRole a ob:AlgorithmRole ; skos:prefLabel "timing"@en .
+ob:RiskVetoRole a ob:AlgorithmRole ; skos:prefLabel "risk veto"@en .
+ob:LiquidityVetoRole a ob:AlgorithmRole ; skos:prefLabel "liquidity veto"@en .
+
+#################################################################
+# Simulation-only deployment and proposals
+#################################################################
+
+ob:DeploymentMode a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "deployment mode"@en .
+
+ob:SimulationAlgorithmDeployment a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "simulation algorithm deployment"@en ;
+    skos:definition "A deployment whose proposals exist only inside a broker-isolated local simulation."@en .
+
+ob:AlgorithmProposal a owl:Class ;
+    rdfs:subClassOf mr:DerivedClaim ;
+    rdfs:label "algorithm proposal"@en ;
+    skos:definition "A proposal made inside simulation. It must pass coordination and the independent simulation risk policy before it can become a simulated action."@en .
+
+ob:ObjectiveEstimate a owl:Class ;
+    rdfs:subClassOf mr:DerivedClaim ;
+    rdfs:label "objective estimate"@en .
+
+ob:deployedAlgorithm a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:SimulationAlgorithmDeployment ;
+    rdfs:range ob:AlgorithmDefinition ;
+    rdfs:label "deployed algorithm"@en .
+
+ob:deploymentMode a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:SimulationAlgorithmDeployment ;
+    rdfs:range ob:DeploymentMode ;
+    rdfs:label "deployment mode"@en .
+
+ob:deploymentScenario a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:SimulationAlgorithmDeployment ;
+    rdfs:range ps:LocalPaperSimulation ;
+    rdfs:label "deployment scenario"@en .
+
+ob:externalRoutingPermitted a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:SimulationAlgorithmDeployment ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "external routing permitted"@en .
+
+ob:instantiatesAlgorithm a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:AlgorithmInstance ;
+    rdfs:range ob:AlgorithmDefinition ;
+    rdfs:label "instantiates algorithm"@en .
+
+ob:proposalByAlgorithm a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:AlgorithmProposal ;
+    rdfs:range ob:AlgorithmInstance ;
+    rdfs:label "proposal by algorithm"@en .
+
+ob:proposalAtKnowledgeTime a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:AlgorithmProposal ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "proposal at knowledge time"@en .
+
+ob:observedStateVector a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:AlgorithmProposal ;
+    rdfs:range rg:RegimeStateVector ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:label "observed state vector"@en .
+
+ob:proposesSimulatedAction a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:AlgorithmProposal ;
+    rdfs:range ps:ProposedTradeAction ;
+    rdfs:label "proposes simulated action"@en .
+
+ob:hasObjectiveEstimate a owl:ObjectProperty ;
+    rdfs:domain ob:AlgorithmProposal ;
+    rdfs:range ob:ObjectiveEstimate ;
+    rdfs:label "has objective estimate"@en .
+
+ob:estimateForObjective a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveEstimate ;
+    rdfs:range ob:OptimizationObjective ;
+    rdfs:label "estimate for objective"@en .
+
+ob:estimatedValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveEstimate ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "estimated value"@en .
+
+ob:estimateUnitCode a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveEstimate ;
+    rdfs:range xsd:string ;
+    rdfs:label "estimate unit code"@en .
+
+ob:LocalSimulationOnly a ob:DeploymentMode ;
+    skos:prefLabel "local simulation only"@en .
+
+#################################################################
+# Interaction, arbitration, vetoes, and realized evaluation
+#################################################################
+
+ob:CoordinationPolicy a owl:Class ;
+    rdfs:subClassOf mr:Policy, mr:FingerprintedArtifact ;
+    rdfs:label "coordination policy"@en .
+
+ob:InteractionMethod a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "interaction method"@en .
+
+ob:AlgorithmInteractionActivity a owl:Class ;
+    rdfs:subClassOf mr:DecisionActivity ;
+    rdfs:label "algorithm-interaction activity"@en .
+
+ob:CoordinationDecision a owl:Class ;
+    rdfs:subClassOf mr:Decision ;
+    rdfs:label "coordination decision"@en .
+
+ob:ProposalConflict a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "proposal conflict"@en .
+
+ob:ObjectiveEvaluation a owl:Class ;
+    rdfs:subClassOf mr:ModelEvaluation ;
+    rdfs:label "objective evaluation"@en .
+
+ob:usesInteractionMethod a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:CoordinationPolicy ;
+    rdfs:range ob:InteractionMethod ;
+    rdfs:label "uses interaction method"@en .
+
+ob:coordinatesAlgorithm a owl:ObjectProperty ;
+    rdfs:domain ob:CoordinationPolicy ;
+    rdfs:range ob:AlgorithmDefinition ;
+    rdfs:label "coordinates algorithm"@en .
+
+ob:vetoRole a owl:ObjectProperty ;
+    rdfs:domain ob:CoordinationPolicy ;
+    rdfs:range ob:AlgorithmRole ;
+    rdfs:label "veto role"@en .
+
+ob:quorumSize a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:CoordinationPolicy ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "quorum size"@en .
+
+ob:appliedCoordinationPolicy a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:AlgorithmInteractionActivity ;
+    rdfs:range ob:CoordinationPolicy ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:label "applied coordination policy"@en .
+
+ob:candidateProposal a owl:ObjectProperty ;
+    rdfs:domain ob:AlgorithmInteractionActivity ;
+    rdfs:range ob:AlgorithmProposal ;
+    rdfs:subPropertyOf prov:used ;
+    rdfs:label "candidate proposal"@en .
+
+ob:generatedCoordinationDecision a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:AlgorithmInteractionActivity ;
+    rdfs:range ob:CoordinationDecision ;
+    rdfs:label "generated coordination decision"@en .
+
+ob:selectedProposal a owl:ObjectProperty ;
+    rdfs:domain ob:CoordinationDecision ;
+    rdfs:range ob:AlgorithmProposal ;
+    rdfs:label "selected proposal"@en .
+
+ob:rejectedProposal a owl:ObjectProperty ;
+    rdfs:domain ob:CoordinationDecision ;
+    rdfs:range ob:AlgorithmProposal ;
+    rdfs:label "rejected proposal"@en .
+
+ob:detectedConflict a owl:ObjectProperty ;
+    rdfs:domain ob:CoordinationDecision ;
+    rdfs:range ob:ProposalConflict ;
+    rdfs:label "detected conflict"@en .
+
+ob:vetoedBy a owl:ObjectProperty ;
+    rdfs:domain ob:AlgorithmProposal ;
+    rdfs:range ob:AlgorithmProposal ;
+    rdfs:label "vetoed by"@en .
+
+ob:decisionRationale a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:CoordinationDecision ;
+    rdfs:range xsd:string ;
+    rdfs:label "decision rationale"@en .
+
+ob:evaluatesObjective a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveEvaluation ;
+    rdfs:range ob:OptimizationObjective ;
+    rdfs:label "evaluates objective"@en .
+
+ob:evaluatesAlgorithm a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveEvaluation ;
+    rdfs:range ob:AlgorithmDefinition ;
+    rdfs:label "evaluates algorithm"@en .
+
+ob:realizedValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveEvaluation ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "realized value"@en .
+
+ob:constraintSatisfied a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ob:ObjectiveEvaluation ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "constraint satisfied"@en .
+
+ob:WeightedSumMethod a ob:InteractionMethod ; skos:prefLabel "weighted sum"@en .
+ob:LexicographicMethod a ob:InteractionMethod ; skos:prefLabel "lexicographic priority"@en .
+ob:ParetoSelectionMethod a ob:InteractionMethod ; skos:prefLabel "Pareto selection"@en .
+ob:EnsembleVoteMethod a ob:InteractionMethod ; skos:prefLabel "ensemble vote"@en .
+ob:VetoMethod a ob:InteractionMethod ; skos:prefLabel "independent veto"@en .
+ob:CascadeMethod a ob:InteractionMethod ; skos:prefLabel "ordered cascade"@en .
+
+#################################################################
+# Reusable objective metrics
+#################################################################
+
+ob:NetReturnMetric a ob:OptimizationMetricDefinition ; rdfs:label "simulated net return"@en .
+ob:MaximumDrawdownMetric a ob:OptimizationMetricDefinition ; rdfs:label "maximum simulated drawdown"@en .
+ob:DownsideDeviationMetric a ob:OptimizationMetricDefinition ; rdfs:label "downside deviation"@en .
+ob:TurnoverMetric a ob:OptimizationMetricDefinition ; rdfs:label "simulated turnover"@en .
+ob:TransactionCostMetric a ob:OptimizationMetricDefinition ; rdfs:label "modeled transaction cost"@en .
+ob:MarketImpactMetric a ob:OptimizationMetricDefinition ; rdfs:label "modeled market impact"@en .
+ob:ExposureMetric a ob:OptimizationMetricDefinition ; rdfs:label "simulated gross exposure"@en .
+ob:CashReserveMetric a ob:OptimizationMetricDefinition ; rdfs:label "simulated cash reserve"@en .
+ob:DecisionLatencyMetric a ob:OptimizationMetricDefinition ; rdfs:label "decision latency"@en .
+ob:DataQualityMetric a ob:OptimizationMetricDefinition ; rdfs:label "input data quality"@en .

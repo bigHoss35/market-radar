@@ -1,0 +1,31 @@
+PREFIX rg: <https://example.org/market-radar/regimes#>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?vector ?entity ?knowledgeTime ?dimension ?state ?rule
+       ?metric ?metricValue ?operator ?threshold ?configuration ?code
+WHERE {
+  GRAPH ?vectorGraph {
+    ?vector a rg:RegimeStateVector ;
+      rg:vectorForEntity ?entity ;
+      rg:vectorKnowledgeTime ?knowledgeTime ;
+      rg:hasComponentAssessment ?assessment ;
+      prov:wasGeneratedBy ?assembly .
+    ?assessment rg:evaluatedDimension ?dimension ;
+      mr:assertsState ?state ;
+      rg:appliedBoundaryRule ?rule ;
+      prov:wasGeneratedBy ?evaluation .
+    ?evaluation mr:usedConfiguration ?configuration ;
+      mr:usedCode ?code .
+    OPTIONAL {
+      ?assessment rg:usedMetricValue ?valueNode .
+      ?valueNode mr:implementsFeature ?metric ;
+        rg:metricValue ?metricValue .
+      ?rule rg:hasMetricBoundary ?boundary .
+      ?boundary rg:evaluatesMetric ?metric ;
+        rg:comparisonOperator ?operator ;
+        rg:thresholdValue ?threshold .
+    }
+  }
+}
+ORDER BY ?dimension ?metric

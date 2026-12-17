@@ -1,0 +1,638 @@
+@prefix rg: <https://example.org/market-radar/regimes#> .
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix im: <https://example.org/market-radar/intraday#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/regimes>
+    a owl:Ontology ;
+    dcterms:title "Market Radar semantic market-regime ontology"@en ;
+    dcterms:description "Configurable, point-in-time-safe semantic states for exchange sessions, trends, volatility, liquidity, breadth, drawdown, data sufficiency, behavioral peer groups, intraday replay, simulation, and machine-learning labels."@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "0.1.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/regimes/0.1.0> ;
+    owl:imports
+        <https://example.org/market-radar/core>,
+        <https://example.org/market-radar/intraday> .
+
+#################################################################
+# Orthogonal state dimensions and assessments
+#################################################################
+
+rg:StateDimension a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "state dimension"@en ;
+    skos:definition "One independently evaluated semantic axis. A stock can occupy one state in each dimension at the same knowledge time."@en .
+
+rg:SessionSegmentState a owl:Class ;
+    rdfs:subClassOf mr:SemanticState ;
+    rdfs:label "session-segment state"@en .
+
+rg:TrendRegimeState a owl:Class ;
+    rdfs:subClassOf mr:SemanticState ;
+    rdfs:label "trend-regime state"@en .
+
+rg:VolatilityRegimeState a owl:Class ;
+    rdfs:subClassOf mr:SemanticState ;
+    rdfs:label "volatility-regime state"@en .
+
+rg:LiquidityRegimeState a owl:Class ;
+    rdfs:subClassOf mr:SemanticState ;
+    rdfs:label "liquidity-regime state"@en .
+
+rg:BreadthRegimeState a owl:Class ;
+    rdfs:subClassOf mr:SemanticState ;
+    rdfs:label "breadth-regime state"@en .
+
+rg:DrawdownRegimeState a owl:Class ;
+    rdfs:subClassOf mr:SemanticState ;
+    rdfs:label "drawdown-regime state"@en .
+
+rg:DataSufficiencyState a owl:Class ;
+    rdfs:subClassOf mr:SemanticState ;
+    rdfs:label "data-sufficiency state"@en .
+
+[] a owl:AllDisjointClasses ;
+    owl:members (
+        rg:SessionSegmentState
+        rg:TrendRegimeState
+        rg:VolatilityRegimeState
+        rg:LiquidityRegimeState
+        rg:BreadthRegimeState
+        rg:DrawdownRegimeState
+        rg:DataSufficiencyState
+    ) .
+
+rg:RegimeAssessment a owl:Class ;
+    rdfs:subClassOf im:IntradayStateAssessment ;
+    rdfs:label "regime assessment"@en ;
+    skos:definition "A derived, knowledge-time-bounded classification in one state dimension. It describes evidence available at that time and is neither a prediction nor a recommendation."@en .
+
+rg:SessionSegmentAssessment a owl:Class ;
+    rdfs:subClassOf rg:RegimeAssessment ;
+    rdfs:label "session-segment assessment"@en .
+
+rg:TrendRegimeAssessment a owl:Class ;
+    rdfs:subClassOf rg:RegimeAssessment ;
+    rdfs:label "trend-regime assessment"@en .
+
+rg:VolatilityRegimeAssessment a owl:Class ;
+    rdfs:subClassOf rg:RegimeAssessment ;
+    rdfs:label "volatility-regime assessment"@en .
+
+rg:LiquidityRegimeAssessment a owl:Class ;
+    rdfs:subClassOf rg:RegimeAssessment ;
+    rdfs:label "liquidity-regime assessment"@en .
+
+rg:BreadthRegimeAssessment a owl:Class ;
+    rdfs:subClassOf rg:RegimeAssessment ;
+    rdfs:label "breadth-regime assessment"@en .
+
+rg:DrawdownRegimeAssessment a owl:Class ;
+    rdfs:subClassOf rg:RegimeAssessment ;
+    rdfs:label "drawdown-regime assessment"@en .
+
+rg:DataSufficiencyAssessment a owl:Class ;
+    rdfs:subClassOf rg:RegimeAssessment ;
+    rdfs:label "data-sufficiency assessment"@en .
+
+rg:RegimeStateVector a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "regime state vector"@en ;
+    skos:definition "A point-in-time bundle of orthogonal semantic-state assessments for one entity. It is the stable input contract shared by UI, simulation, and ML data products."@en .
+
+rg:MarketStateVector a owl:Class ;
+    rdfs:subClassOf rg:RegimeStateVector ;
+    rdfs:label "market state vector"@en .
+
+rg:InstrumentStateVector a owl:Class ;
+    rdfs:subClassOf rg:RegimeStateVector ;
+    rdfs:label "instrument state vector"@en .
+
+rg:PeerGroupStateVector a owl:Class ;
+    rdfs:subClassOf rg:RegimeStateVector ;
+    rdfs:label "peer-group state vector"@en .
+
+rg:RegimeEvaluationActivity a owl:Class ;
+    rdfs:subClassOf mr:StateAssessmentActivity ;
+    rdfs:label "regime-evaluation activity"@en .
+
+rg:StateVectorAssemblyActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "state-vector assembly activity"@en .
+
+rg:stateInDimension a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:SemanticState ;
+    rdfs:range rg:StateDimension ;
+    rdfs:label "state in dimension"@en .
+
+rg:evaluatedDimension a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeAssessment ;
+    rdfs:range rg:StateDimension ;
+    rdfs:label "evaluated dimension"@en .
+
+rg:hasComponentAssessment a owl:ObjectProperty ;
+    rdfs:domain rg:RegimeStateVector ;
+    rdfs:range rg:RegimeAssessment ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:label "has component assessment"@en .
+
+rg:vectorForEntity a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeStateVector ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "vector for entity"@en .
+
+rg:vectorKnowledgeTime a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeStateVector ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "vector knowledge time"@en .
+
+rg:usedMetricValue a owl:ObjectProperty ;
+    rdfs:domain rg:RegimeAssessment ;
+    rdfs:range rg:RegimeMetricValue ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:label "used metric value"@en .
+
+rg:governedByBoundaryPolicy a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeAssessment ;
+    rdfs:range rg:BoundaryPolicy ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:label "governed by boundary policy"@en .
+
+rg:appliedBoundaryRule a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeAssessment ;
+    rdfs:range rg:BoundaryRule ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:label "applied boundary rule"@en .
+
+#################################################################
+# Configurable boundary model
+#################################################################
+
+rg:RegimeModelDefinition a owl:Class ;
+    rdfs:subClassOf mr:StateMachineDefinition ;
+    rdfs:label "regime-model definition"@en .
+
+rg:BoundaryPolicy a owl:Class ;
+    rdfs:subClassOf mr:Policy, mr:FingerprintedArtifact ;
+    rdfs:label "boundary policy"@en ;
+    skos:definition "A versioned configuration that maps point-in-time metrics to semantic states. OWL describes it; executable code evaluates it."@en .
+
+rg:BoundaryRule a owl:Class ;
+    rdfs:subClassOf mr:GuardDefinition ;
+    rdfs:label "boundary rule"@en .
+
+rg:MetricBoundary a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "metric boundary"@en .
+
+rg:SessionSegmentDefinition a owl:Class ;
+    rdfs:subClassOf rg:BoundaryRule ;
+    rdfs:label "session-segment definition"@en .
+
+rg:RegimeMetricDefinition a owl:Class ;
+    rdfs:subClassOf mr:FeatureDefinition ;
+    rdfs:label "regime-metric definition"@en .
+
+rg:RegimeMetricValue a owl:Class ;
+    rdfs:subClassOf mr:FeatureValue ;
+    rdfs:label "regime-metric value"@en .
+
+rg:NormalizationMethod a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "normalization method"@en .
+
+rg:ComparisonOperator a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "comparison operator"@en .
+
+rg:BoundaryRole a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "boundary role"@en .
+
+rg:BoundaryAggregation a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "boundary aggregation"@en .
+
+rg:SessionAnchor a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "session anchor"@en .
+
+rg:containsBoundaryRule a owl:ObjectProperty ;
+    rdfs:domain rg:BoundaryPolicy ;
+    rdfs:range rg:BoundaryRule ;
+    rdfs:label "contains boundary rule"@en .
+
+rg:ruleForDimension a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:BoundaryRule ;
+    rdfs:range rg:StateDimension ;
+    rdfs:label "rule for dimension"@en .
+
+rg:entersState a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:BoundaryRule ;
+    rdfs:range mr:SemanticState ;
+    rdfs:label "enters state"@en .
+
+rg:exitsStateTo a owl:ObjectProperty ;
+    rdfs:domain rg:BoundaryRule ;
+    rdfs:range mr:SemanticState ;
+    rdfs:label "exits state to"@en .
+
+rg:hasMetricBoundary a owl:ObjectProperty ;
+    rdfs:domain rg:BoundaryRule ;
+    rdfs:range rg:MetricBoundary ;
+    rdfs:label "has metric boundary"@en .
+
+rg:evaluatesMetric a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:MetricBoundary ;
+    rdfs:range rg:RegimeMetricDefinition ;
+    rdfs:label "evaluates metric"@en .
+
+rg:comparisonOperator a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:MetricBoundary ;
+    rdfs:range rg:ComparisonOperator ;
+    rdfs:label "comparison operator"@en .
+
+rg:boundaryRole a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:MetricBoundary ;
+    rdfs:range rg:BoundaryRole ;
+    rdfs:label "boundary role"@en .
+
+rg:normalizationMethod a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:MetricBoundary ;
+    rdfs:range rg:NormalizationMethod ;
+    rdfs:label "normalization method"@en .
+
+rg:boundaryAggregation a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:BoundaryRule ;
+    rdfs:range rg:BoundaryAggregation ;
+    rdfs:label "boundary aggregation"@en .
+
+rg:thresholdValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:MetricBoundary ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "threshold value"@en .
+
+rg:secondThresholdValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:MetricBoundary ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "second threshold value"@en ;
+    skos:definition "The upper value for an operator such as between or outside. It is absent for one-sided comparisons."@en .
+
+rg:thresholdUnitCode a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:MetricBoundary ;
+    rdfs:range xsd:string ;
+    rdfs:label "threshold unit code"@en .
+
+rg:lookbackDuration a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:MetricBoundary ;
+    rdfs:range xsd:duration ;
+    rdfs:label "lookback duration"@en .
+
+rg:samplingInterval a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeMetricDefinition ;
+    rdfs:range xsd:duration ;
+    rdfs:label "sampling interval"@en .
+
+rg:minimumConsecutiveWindows a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:BoundaryRule ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "minimum consecutive windows"@en .
+
+rg:minimumStateDuration a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:BoundaryRule ;
+    rdfs:range xsd:duration ;
+    rdfs:label "minimum state duration"@en .
+
+rg:maximumObservationAge a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:BoundaryPolicy ;
+    rdfs:range xsd:duration ;
+    rdfs:label "maximum observation age"@en .
+
+rg:rulePriority a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:BoundaryRule ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "rule priority"@en .
+
+rg:defaultUnitCode a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeMetricDefinition ;
+    rdfs:range xsd:string ;
+    rdfs:label "default unit code"@en .
+
+rg:metricValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeMetricValue ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "metric value"@en .
+
+rg:metricForEntity a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeMetricValue ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "metric for entity"@en .
+
+rg:metricKnowledgeTime a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeMetricValue ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "metric knowledge time"@en .
+
+rg:relativeToSessionAnchor a owl:ObjectProperty ;
+    rdfs:domain rg:SessionSegmentDefinition ;
+    rdfs:range rg:SessionAnchor ;
+    rdfs:label "relative to session anchor"@en .
+
+rg:segmentStartOffset a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:SessionSegmentDefinition ;
+    rdfs:range xsd:duration ;
+    rdfs:label "segment start offset"@en .
+
+rg:segmentEndOffset a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:SessionSegmentDefinition ;
+    rdfs:range xsd:duration ;
+    rdfs:label "segment end offset"@en .
+
+rg:RegularSessionOpen a rg:SessionAnchor ; skos:prefLabel "regular-session open"@en .
+rg:RegularSessionClose a rg:SessionAnchor ; skos:prefLabel "regular-session close"@en .
+
+rg:EntryBoundary a rg:BoundaryRole ; skos:prefLabel "entry boundary"@en .
+rg:ExitBoundary a rg:BoundaryRole ; skos:prefLabel "exit boundary"@en .
+
+rg:AllBoundaries a rg:BoundaryAggregation ; skos:prefLabel "all boundaries"@en .
+rg:AnyBoundary a rg:BoundaryAggregation ; skos:prefLabel "any boundary"@en .
+
+rg:LessThan a rg:ComparisonOperator ; skos:prefLabel "less than"@en .
+rg:LessThanOrEqual a rg:ComparisonOperator ; skos:prefLabel "less than or equal"@en .
+rg:GreaterThan a rg:ComparisonOperator ; skos:prefLabel "greater than"@en .
+rg:GreaterThanOrEqual a rg:ComparisonOperator ; skos:prefLabel "greater than or equal"@en .
+rg:BetweenInclusive a rg:ComparisonOperator ; skos:prefLabel "between, inclusive"@en .
+rg:OutsideExclusive a rg:ComparisonOperator ; skos:prefLabel "outside, exclusive"@en .
+
+rg:AbsoluteValueNormalization a rg:NormalizationMethod ; skos:prefLabel "absolute value"@en .
+rg:RollingPercentileNormalization a rg:NormalizationMethod ; skos:prefLabel "rolling percentile"@en .
+rg:RollingZScoreNormalization a rg:NormalizationMethod ; skos:prefLabel "rolling z-score"@en .
+rg:CrossSectionalPercentileNormalization a rg:NormalizationMethod ; skos:prefLabel "cross-sectional percentile"@en .
+rg:PeerRelativeZScoreNormalization a rg:NormalizationMethod ; skos:prefLabel "peer-relative z-score"@en .
+rg:VolatilityScaledNormalization a rg:NormalizationMethod ; skos:prefLabel "volatility-scaled value"@en .
+
+#################################################################
+# Scope, policy precedence, and behavioral peer groups
+#################################################################
+
+rg:RegimeScope a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "regime scope"@en .
+
+rg:MarketWideScope a owl:Class ;
+    rdfs:subClassOf rg:RegimeScope ;
+    rdfs:label "market-wide scope"@en .
+
+rg:InstrumentScope a owl:Class ;
+    rdfs:subClassOf rg:RegimeScope ;
+    rdfs:label "instrument scope"@en .
+
+rg:PeerGroupScope a owl:Class ;
+    rdfs:subClassOf rg:RegimeScope ;
+    rdfs:label "peer-group scope"@en .
+
+rg:TaxonomyScope a owl:Class ;
+    rdfs:subClassOf rg:RegimeScope ;
+    rdfs:label "taxonomy scope"@en .
+
+rg:PolicyBinding a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "policy binding"@en ;
+    skos:definition "A time-bounded assignment of a boundary policy to a scope. Higher specificity wins; all candidates remain inspectable."@en .
+
+rg:BehavioralPeerGroup a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "behavioral peer group"@en ;
+    skos:definition "A versioned grouping of instruments with similar measured behavior over a declared fit window. Membership is derived and time-bounded, not an intrinsic fact about a company."@en .
+
+rg:PeerGroupDefinition a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "peer-group definition"@en .
+
+rg:PeerGroupMembershipAssessment a owl:Class ;
+    rdfs:subClassOf mr:DerivedClaim ;
+    rdfs:label "peer-group membership assessment"@en .
+
+rg:PeerAssignmentActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "peer-assignment activity"@en .
+
+rg:boundPolicy a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:PolicyBinding ;
+    rdfs:range rg:BoundaryPolicy ;
+    rdfs:label "bound policy"@en .
+
+rg:bindingScope a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:PolicyBinding ;
+    rdfs:range rg:RegimeScope ;
+    rdfs:label "binding scope"@en .
+
+rg:scopeEntity a owl:ObjectProperty ;
+    rdfs:domain rg:RegimeScope ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "scope entity"@en .
+
+rg:scopeTaxonomyConcept a owl:ObjectProperty ;
+    rdfs:domain rg:TaxonomyScope ;
+    rdfs:range skos:Concept ;
+    rdfs:label "scope taxonomy concept"@en .
+
+rg:specificityRank a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:PolicyBinding ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "specificity rank"@en ;
+    skos:definition "A configured precedence where a larger value is more specific. Suggested order is global, taxonomy, peer group, then instrument."@en .
+
+rg:definesPeerGroup a owl:ObjectProperty ;
+    rdfs:domain rg:PeerGroupDefinition ;
+    rdfs:range rg:BehavioralPeerGroup ;
+    rdfs:label "defines peer group"@en .
+
+rg:usesPeerFeature a owl:ObjectProperty ;
+    rdfs:domain rg:PeerGroupDefinition ;
+    rdfs:range mr:FeatureDefinition ;
+    rdfs:label "uses peer feature"@en .
+
+rg:peerFitWindow a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:PeerGroupDefinition ;
+    rdfs:range mr:TimeSeriesWindow ;
+    rdfs:label "peer fit window"@en .
+
+rg:assignmentMethod a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:PeerGroupDefinition ;
+    rdfs:range xsd:string ;
+    rdfs:label "assignment method"@en .
+
+rg:assignmentForInstrument a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:PeerGroupMembershipAssessment ;
+    rdfs:range mr:Security ;
+    rdfs:label "assignment for instrument"@en .
+
+rg:assignedPeerGroup a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:PeerGroupMembershipAssessment ;
+    rdfs:range rg:BehavioralPeerGroup ;
+    rdfs:label "assigned peer group"@en .
+
+rg:membershipScore a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:PeerGroupMembershipAssessment ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "membership score"@en .
+
+#################################################################
+# Simulation frames and ML-safe state features and labels
+#################################################################
+
+rg:RegimeSimulationFrame a owl:Class ;
+    rdfs:subClassOf mr:SimulationStep ;
+    rdfs:label "regime simulation frame"@en ;
+    skos:definition "One replay clock step containing only observations released by its knowledge-time cutoff, the metrics computed from them, and the resulting state vectors."@en .
+
+rg:StateFeatureDefinition a owl:Class ;
+    rdfs:subClassOf mr:FeatureDefinition ;
+    rdfs:label "state-feature definition"@en .
+
+rg:RegimeLabelDefinition a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "regime-label definition"@en ;
+    skos:definition "A point-in-time-safe ML target describing a future state or transition at a declared horizon. It is unavailable as an input before its maturity time."@en .
+
+rg:StateFeatureEncoding a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "state-feature encoding"@en .
+
+rg:frameKnowledgeTime a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeSimulationFrame ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "frame knowledge time"@en .
+
+rg:frameStateVector a owl:ObjectProperty ;
+    rdfs:domain rg:RegimeSimulationFrame ;
+    rdfs:range rg:RegimeStateVector ;
+    rdfs:label "frame state vector"@en .
+
+rg:releasedObservation a owl:ObjectProperty ;
+    rdfs:domain rg:RegimeSimulationFrame ;
+    rdfs:range mr:Observation ;
+    rdfs:label "released observation"@en .
+
+rg:featureForDimension a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:StateFeatureDefinition ;
+    rdfs:range rg:StateDimension ;
+    rdfs:label "feature for dimension"@en .
+
+rg:featureEncoding a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:StateFeatureDefinition ;
+    rdfs:range rg:StateFeatureEncoding ;
+    rdfs:label "feature encoding"@en .
+
+rg:labelForDimension a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeLabelDefinition ;
+    rdfs:range rg:StateDimension ;
+    rdfs:label "label for dimension"@en .
+
+rg:labelHorizon a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeLabelDefinition ;
+    rdfs:range xsd:duration ;
+    rdfs:label "label horizon"@en .
+
+rg:labelMaturityDelay a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeLabelDefinition ;
+    rdfs:range xsd:duration ;
+    rdfs:label "label maturity delay"@en .
+
+rg:requiresPointInTimeJoin a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain rg:RegimeLabelDefinition ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "requires point-in-time join"@en .
+
+rg:OneHotEncoding a rg:StateFeatureEncoding ; skos:prefLabel "one-hot encoding"@en .
+rg:OrdinalEncoding a rg:StateFeatureEncoding ; skos:prefLabel "ordinal encoding"@en .
+rg:LearnedEmbeddingEncoding a rg:StateFeatureEncoding ; skos:prefLabel "learned embedding encoding"@en .
+
+#################################################################
+# Dimensions and reusable semantic states
+#################################################################
+
+rg:SessionSegmentDimension a rg:StateDimension ; skos:prefLabel "session segment"@en .
+rg:TrendRegimeDimension a rg:StateDimension ; skos:prefLabel "trend regime"@en .
+rg:VolatilityRegimeDimension a rg:StateDimension ; skos:prefLabel "volatility regime"@en .
+rg:LiquidityRegimeDimension a rg:StateDimension ; skos:prefLabel "liquidity regime"@en .
+rg:BreadthRegimeDimension a rg:StateDimension ; skos:prefLabel "market breadth"@en .
+rg:DrawdownRegimeDimension a rg:StateDimension ; skos:prefLabel "drawdown and recovery"@en .
+rg:DataSufficiencyDimension a rg:StateDimension ; skos:prefLabel "data sufficiency"@en .
+
+rg:ClosedState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "closed"@en .
+rg:PreMarketState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "pre-market"@en .
+rg:OpeningAuctionState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "opening auction"@en .
+rg:EarlySessionState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "early session"@en .
+rg:MidMorningState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "mid-morning"@en .
+rg:MiddayState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "midday"@en .
+rg:AfternoonState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "afternoon"@en .
+rg:ClosingHourState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "closing hour"@en .
+rg:ClosingAuctionState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "closing auction"@en .
+rg:AfterHoursState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "after-hours"@en .
+
+rg:TrendIndeterminateState a rg:TrendRegimeState ; rg:stateInDimension rg:TrendRegimeDimension ; skos:prefLabel "trend indeterminate"@en .
+rg:BullTrendState a rg:TrendRegimeState ; rg:stateInDimension rg:TrendRegimeDimension ; skos:prefLabel "bull trend"@en ; skos:definition "Persistent positive, volatility-scaled movement with configured trend confirmation. It is descriptive, not a buy signal."@en .
+rg:UpwardDriftState a rg:TrendRegimeState ; rg:stateInDimension rg:TrendRegimeDimension ; skos:prefLabel "upward drift"@en .
+rg:RangeBoundState a rg:TrendRegimeState ; rg:stateInDimension rg:TrendRegimeDimension ; skos:prefLabel "range-bound"@en .
+rg:DownwardDriftState a rg:TrendRegimeState ; rg:stateInDimension rg:TrendRegimeDimension ; skos:prefLabel "downward drift"@en .
+rg:BearTrendState a rg:TrendRegimeState ; rg:stateInDimension rg:TrendRegimeDimension ; skos:prefLabel "bear trend"@en ; skos:definition "Persistent negative, volatility-scaled movement with configured trend confirmation. It is descriptive, not a sell signal."@en .
+rg:DownwardSlideState a rg:TrendRegimeState ; rg:stateInDimension rg:TrendRegimeDimension ; skos:prefLabel "downward slide"@en ; skos:definition "A persistent downtrend whose loss rate or drawdown is worsening across configured consecutive windows."@en .
+rg:UpwardReversalState a rg:TrendRegimeState ; rg:stateInDimension rg:TrendRegimeDimension ; skos:prefLabel "upward reversal"@en .
+rg:DownwardReversalState a rg:TrendRegimeState ; rg:stateInDimension rg:TrendRegimeDimension ; skos:prefLabel "downward reversal"@en .
+
+rg:VolatilityUnknownState a rg:VolatilityRegimeState ; rg:stateInDimension rg:VolatilityRegimeDimension ; skos:prefLabel "volatility unknown"@en .
+rg:VolatilityCompressedState a rg:VolatilityRegimeState ; rg:stateInDimension rg:VolatilityRegimeDimension ; skos:prefLabel "volatility compressed"@en .
+rg:VolatilityNormalState a rg:VolatilityRegimeState ; rg:stateInDimension rg:VolatilityRegimeDimension ; skos:prefLabel "volatility normal"@en .
+rg:VolatilityExpandedState a rg:VolatilityRegimeState ; rg:stateInDimension rg:VolatilityRegimeDimension ; skos:prefLabel "volatility expanded"@en .
+rg:VolatilityExtremeState a rg:VolatilityRegimeState ; rg:stateInDimension rg:VolatilityRegimeDimension ; skos:prefLabel "volatility extreme"@en .
+
+rg:LiquidityUnknownState a rg:LiquidityRegimeState ; rg:stateInDimension rg:LiquidityRegimeDimension ; skos:prefLabel "liquidity unknown"@en .
+rg:LiquidityDeepState a rg:LiquidityRegimeState ; rg:stateInDimension rg:LiquidityRegimeDimension ; skos:prefLabel "liquidity deep"@en .
+rg:LiquidityNormalState a rg:LiquidityRegimeState ; rg:stateInDimension rg:LiquidityRegimeDimension ; skos:prefLabel "liquidity normal"@en .
+rg:LiquidityThinState a rg:LiquidityRegimeState ; rg:stateInDimension rg:LiquidityRegimeDimension ; skos:prefLabel "liquidity thin"@en .
+rg:LiquidityDislocatedState a rg:LiquidityRegimeState ; rg:stateInDimension rg:LiquidityRegimeDimension ; skos:prefLabel "liquidity dislocated"@en .
+
+rg:BreadthUnavailableState a rg:BreadthRegimeState ; rg:stateInDimension rg:BreadthRegimeDimension ; skos:prefLabel "breadth unavailable"@en .
+rg:BreadthBroadlyPositiveState a rg:BreadthRegimeState ; rg:stateInDimension rg:BreadthRegimeDimension ; skos:prefLabel "breadth broadly positive"@en .
+rg:BreadthMixedState a rg:BreadthRegimeState ; rg:stateInDimension rg:BreadthRegimeDimension ; skos:prefLabel "breadth mixed"@en .
+rg:BreadthBroadlyNegativeState a rg:BreadthRegimeState ; rg:stateInDimension rg:BreadthRegimeDimension ; skos:prefLabel "breadth broadly negative"@en .
+rg:BreadthDivergentState a rg:BreadthRegimeState ; rg:stateInDimension rg:BreadthRegimeDimension ; skos:prefLabel "breadth divergent"@en .
+
+rg:DrawdownUnavailableState a rg:DrawdownRegimeState ; rg:stateInDimension rg:DrawdownRegimeDimension ; skos:prefLabel "drawdown unavailable"@en .
+rg:NearPeakState a rg:DrawdownRegimeState ; rg:stateInDimension rg:DrawdownRegimeDimension ; skos:prefLabel "near session peak"@en .
+rg:ShallowDrawdownState a rg:DrawdownRegimeState ; rg:stateInDimension rg:DrawdownRegimeDimension ; skos:prefLabel "shallow drawdown"@en .
+rg:CorrectionState a rg:DrawdownRegimeState ; rg:stateInDimension rg:DrawdownRegimeDimension ; skos:prefLabel "intraday correction"@en .
+rg:DeepDrawdownState a rg:DrawdownRegimeState ; rg:stateInDimension rg:DrawdownRegimeDimension ; skos:prefLabel "deep intraday drawdown"@en .
+rg:RecoveryState a rg:DrawdownRegimeState ; rg:stateInDimension rg:DrawdownRegimeDimension ; skos:prefLabel "recovery from drawdown"@en .
+
+rg:DataSufficientState a rg:DataSufficiencyState ; rg:stateInDimension rg:DataSufficiencyDimension ; skos:prefLabel "data sufficient"@en .
+rg:DataInsufficientState a rg:DataSufficiencyState ; rg:stateInDimension rg:DataSufficiencyDimension ; skos:prefLabel "data insufficient"@en .
+rg:DataStaleState a rg:DataSufficiencyState ; rg:stateInDimension rg:DataSufficiencyDimension ; skos:prefLabel "data stale"@en .
+rg:DataGappedState a rg:DataSufficiencyState ; rg:stateInDimension rg:DataSufficiencyDimension ; skos:prefLabel "data sequence-gapped"@en .
+rg:DataDegradedState a rg:DataSufficiencyState ; rg:stateInDimension rg:DataSufficiencyDimension ; skos:prefLabel "data degraded"@en .
+
+#################################################################
+# Reusable metric definitions
+#################################################################
+
+rg:CumulativeReturnMetric a rg:RegimeMetricDefinition ; rdfs:label "cumulative return"@en ; rg:defaultUnitCode "BPS" ; rg:samplingInterval "PT1M"^^xsd:duration .
+rg:VolatilityScaledReturnMetric a rg:RegimeMetricDefinition ; rdfs:label "volatility-scaled return"@en ; rg:defaultUnitCode "RATIO" ; rg:samplingInterval "PT1M"^^xsd:duration .
+rg:TrendSlopeMetric a rg:RegimeMetricDefinition ; rdfs:label "linear trend slope"@en ; rg:defaultUnitCode "BPS_PER_MINUTE" ; rg:samplingInterval "PT1M"^^xsd:duration .
+rg:TrendFitMetric a rg:RegimeMetricDefinition ; rdfs:label "trend fit"@en ; rg:defaultUnitCode "R_SQUARED" ; rg:samplingInterval "PT1M"^^xsd:duration .
+rg:DistanceFromVwapMetric a rg:RegimeMetricDefinition ; rdfs:label "distance from VWAP"@en ; rg:defaultUnitCode "BPS" ; rg:samplingInterval "PT1M"^^xsd:duration .
+rg:RealizedVolatilityMetric a rg:RegimeMetricDefinition ; rdfs:label "realized volatility"@en ; rg:defaultUnitCode "ANNUALIZED_PERCENT" ; rg:samplingInterval "PT1M"^^xsd:duration .
+rg:DrawdownFromSessionHighMetric a rg:RegimeMetricDefinition ; rdfs:label "drawdown from session high"@en ; rg:defaultUnitCode "BPS" ; rg:samplingInterval "PT1M"^^xsd:duration .
+rg:SpreadBasisPointsMetric a rg:RegimeMetricDefinition ; rdfs:label "quoted spread"@en ; rg:defaultUnitCode "BPS" ; rg:samplingInterval "PT1M"^^xsd:duration .
+rg:RelativeVolumeMetric a rg:RegimeMetricDefinition ; rdfs:label "relative volume"@en ; rg:defaultUnitCode "RATIO" ; rg:samplingInterval "PT1M"^^xsd:duration .
+rg:AdvancingShareMetric a rg:RegimeMetricDefinition ; rdfs:label "advancing share of eligible universe"@en ; rg:defaultUnitCode "PERCENT" ; rg:samplingInterval "PT1M"^^xsd:duration .
+rg:ObservationAgeMetric a rg:RegimeMetricDefinition ; rdfs:label "observation age"@en ; rg:defaultUnitCode "MILLISECOND" ; rg:samplingInterval "PT1S"^^xsd:duration .
+rg:SequenceGapCountMetric a rg:RegimeMetricDefinition ; rdfs:label "sequence-gap count"@en ; rg:defaultUnitCode "COUNT" ; rg:samplingInterval "PT1M"^^xsd:duration .
+rg:ValidSampleRatioMetric a rg:RegimeMetricDefinition ; rdfs:label "valid-sample ratio"@en ; rg:defaultUnitCode "PERCENT" ; rg:samplingInterval "PT1M"^^xsd:duration .

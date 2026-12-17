@@ -170,6 +170,56 @@ prediction, profit estimate, or recommendation.
 - **CQ-ST-009:** Which state definition, rule, or guard version introduced a
   change in state behavior?
 
+## Semantic regimes and intraday state vectors
+
+- **CQ-REG-001:** Which session, trend, volatility, liquidity, breadth,
+  drawdown, and data-sufficiency states composed an entity's state vector at
+  valid time T and knowledge time K?
+- **CQ-REG-002:** Which metric values, windows, normalizations, operators, and
+  thresholds caused each component state to be selected?
+- **CQ-REG-003:** Which entry, exit, hysteresis, persistence, and minimum-duration
+  rules governed a state transition?
+- **CQ-REG-004:** Did stale, gapped, or insufficient data prevent a market-state
+  assessment from being admitted?
+- **CQ-REG-005:** Which market, taxonomy, behavioral peer-group, or
+  instrument-specific boundary policy was effective, and why did it win policy
+  precedence?
+- **CQ-REG-006:** Which evidence, fit interval, method, and membership score
+  assigned an instrument to a behavioral peer group?
+- **CQ-REG-007:** Can an earlier state vector be reconstructed after a boundary
+  policy, peer membership, metric definition, or code version changes?
+- **CQ-REG-008:** Which categorical encoding projects each semantic state into
+  an ML feature, and which future label definition and maturity time prevent
+  look-ahead leakage?
+- **CQ-REG-009:** Which state dimensions were unknown or unavailable rather than
+  silently imputed?
+- **CQ-REG-010:** Which replay frame supplied the exact prior state, metrics,
+  policies, code, configuration, and event-tape position used by a simulation
+  step?
+
+## Multi-objective algorithm coordination
+
+- **CQ-OBJ-001:** Which algorithms were eligible in the current state vector,
+  and which applicable or excluded states controlled eligibility?
+- **CQ-OBJ-002:** Which metrics did each algorithm minimize, maximize, or target,
+  with what horizon, priority, and weight?
+- **CQ-OBJ-003:** Which hard and soft constraints bounded each objective set?
+- **CQ-OBJ-004:** Which proposal and objective estimates did each algorithm emit
+  at knowledge time K?
+- **CQ-OBJ-005:** Which weighted, lexicographic, Pareto, voting, veto, or cascade
+  coordination policy resolved competing proposals?
+- **CQ-OBJ-006:** Which proposal was selected, rejected, or vetoed, and what
+  explicit rationale and state evidence supported the decision?
+- **CQ-OBJ-007:** Did an independent simulation risk or liquidity guardian veto
+  an opportunity proposal before a simulated action was created?
+- **CQ-OBJ-008:** Can every deployed algorithm prove that it ran in local
+  simulation mode with external routing disabled?
+- **CQ-OBJ-009:** How did realized objective values compare with pre-decision
+  estimates and with the do-nothing baseline at end of day?
+- **CQ-OBJ-010:** Can the interaction be reproduced from the exact event tape,
+  state vector, code, configuration, objective set, coordination policy, clock,
+  and seed fingerprints?
+
 ## Time series, features, and machine learning
 
 - **CQ-ML-001:** Which entity and observed property does a time series describe?
@@ -392,3 +442,5 @@ questions against `ontology/examples/fictional-demo.trig`:
 | `intraday-observation-context.rq` | CQ-MKT-001 through CQ-MKT-003 |
 | `data-product-lineage.rq` | CQ-ML-003 through CQ-ML-005, CQ-TS-004 through CQ-TS-006 |
 | `paper-simulation-eod.rq` | CQ-SIM-001 through CQ-SIM-006 |
+| `regime-state-vector.rq` | CQ-REG-001 through CQ-REG-005, CQ-REG-007, CQ-REG-010 |
+| `algorithm-coordination.rq` | CQ-OBJ-001 through CQ-OBJ-008, CQ-OBJ-010 |

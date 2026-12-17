@@ -26,11 +26,19 @@ trade. The current operational model contains paper execution only.
 - `market-radar-paper-simulation.ttl` — broker-isolated fake-cash accounts,
   automatic strategy proposals, risk decisions, modeled fills, portfolios, and
   end-of-day evaluations.
+- `market-radar-regimes.ttl` — orthogonal session, trend, volatility,
+  liquidity, breadth, drawdown, and data-sufficiency states with configurable
+  boundaries, peer scopes, replay frames, and point-in-time-safe ML labels.
+- `market-radar-objectives.ttl` — explicit minimize, maximize, and target
+  objectives; constraints; simulation-only algorithm deployments; and
+  auditable ensemble, cascade, Pareto, voting, and veto coordination.
 - `taxonomies/*.ttl` — modular SKOS vocabularies for entity, instrument,
   relationship, event, market, uncertainty, and NAICS sector navigation.
 - `docs/taxonomy-registry.md` — standards mapping, licensing, versioning, and
   taxonomy change-control policy.
 - `docs/competency-questions.md` — semantic acceptance criteria.
+- `docs/regime-modeling.md` — deterministic intraday modeling, replay, ML, and
+  multi-algorithm coordination contract.
 - `examples/fictional-demo.trig` — fictional named graphs covering intake,
   quality validation, field fusion, evidence, state, prediction, decision,
   simulation, and paper-only intent.
@@ -81,6 +89,23 @@ ontology release.
 17. Automated strategy actions are allowed only inside a broker-isolated local
     simulator until separate prospective paper-trading gates are satisfied.
     The simulator is cash-only, long-only, and options-free.
+18. Intraday condition is a vector of orthogonal semantic dimensions, not one
+    overloaded bull/bear label. Every component is independently explainable.
+19. State boundaries are versioned configuration with entry, exit, persistence,
+    and data-sufficiency rules. A label is descriptive evidence at knowledge
+    time K, not a forecast, recommendation, or claim of profit.
+20. Policy precedence is explicit: an approved instrument override may refine a
+    behavioral peer policy, which may refine a taxonomy or market default.
+    Earlier policies and assessments remain reproducible after a change.
+21. ML features and future labels are separate artifacts. Feature rows preserve
+    knowledge time; a future label is available only after its declared horizon
+    matures, preventing silent look-ahead leakage.
+22. Algorithms expose objectives, constraints, applicable states, estimates,
+    proposals, and realized evaluations. Coordination is a separate policy;
+    safety and liquidity vetoes outrank opportunity proposals.
+23. Every algorithm deployment in this conceptual release is local simulation
+    only and requires external routing to be false. Coordination cannot weaken
+    the independent cash-only, long-only simulation risk gate.
 
 ## Why OWL and SHACL are separate
 
@@ -140,6 +165,21 @@ constraint information, then add presentation hints from `market-radar-ui.ttl`.
 17. Open `market-radar-paper-simulation.ttl`. Confirm that
     `brokerRoutingPermitted` is constrained to false in SHACL and that the
     end-of-day result retains accepted and rejected action counts.
+18. Open `market-radar-regimes.ttl`. Inspect `RegimeStateVector`, the seven
+    state dimensions, `BoundaryPolicy`, `PolicyBinding`, and
+    `BehavioralPeerGroup`. Confirm that states, thresholds, and metric values
+    are different resources.
+19. Follow `RegimeAssessment` through `appliedBoundaryRule`, `usedMetricValue`,
+    configuration, code, and activity provenance. Confirm that
+    `DataSufficiencyState` is represented beside market-condition dimensions.
+20. Open `market-radar-objectives.ttl`. Inspect `OptimizationObjective`,
+    `ObjectiveConstraint`, `AlgorithmProposal`, `CoordinationPolicy`, and
+    `ProposalConflict`. Confirm that proposal generation, coordination, vetoes,
+    independent
+    risk validation, and realized evaluation are separate stages.
+21. Run `regime-state-vector.rq` and `algorithm-coordination.rq` over the
+    fictional TriG dataset to see the exact boundaries behind a state vector
+    and the risk-first resolution of competing simulated proposals.
 
 ## Acceptance workflow
 

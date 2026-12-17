@@ -5,6 +5,8 @@
 @prefix im: <https://example.org/market-radar/intraday#> .
 @prefix dp: <https://example.org/market-radar/data-products#> .
 @prefix ps: <https://example.org/market-radar/paper-simulation#> .
+@prefix rg: <https://example.org/market-radar/regimes#> .
+@prefix ob: <https://example.org/market-radar/objectives#> .
 @prefix tax: <https://example.org/market-radar/taxonomy#> .
 @prefix naics: <https://example.org/market-radar/taxonomy/naics-2022#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
@@ -1448,5 +1450,757 @@ ex:automated-change-capture {
         mr:storedInTier mr:WarmTier ;
         mr:storesEnvelope ex:MarketPriceChange ;
         mr:governedByRetentionPolicy ex:AutomatedRetentionPolicy ;
+        mr:isFictional true .
+}
+
+ex:regime-configuration {
+    # Repeated type declarations make this self-contained TriG dataset
+    # validate without dereferencing the conceptual ontology imports.
+    rg:SessionSegmentDimension a rg:StateDimension .
+    rg:TrendRegimeDimension a rg:StateDimension .
+    rg:VolatilityRegimeDimension a rg:StateDimension .
+    rg:LiquidityRegimeDimension a rg:StateDimension .
+    rg:DrawdownRegimeDimension a rg:StateDimension .
+    rg:DataSufficiencyDimension a rg:StateDimension .
+
+    rg:MidMorningState a mr:SemanticState, rg:SessionSegmentState .
+    rg:DownwardSlideState a mr:SemanticState, rg:TrendRegimeState .
+    rg:VolatilityExpandedState a mr:SemanticState, rg:VolatilityRegimeState .
+    rg:LiquidityThinState a mr:SemanticState, rg:LiquidityRegimeState .
+    rg:CorrectionState a mr:SemanticState, rg:DrawdownRegimeState .
+    rg:DataSufficientState a mr:SemanticState, rg:DataSufficiencyState .
+
+    rg:AllBoundaries a rg:BoundaryAggregation .
+    rg:EntryBoundary a rg:BoundaryRole .
+    rg:LessThanOrEqual a rg:ComparisonOperator .
+    rg:GreaterThanOrEqual a rg:ComparisonOperator .
+    rg:AbsoluteValueNormalization a rg:NormalizationMethod .
+    rg:RollingPercentileNormalization a rg:NormalizationMethod .
+    rg:VolatilityScaledNormalization a rg:NormalizationMethod .
+    rg:RegularSessionOpen a rg:SessionAnchor .
+
+    rg:VolatilityScaledReturnMetric a rg:RegimeMetricDefinition, mr:FeatureDefinition ;
+        mr:fingerprint "sha256:6060606060606060606060606060606060606060606060606060606060606060" .
+    rg:TrendFitMetric a rg:RegimeMetricDefinition, mr:FeatureDefinition ;
+        mr:fingerprint "sha256:6161616161616161616161616161616161616161616161616161616161616161" .
+    rg:RealizedVolatilityMetric a rg:RegimeMetricDefinition, mr:FeatureDefinition ;
+        mr:fingerprint "sha256:6262626262626262626262626262626262626262626262626262626262626262" .
+    rg:DrawdownFromSessionHighMetric a rg:RegimeMetricDefinition, mr:FeatureDefinition ;
+        mr:fingerprint "sha256:6363636363636363636363636363636363636363636363636363636363636363" .
+    rg:SpreadBasisPointsMetric a rg:RegimeMetricDefinition, mr:FeatureDefinition ;
+        mr:fingerprint "sha256:6464646464646464646464646464646464646464646464646464646464646464" .
+    rg:ValidSampleRatioMetric a rg:RegimeMetricDefinition, mr:FeatureDefinition ;
+        mr:fingerprint "sha256:6565656565656565656565656565656565656565656565656565656565656565" .
+    rg:SequenceGapCountMetric a rg:RegimeMetricDefinition, mr:FeatureDefinition ;
+        mr:fingerprint "sha256:6666666666666666666666666666666666666666666666666666666666666666" .
+    rg:ObservationAgeMetric a rg:RegimeMetricDefinition, mr:FeatureDefinition ;
+        mr:fingerprint "sha256:6767676767676767676767676767676767676767676767676767676767676767" .
+
+    ex:FictionalIntradayBoundaryPolicy
+        a rg:BoundaryPolicy, mr:FingerprintedArtifact ;
+        rdfs:label "Fictional intraday semantic-boundary policy" ;
+        rg:containsBoundaryRule
+            ex:MidMorningSegmentRule,
+            ex:DownwardSlideRule,
+            ex:VolatilityExpandedRule,
+            ex:LiquidityThinRule,
+            ex:CorrectionRule,
+            ex:DataSufficientRule ;
+        rg:maximumObservationAge "PT5S"^^xsd:duration ;
+        mr:fingerprint "sha256:3030303030303030303030303030303030303030303030303030303030303030" ;
+        mr:versionIdentifier "fictional-regime-boundaries-1" ;
+        mr:rationale "Illustrative thresholds for ontology validation only; they have not been evaluated as trading signals." ;
+        mr:isFictional true .
+
+    ex:MidMorningSegmentRule
+        a rg:SessionSegmentDefinition, rg:BoundaryRule ;
+        rg:ruleForDimension rg:SessionSegmentDimension ;
+        rg:entersState rg:MidMorningState ;
+        rg:boundaryAggregation rg:AllBoundaries ;
+        rg:relativeToSessionAnchor rg:RegularSessionOpen ;
+        rg:segmentStartOffset "PT30M"^^xsd:duration ;
+        rg:segmentEndOffset "PT2H"^^xsd:duration ;
+        rg:minimumConsecutiveWindows "1"^^xsd:positiveInteger ;
+        rg:minimumStateDuration "PT1M"^^xsd:duration ;
+        rg:rulePriority "100"^^xsd:nonNegativeInteger ;
+        mr:fingerprint "sha256:3131313131313131313131313131313131313131313131313131313131313131" ;
+        mr:isFictional true .
+
+    ex:DownwardSlideRule
+        a rg:BoundaryRule ;
+        rg:ruleForDimension rg:TrendRegimeDimension ;
+        rg:entersState rg:DownwardSlideState ;
+        rg:hasMetricBoundary ex:NegativeScaledReturnBoundary, ex:ConfirmedTrendBoundary, ex:WorseningDrawdownBoundary ;
+        rg:boundaryAggregation rg:AllBoundaries ;
+        rg:minimumConsecutiveWindows "3"^^xsd:positiveInteger ;
+        rg:minimumStateDuration "PT5M"^^xsd:duration ;
+        rg:rulePriority "90"^^xsd:nonNegativeInteger ;
+        mr:fingerprint "sha256:3232323232323232323232323232323232323232323232323232323232323232" ;
+        mr:isFictional true .
+
+    ex:NegativeScaledReturnBoundary
+        a rg:MetricBoundary ;
+        rg:evaluatesMetric rg:VolatilityScaledReturnMetric ;
+        rg:comparisonOperator rg:LessThanOrEqual ;
+        rg:boundaryRole rg:EntryBoundary ;
+        rg:normalizationMethod rg:VolatilityScaledNormalization ;
+        rg:thresholdValue -1.25 ;
+        rg:thresholdUnitCode "RATIO" ;
+        rg:lookbackDuration "PT30M"^^xsd:duration .
+
+    ex:ConfirmedTrendBoundary
+        a rg:MetricBoundary ;
+        rg:evaluatesMetric rg:TrendFitMetric ;
+        rg:comparisonOperator rg:GreaterThanOrEqual ;
+        rg:boundaryRole rg:EntryBoundary ;
+        rg:normalizationMethod rg:AbsoluteValueNormalization ;
+        rg:thresholdValue 0.55 ;
+        rg:thresholdUnitCode "R_SQUARED" ;
+        rg:lookbackDuration "PT30M"^^xsd:duration .
+
+    ex:WorseningDrawdownBoundary
+        a rg:MetricBoundary ;
+        rg:evaluatesMetric rg:DrawdownFromSessionHighMetric ;
+        rg:comparisonOperator rg:LessThanOrEqual ;
+        rg:boundaryRole rg:EntryBoundary ;
+        rg:normalizationMethod rg:AbsoluteValueNormalization ;
+        rg:thresholdValue -75.0 ;
+        rg:thresholdUnitCode "BPS" ;
+        rg:lookbackDuration "PT15M"^^xsd:duration .
+
+    ex:VolatilityExpandedRule
+        a rg:BoundaryRule ;
+        rg:ruleForDimension rg:VolatilityRegimeDimension ;
+        rg:entersState rg:VolatilityExpandedState ;
+        rg:hasMetricBoundary ex:ExpandedVolatilityBoundary ;
+        rg:boundaryAggregation rg:AllBoundaries ;
+        rg:minimumConsecutiveWindows "3"^^xsd:positiveInteger ;
+        rg:minimumStateDuration "PT5M"^^xsd:duration ;
+        rg:rulePriority "80"^^xsd:nonNegativeInteger ;
+        mr:fingerprint "sha256:3333333333333333333333333333333333333333333333333333333333333333" ;
+        mr:isFictional true .
+
+    ex:ExpandedVolatilityBoundary
+        a rg:MetricBoundary ;
+        rg:evaluatesMetric rg:RealizedVolatilityMetric ;
+        rg:comparisonOperator rg:GreaterThanOrEqual ;
+        rg:boundaryRole rg:EntryBoundary ;
+        rg:normalizationMethod rg:RollingPercentileNormalization ;
+        rg:thresholdValue 0.80 ;
+        rg:thresholdUnitCode "PERCENTILE" ;
+        rg:lookbackDuration "PT30M"^^xsd:duration .
+
+    ex:LiquidityThinRule
+        a rg:BoundaryRule ;
+        rg:ruleForDimension rg:LiquidityRegimeDimension ;
+        rg:entersState rg:LiquidityThinState ;
+        rg:hasMetricBoundary ex:WideSpreadBoundary ;
+        rg:boundaryAggregation rg:AllBoundaries ;
+        rg:minimumConsecutiveWindows "2"^^xsd:positiveInteger ;
+        rg:minimumStateDuration "PT2M"^^xsd:duration ;
+        rg:rulePriority "80"^^xsd:nonNegativeInteger ;
+        mr:fingerprint "sha256:3434343434343434343434343434343434343434343434343434343434343434" ;
+        mr:isFictional true .
+
+    ex:WideSpreadBoundary
+        a rg:MetricBoundary ;
+        rg:evaluatesMetric rg:SpreadBasisPointsMetric ;
+        rg:comparisonOperator rg:GreaterThanOrEqual ;
+        rg:boundaryRole rg:EntryBoundary ;
+        rg:normalizationMethod rg:AbsoluteValueNormalization ;
+        rg:thresholdValue 35.0 ;
+        rg:thresholdUnitCode "BPS" ;
+        rg:lookbackDuration "PT2M"^^xsd:duration .
+
+    ex:CorrectionRule
+        a rg:BoundaryRule ;
+        rg:ruleForDimension rg:DrawdownRegimeDimension ;
+        rg:entersState rg:CorrectionState ;
+        rg:hasMetricBoundary ex:CorrectionDrawdownBoundary ;
+        rg:boundaryAggregation rg:AllBoundaries ;
+        rg:minimumConsecutiveWindows "2"^^xsd:positiveInteger ;
+        rg:minimumStateDuration "PT3M"^^xsd:duration ;
+        rg:rulePriority "80"^^xsd:nonNegativeInteger ;
+        mr:fingerprint "sha256:3535353535353535353535353535353535353535353535353535353535353535" ;
+        mr:isFictional true .
+
+    ex:CorrectionDrawdownBoundary
+        a rg:MetricBoundary ;
+        rg:evaluatesMetric rg:DrawdownFromSessionHighMetric ;
+        rg:comparisonOperator rg:LessThanOrEqual ;
+        rg:boundaryRole rg:EntryBoundary ;
+        rg:normalizationMethod rg:AbsoluteValueNormalization ;
+        rg:thresholdValue -75.0 ;
+        rg:thresholdUnitCode "BPS" ;
+        rg:lookbackDuration "PT15M"^^xsd:duration .
+
+    ex:DataSufficientRule
+        a rg:BoundaryRule ;
+        rg:ruleForDimension rg:DataSufficiencyDimension ;
+        rg:entersState rg:DataSufficientState ;
+        rg:hasMetricBoundary ex:ValidSampleBoundary, ex:NoSequenceGapBoundary, ex:FreshObservationBoundary ;
+        rg:boundaryAggregation rg:AllBoundaries ;
+        rg:minimumConsecutiveWindows "1"^^xsd:positiveInteger ;
+        rg:minimumStateDuration "PT1S"^^xsd:duration ;
+        rg:rulePriority "1000"^^xsd:nonNegativeInteger ;
+        mr:fingerprint "sha256:3636363636363636363636363636363636363636363636363636363636363636" ;
+        mr:isFictional true .
+
+    ex:ValidSampleBoundary
+        a rg:MetricBoundary ;
+        rg:evaluatesMetric rg:ValidSampleRatioMetric ;
+        rg:comparisonOperator rg:GreaterThanOrEqual ;
+        rg:boundaryRole rg:EntryBoundary ;
+        rg:normalizationMethod rg:AbsoluteValueNormalization ;
+        rg:thresholdValue 95.0 ;
+        rg:thresholdUnitCode "PERCENT" ;
+        rg:lookbackDuration "PT5M"^^xsd:duration .
+
+    ex:NoSequenceGapBoundary
+        a rg:MetricBoundary ;
+        rg:evaluatesMetric rg:SequenceGapCountMetric ;
+        rg:comparisonOperator rg:LessThanOrEqual ;
+        rg:boundaryRole rg:EntryBoundary ;
+        rg:normalizationMethod rg:AbsoluteValueNormalization ;
+        rg:thresholdValue 0.0 ;
+        rg:thresholdUnitCode "COUNT" ;
+        rg:lookbackDuration "PT5M"^^xsd:duration .
+
+    ex:FreshObservationBoundary
+        a rg:MetricBoundary ;
+        rg:evaluatesMetric rg:ObservationAgeMetric ;
+        rg:comparisonOperator rg:LessThanOrEqual ;
+        rg:boundaryRole rg:EntryBoundary ;
+        rg:normalizationMethod rg:AbsoluteValueNormalization ;
+        rg:thresholdValue 2000.0 ;
+        rg:thresholdUnitCode "MILLISECOND" ;
+        rg:lookbackDuration "PT0S"^^xsd:duration .
+
+    ex:FictionalListingScope
+        a rg:InstrumentScope, rg:RegimeScope ;
+        rg:scopeEntity ex:FictionalListing .
+
+    ex:FictionalListingPolicyBinding
+        a rg:PolicyBinding, mr:FingerprintedArtifact ;
+        rg:boundPolicy ex:FictionalIntradayBoundaryPolicy ;
+        rg:bindingScope ex:FictionalListingScope ;
+        rg:specificityRank "400"^^xsd:nonNegativeInteger ;
+        mr:validFrom "2026-12-16T14:30:00Z"^^xsd:dateTimeStamp ;
+        mr:fingerprint "sha256:3737373737373737373737373737373737373737373737373737373737373737" ;
+        mr:isFictional true .
+
+    ex:FictionalPeerGroup
+        a rg:BehavioralPeerGroup ;
+        rdfs:label "Fictional liquid variable peer group" ;
+        mr:isFictional true .
+
+    ex:FictionalPeerDefinition
+        a rg:PeerGroupDefinition, mr:FingerprintedArtifact ;
+        rg:definesPeerGroup ex:FictionalPeerGroup ;
+        rg:usesPeerFeature rg:RealizedVolatilityMetric, rg:SpreadBasisPointsMetric ;
+        rg:peerFitWindow ex:FictionalPriceWindow ;
+        rg:assignmentMethod "fictional-standardized-feature-cluster" ;
+        mr:fingerprint "sha256:3838383838383838383838383838383838383838383838383838383838383838" ;
+        mr:isFictional true .
+
+    ex:FictionalPeerAssignmentRun
+        a rg:PeerAssignmentActivity ;
+        prov:used ex:FictionalPriceWindow, ex:FictionalPeerDefinition ;
+        prov:generated ex:FictionalPeerMembership ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease .
+
+    ex:FictionalPeerMembership
+        a rg:PeerGroupMembershipAssessment ;
+        rg:assignmentForInstrument ex:FictionalSecurity ;
+        rg:assignedPeerGroup ex:FictionalPeerGroup ;
+        rg:membershipScore 0.82 ;
+        mr:validFrom "2026-12-16T14:30:00Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:FictionalPeerAssignmentRun ;
+        mr:isFictional true .
+
+    ex:ThirtyMinuteTrendLabel
+        a rg:RegimeLabelDefinition, mr:FingerprintedArtifact ;
+        rg:labelForDimension rg:TrendRegimeDimension ;
+        rg:labelHorizon "PT30M"^^xsd:duration ;
+        rg:labelMaturityDelay "PT30M"^^xsd:duration ;
+        rg:requiresPointInTimeJoin true ;
+        mr:fingerprint "sha256:3939393939393939393939393939393939393939393939393939393939393939" ;
+        mr:rationale "A future-state training label that is unavailable to features until its horizon has matured." ;
+        mr:isFictional true .
+}
+
+ex:regime-state-and-replay {
+    ex:FictionalPriceSeries
+        a mr:TimeSeries ;
+        mr:describesEntity ex:FictionalListing .
+
+    ex:FictionalPriceWindow
+        a mr:TimeSeriesWindow ;
+        mr:windowOf ex:FictionalPriceSeries ;
+        mr:validFrom "2026-12-16T14:30:00Z"^^xsd:dateTimeStamp ;
+        mr:validTo "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp .
+
+    ex:ScaledReturnValue
+        a rg:RegimeMetricValue ;
+        mr:implementsFeature rg:VolatilityScaledReturnMetric ;
+        mr:computedFromWindow ex:FictionalPriceWindow ;
+        rg:metricForEntity ex:FictionalListing ;
+        rg:metricValue -1.40 ;
+        rg:metricKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp .
+
+    ex:TrendFitValue
+        a rg:RegimeMetricValue ;
+        mr:implementsFeature rg:TrendFitMetric ;
+        mr:computedFromWindow ex:FictionalPriceWindow ;
+        rg:metricForEntity ex:FictionalListing ;
+        rg:metricValue 0.68 ;
+        rg:metricKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp .
+
+    ex:VolatilityPercentileValue
+        a rg:RegimeMetricValue ;
+        mr:implementsFeature rg:RealizedVolatilityMetric ;
+        mr:computedFromWindow ex:FictionalPriceWindow ;
+        rg:metricForEntity ex:FictionalListing ;
+        rg:metricValue 0.87 ;
+        rg:metricKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp .
+
+    ex:SpreadValue
+        a rg:RegimeMetricValue ;
+        mr:implementsFeature rg:SpreadBasisPointsMetric ;
+        mr:computedFromWindow ex:FictionalPriceWindow ;
+        rg:metricForEntity ex:FictionalListing ;
+        rg:metricValue 42.0 ;
+        rg:metricKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp .
+
+    ex:DrawdownValue
+        a rg:RegimeMetricValue ;
+        mr:implementsFeature rg:DrawdownFromSessionHighMetric ;
+        mr:computedFromWindow ex:FictionalPriceWindow ;
+        rg:metricForEntity ex:FictionalListing ;
+        rg:metricValue -82.0 ;
+        rg:metricKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp .
+
+    ex:ValidSampleValue
+        a rg:RegimeMetricValue ;
+        mr:implementsFeature rg:ValidSampleRatioMetric ;
+        mr:computedFromWindow ex:FictionalPriceWindow ;
+        rg:metricForEntity ex:FictionalListing ;
+        rg:metricValue 99.4 ;
+        rg:metricKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp .
+
+    ex:SequenceGapValue
+        a rg:RegimeMetricValue ;
+        mr:implementsFeature rg:SequenceGapCountMetric ;
+        mr:computedFromWindow ex:FictionalPriceWindow ;
+        rg:metricForEntity ex:FictionalListing ;
+        rg:metricValue 0.0 ;
+        rg:metricKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp .
+
+    ex:ObservationAgeValue
+        a rg:RegimeMetricValue ;
+        mr:implementsFeature rg:ObservationAgeMetric ;
+        mr:computedFromWindow ex:FictionalPriceWindow ;
+        rg:metricForEntity ex:FictionalListing ;
+        rg:metricValue 800.0 ;
+        rg:metricKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp .
+
+    ex:RegimeEvaluationRun
+        a rg:RegimeEvaluationActivity, mr:StateAssessmentActivity, mr:ComputationActivity ;
+        prov:startedAtTime "2026-12-16T16:00:00Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T16:00:00Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used
+            ex:FictionalIntradayBoundaryPolicy,
+            ex:FictionalListingPolicyBinding,
+            ex:QuoteObservation,
+            ex:ScaledReturnValue,
+            ex:TrendFitValue,
+            ex:VolatilityPercentileValue,
+            ex:SpreadValue,
+            ex:DrawdownValue,
+            ex:ValidSampleValue,
+            ex:SequenceGapValue,
+            ex:ObservationAgeValue ;
+        prov:generated
+            ex:MidMorningAssessment,
+            ex:DownwardSlideAssessment,
+            ex:ExpandedVolatilityAssessment,
+            ex:ThinLiquidityAssessment,
+            ex:CorrectionAssessment,
+            ex:SufficientDataAssessment ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:MidMorningAssessment
+        a rg:SessionSegmentAssessment, rg:RegimeAssessment ;
+        mr:stateOf ex:FictionalListing ;
+        mr:assertsState rg:MidMorningState ;
+        rg:evaluatedDimension rg:SessionSegmentDimension ;
+        rg:governedByBoundaryPolicy ex:FictionalIntradayBoundaryPolicy ;
+        rg:appliedBoundaryRule ex:MidMorningSegmentRule ;
+        mr:validFrom "2026-12-16T15:00:00Z"^^xsd:dateTimeStamp ;
+        mr:validTo "2026-12-16T16:30:00Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:computedAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:verificationStatus mr:Derived ;
+        mr:supportedBy ex:QuoteObservation ;
+        prov:wasGeneratedBy ex:RegimeEvaluationRun ;
+        mr:isFictional true .
+
+    ex:DownwardSlideAssessment
+        a rg:TrendRegimeAssessment, rg:RegimeAssessment ;
+        mr:stateOf ex:FictionalListing ;
+        mr:assertsState rg:DownwardSlideState ;
+        rg:evaluatedDimension rg:TrendRegimeDimension ;
+        rg:governedByBoundaryPolicy ex:FictionalIntradayBoundaryPolicy ;
+        rg:appliedBoundaryRule ex:DownwardSlideRule ;
+        rg:usedMetricValue ex:ScaledReturnValue, ex:TrendFitValue, ex:DrawdownValue ;
+        mr:validFrom "2026-12-16T15:55:00Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:computedAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:verificationStatus mr:Derived ;
+        mr:supportedBy ex:QuoteObservation ;
+        prov:wasGeneratedBy ex:RegimeEvaluationRun ;
+        mr:isFictional true .
+
+    ex:ExpandedVolatilityAssessment
+        a rg:VolatilityRegimeAssessment, rg:RegimeAssessment ;
+        mr:stateOf ex:FictionalListing ;
+        mr:assertsState rg:VolatilityExpandedState ;
+        rg:evaluatedDimension rg:VolatilityRegimeDimension ;
+        rg:governedByBoundaryPolicy ex:FictionalIntradayBoundaryPolicy ;
+        rg:appliedBoundaryRule ex:VolatilityExpandedRule ;
+        rg:usedMetricValue ex:VolatilityPercentileValue ;
+        mr:validFrom "2026-12-16T15:55:00Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:computedAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:verificationStatus mr:Derived ;
+        mr:supportedBy ex:QuoteObservation ;
+        prov:wasGeneratedBy ex:RegimeEvaluationRun ;
+        mr:isFictional true .
+
+    ex:ThinLiquidityAssessment
+        a rg:LiquidityRegimeAssessment, rg:RegimeAssessment ;
+        mr:stateOf ex:FictionalListing ;
+        mr:assertsState rg:LiquidityThinState ;
+        rg:evaluatedDimension rg:LiquidityRegimeDimension ;
+        rg:governedByBoundaryPolicy ex:FictionalIntradayBoundaryPolicy ;
+        rg:appliedBoundaryRule ex:LiquidityThinRule ;
+        rg:usedMetricValue ex:SpreadValue ;
+        mr:validFrom "2026-12-16T15:58:00Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:computedAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:verificationStatus mr:Derived ;
+        mr:supportedBy ex:QuoteObservation ;
+        prov:wasGeneratedBy ex:RegimeEvaluationRun ;
+        mr:isFictional true .
+
+    ex:CorrectionAssessment
+        a rg:DrawdownRegimeAssessment, rg:RegimeAssessment ;
+        mr:stateOf ex:FictionalListing ;
+        mr:assertsState rg:CorrectionState ;
+        rg:evaluatedDimension rg:DrawdownRegimeDimension ;
+        rg:governedByBoundaryPolicy ex:FictionalIntradayBoundaryPolicy ;
+        rg:appliedBoundaryRule ex:CorrectionRule ;
+        rg:usedMetricValue ex:DrawdownValue ;
+        mr:validFrom "2026-12-16T15:57:00Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:computedAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:verificationStatus mr:Derived ;
+        mr:supportedBy ex:QuoteObservation ;
+        prov:wasGeneratedBy ex:RegimeEvaluationRun ;
+        mr:isFictional true .
+
+    ex:SufficientDataAssessment
+        a rg:DataSufficiencyAssessment, rg:RegimeAssessment ;
+        mr:stateOf ex:FictionalListing ;
+        mr:assertsState rg:DataSufficientState ;
+        rg:evaluatedDimension rg:DataSufficiencyDimension ;
+        rg:governedByBoundaryPolicy ex:FictionalIntradayBoundaryPolicy ;
+        rg:appliedBoundaryRule ex:DataSufficientRule ;
+        rg:usedMetricValue ex:ValidSampleValue, ex:SequenceGapValue, ex:ObservationAgeValue ;
+        mr:validFrom "2026-12-16T15:55:00Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:computedAt "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        mr:verificationStatus mr:Derived ;
+        mr:supportedBy ex:QuoteObservation ;
+        prov:wasGeneratedBy ex:RegimeEvaluationRun ;
+        mr:isFictional true .
+
+    ex:StateVectorAssemblyRun
+        a rg:StateVectorAssemblyActivity ;
+        prov:used
+            ex:MidMorningAssessment,
+            ex:DownwardSlideAssessment,
+            ex:ExpandedVolatilityAssessment,
+            ex:ThinLiquidityAssessment,
+            ex:CorrectionAssessment,
+            ex:SufficientDataAssessment ;
+        prov:generated ex:FictionalInstrumentStateVector ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease .
+
+    ex:FictionalInstrumentStateVector
+        a rg:InstrumentStateVector, rg:RegimeStateVector, mr:FingerprintedArtifact ;
+        rg:vectorForEntity ex:FictionalListing ;
+        rg:vectorKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        rg:hasComponentAssessment
+            ex:MidMorningAssessment,
+            ex:DownwardSlideAssessment,
+            ex:ExpandedVolatilityAssessment,
+            ex:ThinLiquidityAssessment,
+            ex:CorrectionAssessment,
+            ex:SufficientDataAssessment ;
+        mr:fingerprint "sha256:4040404040404040404040404040404040404040404040404040404040404040" ;
+        prov:wasGeneratedBy ex:StateVectorAssemblyRun ;
+        mr:isFictional true .
+
+    ex:FictionalRegimeSimulationFrame
+        a rg:RegimeSimulationFrame ;
+        rg:frameKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        rg:releasedObservation ex:QuoteObservation ;
+        rg:frameStateVector ex:FictionalInstrumentStateVector ;
+        mr:isFictional true .
+}
+
+ex:multi-objective-simulation {
+    ob:Maximize a ob:ObjectiveDirection .
+    ob:Minimize a ob:ObjectiveDirection .
+    ob:HardConstraint a ob:ConstraintKind .
+    ob:OpportunityRole a ob:AlgorithmRole .
+    ob:RiskVetoRole a ob:AlgorithmRole .
+    ob:LiquidityVetoRole a ob:AlgorithmRole .
+    ob:CascadeMethod a ob:InteractionMethod .
+    ob:LocalSimulationOnly a ob:DeploymentMode .
+    ob:NetReturnMetric a ob:OptimizationMetricDefinition .
+    ob:MaximumDrawdownMetric a ob:OptimizationMetricDefinition .
+    ob:TransactionCostMetric a ob:OptimizationMetricDefinition .
+    ob:ExposureMetric a ob:OptimizationMetricDefinition .
+
+    ex:MaximizeReturnObjective
+        a ob:OptimizationObjective ;
+        ob:optimizesMetric ob:NetReturnMetric ;
+        ob:objectiveDirection ob:Maximize ;
+        ob:objectiveWeight 1.0 ;
+        ob:objectivePriority "20"^^xsd:nonNegativeInteger ;
+        ob:objectiveHorizon "PT6H30M"^^xsd:duration ;
+        mr:fingerprint "sha256:4141414141414141414141414141414141414141414141414141414141414141" ;
+        mr:isFictional true .
+
+    ex:MinimizeDrawdownObjective
+        a ob:OptimizationObjective ;
+        ob:optimizesMetric ob:MaximumDrawdownMetric ;
+        ob:objectiveDirection ob:Minimize ;
+        ob:objectiveWeight 1.0 ;
+        ob:objectivePriority "100"^^xsd:nonNegativeInteger ;
+        ob:objectiveHorizon "PT6H30M"^^xsd:duration ;
+        mr:fingerprint "sha256:4242424242424242424242424242424242424242424242424242424242424242" ;
+        mr:isFictional true .
+
+    ex:MinimizeCostObjective
+        a ob:OptimizationObjective ;
+        ob:optimizesMetric ob:TransactionCostMetric ;
+        ob:objectiveDirection ob:Minimize ;
+        ob:objectiveWeight 1.0 ;
+        ob:objectivePriority "80"^^xsd:nonNegativeInteger ;
+        ob:objectiveHorizon "PT5M"^^xsd:duration ;
+        mr:fingerprint "sha256:4343434343434343434343434343434343434343434343434343434343434343" ;
+        mr:isFictional true .
+
+    ex:ExposureCapConstraint
+        a ob:ObjectiveConstraint ;
+        ob:constraintMetric ob:ExposureMetric ;
+        ob:constraintKind ob:HardConstraint ;
+        ob:upperBound 25.0 ;
+        ob:constraintUnitCode "PERCENT_OF_STARTING_CASH" ;
+        mr:fingerprint "sha256:4444444444444444444444444444444444444444444444444444444444444444" ;
+        mr:isFictional true .
+
+    ex:OpportunityObjectiveSet
+        a ob:ObjectiveSet ;
+        ob:hasObjective ex:MaximizeReturnObjective ;
+        ob:hasObjectiveConstraint ex:ExposureCapConstraint ;
+        mr:fingerprint "sha256:4545454545454545454545454545454545454545454545454545454545454545" ;
+        mr:isFictional true .
+
+    ex:RiskObjectiveSet
+        a ob:ObjectiveSet ;
+        ob:hasObjective ex:MinimizeDrawdownObjective ;
+        ob:hasObjectiveConstraint ex:ExposureCapConstraint ;
+        mr:fingerprint "sha256:4646464646464646464646464646464646464646464646464646464646464646" ;
+        mr:isFictional true .
+
+    ex:LiquidityObjectiveSet
+        a ob:ObjectiveSet ;
+        ob:hasObjective ex:MinimizeCostObjective ;
+        mr:fingerprint "sha256:4747474747474747474747474747474747474747474747474747474747474747" ;
+        mr:isFictional true .
+
+    ex:TrendOpportunityAlgorithm
+        a ob:AlgorithmDefinition ;
+        ob:hasObjectiveSet ex:OpportunityObjectiveSet ;
+        ob:algorithmRole ob:OpportunityRole ;
+        ob:applicableState rg:BullTrendState, rg:UpwardDriftState ;
+        ob:excludedState rg:DataInsufficientState, rg:DataStaleState, rg:LiquidityDislocatedState ;
+        mr:fingerprint "sha256:4848484848484848484848484848484848484848484848484848484848484848" ;
+        mr:rationale "Fictional simulation proposer; it has no broker route and is not a recommendation." ;
+        mr:isFictional true .
+
+    ex:DrawdownGuardianAlgorithm
+        a ob:AlgorithmDefinition ;
+        ob:hasObjectiveSet ex:RiskObjectiveSet ;
+        ob:algorithmRole ob:RiskVetoRole ;
+        ob:applicableState rg:CorrectionState, rg:DeepDrawdownState ;
+        mr:fingerprint "sha256:4949494949494949494949494949494949494949494949494949494949494949" ;
+        mr:isFictional true .
+
+    ex:LiquidityGuardianAlgorithm
+        a ob:AlgorithmDefinition ;
+        ob:hasObjectiveSet ex:LiquidityObjectiveSet ;
+        ob:algorithmRole ob:LiquidityVetoRole ;
+        ob:applicableState rg:LiquidityThinState, rg:LiquidityDislocatedState ;
+        mr:fingerprint "sha256:5050505050505050505050505050505050505050505050505050505050505050" ;
+        mr:isFictional true .
+
+    ex:RiskFirstCoordinationPolicy
+        a ob:CoordinationPolicy ;
+        ob:usesInteractionMethod ob:CascadeMethod ;
+        ob:coordinatesAlgorithm ex:TrendOpportunityAlgorithm, ex:DrawdownGuardianAlgorithm, ex:LiquidityGuardianAlgorithm ;
+        ob:vetoRole ob:RiskVetoRole, ob:LiquidityVetoRole ;
+        mr:fingerprint "sha256:5151515151515151515151515151515151515151515151515151515151515151" ;
+        mr:rationale "Risk and liquidity vetoes are evaluated before opportunity proposals; the independent cash-only risk policy still evaluates any surviving action." ;
+        mr:isFictional true .
+
+    ex:OpportunityDeployment
+        a ob:SimulationAlgorithmDeployment ;
+        ob:deployedAlgorithm ex:TrendOpportunityAlgorithm ;
+        ob:deploymentMode ob:LocalSimulationOnly ;
+        ob:deploymentScenario ex:FictionalPaperSimulation ;
+        ob:externalRoutingPermitted false ;
+        mr:fingerprint "sha256:5252525252525252525252525252525252525252525252525252525252525252" ;
+        mr:isFictional true .
+
+    ex:DrawdownGuardianDeployment
+        a ob:SimulationAlgorithmDeployment ;
+        ob:deployedAlgorithm ex:DrawdownGuardianAlgorithm ;
+        ob:deploymentMode ob:LocalSimulationOnly ;
+        ob:deploymentScenario ex:FictionalPaperSimulation ;
+        ob:externalRoutingPermitted false ;
+        mr:fingerprint "sha256:5353535353535353535353535353535353535353535353535353535353535353" ;
+        mr:isFictional true .
+
+    ex:LiquidityGuardianDeployment
+        a ob:SimulationAlgorithmDeployment ;
+        ob:deployedAlgorithm ex:LiquidityGuardianAlgorithm ;
+        ob:deploymentMode ob:LocalSimulationOnly ;
+        ob:deploymentScenario ex:FictionalPaperSimulation ;
+        ob:externalRoutingPermitted false ;
+        mr:fingerprint "sha256:5454545454545454545454545454545454545454545454545454545454545454" ;
+        mr:isFictional true .
+
+    ex:OpportunityAlgorithmInstance
+        a ob:AlgorithmInstance ;
+        ob:instantiatesAlgorithm ex:TrendOpportunityAlgorithm .
+
+    ex:DrawdownGuardianInstance
+        a ob:AlgorithmInstance ;
+        ob:instantiatesAlgorithm ex:DrawdownGuardianAlgorithm .
+
+    ex:OpportunityProposalRun
+        a mr:ComputationActivity ;
+        prov:startedAtTime "2026-12-16T16:00:00Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T16:00:00Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:FictionalInstrumentStateVector, ex:TrendOpportunityAlgorithm ;
+        prov:generated ex:TrendBuyProposal ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:GuardianProposalRun
+        a mr:ComputationActivity ;
+        prov:startedAtTime "2026-12-16T16:00:00Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T16:00:00Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:FictionalInstrumentStateVector, ex:DrawdownGuardianAlgorithm ;
+        prov:generated ex:DrawdownVetoProposal ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:ReturnEstimate
+        a ob:ObjectiveEstimate ;
+        ob:estimateForObjective ex:MaximizeReturnObjective ;
+        ob:estimatedValue 18 ;
+        ob:estimateUnitCode "BPS" ;
+        prov:wasGeneratedBy ex:OpportunityProposalRun ;
+        mr:isFictional true .
+
+    ex:DrawdownEstimate
+        a ob:ObjectiveEstimate ;
+        ob:estimateForObjective ex:MinimizeDrawdownObjective ;
+        ob:estimatedValue 82 ;
+        ob:estimateUnitCode "BPS" ;
+        prov:wasGeneratedBy ex:GuardianProposalRun ;
+        mr:isFictional true .
+
+    ex:TrendBuyProposal
+        a ob:AlgorithmProposal ;
+        ob:proposalByAlgorithm ex:OpportunityAlgorithmInstance ;
+        ob:proposalAtKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        ob:observedStateVector ex:FictionalInstrumentStateVector ;
+        ob:proposesSimulatedAction ex:ProposedBuy ;
+        ob:hasObjectiveEstimate ex:ReturnEstimate ;
+        prov:wasGeneratedBy ex:OpportunityProposalRun ;
+        mr:isFictional true .
+
+    ex:DrawdownVetoProposal
+        a ob:AlgorithmProposal ;
+        ob:proposalByAlgorithm ex:DrawdownGuardianInstance ;
+        ob:proposalAtKnowledgeTime "2026-12-16T16:00:00Z"^^xsd:dateTimeStamp ;
+        ob:observedStateVector ex:FictionalInstrumentStateVector ;
+        ob:hasObjectiveEstimate ex:DrawdownEstimate ;
+        prov:wasGeneratedBy ex:GuardianProposalRun ;
+        mr:rationale "The drawdown objective vetoed new simulated exposure in the current fictional correction state." ;
+        mr:isFictional true .
+
+    ex:ProposalConflict
+        a ob:ProposalConflict ;
+        rdfs:label "Fictional opportunity-versus-drawdown conflict" .
+
+    ex:AlgorithmCoordinationRun
+        a ob:AlgorithmInteractionActivity ;
+        ob:appliedCoordinationPolicy ex:RiskFirstCoordinationPolicy ;
+        ob:candidateProposal ex:TrendBuyProposal, ex:DrawdownVetoProposal ;
+        ob:generatedCoordinationDecision ex:RiskFirstDecision ;
+        prov:used ex:FictionalInstrumentStateVector ;
+        prov:generated ex:RiskFirstDecision .
+
+    ex:RiskFirstDecision
+        a ob:CoordinationDecision ;
+        ob:selectedProposal ex:DrawdownVetoProposal ;
+        ob:rejectedProposal ex:TrendBuyProposal ;
+        ob:detectedConflict ex:ProposalConflict ;
+        ob:decisionRationale "The risk-veto role had higher configured priority than the opportunity role, so no new simulated action survived coordination." ;
+        prov:wasGeneratedBy ex:AlgorithmCoordinationRun ;
+        mr:isFictional true .
+
+    ex:ReturnObjectiveEvaluation
+        a ob:ObjectiveEvaluation ;
+        ob:evaluatesObjective ex:MaximizeReturnObjective ;
+        ob:evaluatesAlgorithm ex:TrendOpportunityAlgorithm ;
+        ob:realizedValue 12.0 ;
+        ob:constraintSatisfied true ;
+        prov:wasGeneratedBy ex:SimulationRun ;
         mr:isFictional true .
 }

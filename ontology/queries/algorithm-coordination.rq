@@ -1,0 +1,35 @@
+PREFIX ob: <https://example.org/market-radar/objectives#>
+PREFIX rg: <https://example.org/market-radar/regimes#>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?decision ?method ?selectedProposal ?selectedAlgorithm ?selectedRole
+       ?rejectedProposal ?rejectedAlgorithm ?rejectedRole ?state
+       ?objective ?direction ?metric ?rationale
+WHERE {
+  GRAPH ?coordinationGraph {
+    ?activity a ob:AlgorithmInteractionActivity ;
+      ob:appliedCoordinationPolicy ?policy ;
+      ob:generatedCoordinationDecision ?decision .
+    ?policy ob:usesInteractionMethod ?method .
+    ?decision ob:selectedProposal ?selectedProposal ;
+      ob:rejectedProposal ?rejectedProposal ;
+      ob:decisionRationale ?rationale .
+    ?selectedProposal ob:proposalByAlgorithm ?selectedInstance ;
+      ob:observedStateVector ?vector .
+    ?selectedInstance ob:instantiatesAlgorithm ?selectedAlgorithm .
+    ?selectedAlgorithm ob:algorithmRole ?selectedRole .
+    ?rejectedProposal ob:proposalByAlgorithm ?rejectedInstance .
+    ?rejectedInstance ob:instantiatesAlgorithm ?rejectedAlgorithm .
+    ?rejectedAlgorithm ob:algorithmRole ?rejectedRole ;
+      ob:hasObjectiveSet ?objectiveSet .
+    ?objectiveSet ob:hasObjective ?objective .
+    ?objective ob:objectiveDirection ?direction ;
+      ob:optimizesMetric ?metric .
+  }
+  GRAPH ?stateGraph {
+    ?vector rg:hasComponentAssessment ?assessment .
+    ?assessment mr:assertsState ?state .
+  }
+}
+ORDER BY ?state ?objective

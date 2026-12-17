@@ -5,6 +5,8 @@
 @prefix im: <https://example.org/market-radar/intraday#> .
 @prefix dp: <https://example.org/market-radar/data-products#> .
 @prefix ps: <https://example.org/market-radar/paper-simulation#> .
+@prefix rg: <https://example.org/market-radar/regimes#> .
+@prefix ob: <https://example.org/market-radar/objectives#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
@@ -23,7 +25,9 @@
         <https://example.org/market-radar/truth-surface>,
         <https://example.org/market-radar/intraday>,
         <https://example.org/market-radar/data-products>,
-        <https://example.org/market-radar/paper-simulation> .
+        <https://example.org/market-radar/paper-simulation>,
+        <https://example.org/market-radar/regimes>,
+        <https://example.org/market-radar/objectives> .
 
 # These shapes use SHACL Core only. OWL expresses meaning; this graph expresses
 # operational data requirements. Cross-field ordering for xsd:dateTimeStamp is
@@ -1594,4 +1598,230 @@ mrs:EndOfDayEvaluationShape
     sh:property [ sh:path ps:maximumDrawdownBasisPoints ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ps:acceptedActionCount ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ps:rejectedActionCount ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path prov:wasGeneratedBy ; sh:class mr:SimulationRun ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+#################################################################
+# Semantic regimes, configurable boundaries, and simulation frames
+#################################################################
+
+mrs:RegimeAssessmentShape
+    a sh:NodeShape ;
+    sh:targetClass rg:RegimeAssessment ;
+    sh:property [ sh:path mr:stateOf ; sh:class mr:DomainEntity ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:assertsState ; sh:class mr:SemanticState ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:evaluatedDimension ; sh:class rg:StateDimension ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:governedByBoundaryPolicy ; sh:class rg:BoundaryPolicy ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:appliedBoundaryRule ; sh:class rg:BoundaryRule ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:validFrom ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:validTo ; sh:datatype xsd:dateTimeStamp ; sh:maxCount 1 ] ;
+    sh:property [ sh:path prov:wasGeneratedBy ; sh:class rg:RegimeEvaluationActivity ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:RegimeStateVectorShape
+    a sh:NodeShape ;
+    sh:targetClass rg:RegimeStateVector ;
+    sh:property [ sh:path rg:vectorForEntity ; sh:class mr:DomainEntity ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:vectorKnowledgeTime ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:class rg:RegimeAssessment ; sh:minCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path prov:wasGeneratedBy ; sh:class rg:StateVectorAssemblyActivity ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:MarketStateVectorShape
+    a sh:NodeShape ;
+    sh:targetClass rg:MarketStateVector ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:SessionSegmentAssessment ] ; sh:qualifiedMinCount 1 ] ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:TrendRegimeAssessment ] ; sh:qualifiedMinCount 1 ] ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:VolatilityRegimeAssessment ] ; sh:qualifiedMinCount 1 ] ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:LiquidityRegimeAssessment ] ; sh:qualifiedMinCount 1 ] ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:BreadthRegimeAssessment ] ; sh:qualifiedMinCount 1 ] ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:DataSufficiencyAssessment ] ; sh:qualifiedMinCount 1 ] .
+
+mrs:InstrumentStateVectorShape
+    a sh:NodeShape ;
+    sh:targetClass rg:InstrumentStateVector ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:SessionSegmentAssessment ] ; sh:qualifiedMinCount 1 ] ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:TrendRegimeAssessment ] ; sh:qualifiedMinCount 1 ] ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:VolatilityRegimeAssessment ] ; sh:qualifiedMinCount 1 ] ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:LiquidityRegimeAssessment ] ; sh:qualifiedMinCount 1 ] ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:DrawdownRegimeAssessment ] ; sh:qualifiedMinCount 1 ] ;
+    sh:property [ sh:path rg:hasComponentAssessment ; sh:qualifiedValueShape [ sh:class rg:DataSufficiencyAssessment ] ; sh:qualifiedMinCount 1 ] .
+
+mrs:BoundaryPolicyShape
+    a sh:NodeShape ;
+    sh:targetClass rg:BoundaryPolicy ;
+    sh:property [ sh:path rg:containsBoundaryRule ; sh:class rg:BoundaryRule ; sh:minCount 1 ] ;
+    sh:property [ sh:path rg:maximumObservationAge ; sh:datatype xsd:duration ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:BoundaryRuleShape
+    a sh:NodeShape ;
+    sh:targetClass rg:BoundaryRule ;
+    sh:property [ sh:path rg:ruleForDimension ; sh:class rg:StateDimension ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:entersState ; sh:class mr:SemanticState ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:boundaryAggregation ; sh:class rg:BoundaryAggregation ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:minimumConsecutiveWindows ; sh:datatype xsd:positiveInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:minimumStateDuration ; sh:datatype xsd:duration ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:rulePriority ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:or (
+        [ sh:property [ sh:path rg:hasMetricBoundary ; sh:class rg:MetricBoundary ; sh:minCount 1 ] ]
+        [ sh:class rg:SessionSegmentDefinition ]
+    ) .
+
+mrs:MetricBoundaryShape
+    a sh:NodeShape ;
+    sh:targetClass rg:MetricBoundary ;
+    sh:property [ sh:path rg:evaluatesMetric ; sh:class rg:RegimeMetricDefinition ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:comparisonOperator ; sh:class rg:ComparisonOperator ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:boundaryRole ; sh:class rg:BoundaryRole ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:normalizationMethod ; sh:class rg:NormalizationMethod ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:thresholdValue ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:secondThresholdValue ; sh:datatype xsd:decimal ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:thresholdUnitCode ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:lookbackDuration ; sh:datatype xsd:duration ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:SessionSegmentDefinitionShape
+    a sh:NodeShape ;
+    sh:targetClass rg:SessionSegmentDefinition ;
+    sh:property [ sh:path rg:relativeToSessionAnchor ; sh:class rg:SessionAnchor ; sh:minCount 1 ] ;
+    sh:property [ sh:path rg:segmentStartOffset ; sh:datatype xsd:duration ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:segmentEndOffset ; sh:datatype xsd:duration ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:RegimeMetricValueShape
+    a sh:NodeShape ;
+    sh:targetClass rg:RegimeMetricValue ;
+    sh:property [ sh:path mr:implementsFeature ; sh:class rg:RegimeMetricDefinition ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:metricForEntity ; sh:class mr:DomainEntity ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:metricValue ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:metricKnowledgeTime ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:computedFromWindow ; sh:class mr:TimeSeriesWindow ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:PolicyBindingShape
+    a sh:NodeShape ;
+    sh:targetClass rg:PolicyBinding ;
+    sh:property [ sh:path rg:boundPolicy ; sh:class rg:BoundaryPolicy ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:bindingScope ; sh:class rg:RegimeScope ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:specificityRank ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:validFrom ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:PeerGroupDefinitionShape
+    a sh:NodeShape ;
+    sh:targetClass rg:PeerGroupDefinition ;
+    sh:property [ sh:path rg:definesPeerGroup ; sh:class rg:BehavioralPeerGroup ; sh:minCount 1 ] ;
+    sh:property [ sh:path rg:usesPeerFeature ; sh:class mr:FeatureDefinition ; sh:minCount 1 ] ;
+    sh:property [ sh:path rg:peerFitWindow ; sh:class mr:TimeSeriesWindow ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:assignmentMethod ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:PeerGroupMembershipAssessmentShape
+    a sh:NodeShape ;
+    sh:targetClass rg:PeerGroupMembershipAssessment ;
+    sh:property [ sh:path rg:assignmentForInstrument ; sh:class mr:Security ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:assignedPeerGroup ; sh:class rg:BehavioralPeerGroup ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:membershipScore ; sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:maxInclusive 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:validFrom ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path prov:wasGeneratedBy ; sh:class rg:PeerAssignmentActivity ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:RegimeSimulationFrameShape
+    a sh:NodeShape ;
+    sh:targetClass rg:RegimeSimulationFrame ;
+    sh:property [ sh:path rg:frameKnowledgeTime ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:frameStateVector ; sh:class rg:RegimeStateVector ; sh:minCount 1 ] .
+
+mrs:RegimeLabelDefinitionShape
+    a sh:NodeShape ;
+    sh:targetClass rg:RegimeLabelDefinition ;
+    sh:property [ sh:path rg:labelForDimension ; sh:class rg:StateDimension ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:labelHorizon ; sh:datatype xsd:duration ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:labelMaturityDelay ; sh:datatype xsd:duration ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path rg:requiresPointInTimeJoin ; sh:datatype xsd:boolean ; sh:hasValue true ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+#################################################################
+# Multi-objective algorithms and interaction policies
+#################################################################
+
+mrs:AlgorithmDefinitionShape
+    a sh:NodeShape ;
+    sh:targetClass ob:AlgorithmDefinition ;
+    sh:property [ sh:path ob:hasObjectiveSet ; sh:class ob:ObjectiveSet ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:algorithmRole ; sh:class ob:AlgorithmRole ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:ObjectiveSetShape
+    a sh:NodeShape ;
+    sh:targetClass ob:ObjectiveSet ;
+    sh:property [ sh:path ob:hasObjective ; sh:class ob:OptimizationObjective ; sh:minCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:OptimizationObjectiveShape
+    a sh:NodeShape ;
+    sh:targetClass ob:OptimizationObjective ;
+    sh:property [ sh:path ob:optimizesMetric ; sh:class ob:OptimizationMetricDefinition ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:objectiveDirection ; sh:in ( ob:Minimize ob:Maximize ob:Target ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:objectiveWeight ; sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:objectivePriority ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:objectiveHorizon ; sh:datatype xsd:duration ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:ObjectiveConstraintShape
+    a sh:NodeShape ;
+    sh:targetClass ob:ObjectiveConstraint ;
+    sh:property [ sh:path ob:constraintMetric ; sh:class ob:OptimizationMetricDefinition ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:constraintKind ; sh:in ( ob:HardConstraint ob:SoftConstraint ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:constraintUnitCode ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:or (
+        [ sh:property [ sh:path ob:lowerBound ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ]
+        [ sh:property [ sh:path ob:upperBound ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ]
+    ) .
+
+mrs:SimulationAlgorithmDeploymentShape
+    a sh:NodeShape ;
+    sh:targetClass ob:SimulationAlgorithmDeployment ;
+    sh:property [ sh:path ob:deployedAlgorithm ; sh:class ob:AlgorithmDefinition ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:deploymentMode ; sh:hasValue ob:LocalSimulationOnly ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:deploymentScenario ; sh:class ps:LocalPaperSimulation ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:externalRoutingPermitted ; sh:datatype xsd:boolean ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "Algorithm deployments remain local-simulation-only and cannot route externally."@en ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:AlgorithmProposalShape
+    a sh:NodeShape ;
+    sh:targetClass ob:AlgorithmProposal ;
+    sh:property [ sh:path ob:proposalByAlgorithm ; sh:class ob:AlgorithmInstance ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:proposalAtKnowledgeTime ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:observedStateVector ; sh:class rg:RegimeStateVector ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:proposesSimulatedAction ; sh:class ps:ProposedTradeAction ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:hasObjectiveEstimate ; sh:class ob:ObjectiveEstimate ; sh:minCount 1 ] ;
+    sh:property [ sh:path prov:wasGeneratedBy ; sh:class mr:ComputationActivity ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:CoordinationPolicyShape
+    a sh:NodeShape ;
+    sh:targetClass ob:CoordinationPolicy ;
+    sh:property [ sh:path ob:usesInteractionMethod ; sh:class ob:InteractionMethod ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:coordinatesAlgorithm ; sh:class ob:AlgorithmDefinition ; sh:minCount 2 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:AlgorithmInteractionActivityShape
+    a sh:NodeShape ;
+    sh:targetClass ob:AlgorithmInteractionActivity ;
+    sh:property [ sh:path ob:appliedCoordinationPolicy ; sh:class ob:CoordinationPolicy ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:candidateProposal ; sh:class ob:AlgorithmProposal ; sh:minCount 2 ] ;
+    sh:property [ sh:path ob:generatedCoordinationDecision ; sh:class ob:CoordinationDecision ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:CoordinationDecisionShape
+    a sh:NodeShape ;
+    sh:targetClass ob:CoordinationDecision ;
+    sh:property [ sh:path ob:selectedProposal ; sh:class ob:AlgorithmProposal ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:rejectedProposal ; sh:class ob:AlgorithmProposal ; sh:minCount 1 ] ;
+    sh:property [ sh:path ob:decisionRationale ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path prov:wasGeneratedBy ; sh:class ob:AlgorithmInteractionActivity ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:ObjectiveEvaluationShape
+    a sh:NodeShape ;
+    sh:targetClass ob:ObjectiveEvaluation ;
+    sh:property [ sh:path ob:evaluatesObjective ; sh:class ob:OptimizationObjective ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:evaluatesAlgorithm ; sh:class ob:AlgorithmDefinition ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:realizedValue ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ob:constraintSatisfied ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path prov:wasGeneratedBy ; sh:class mr:SimulationRun ; sh:minCount 1 ; sh:maxCount 1 ] .

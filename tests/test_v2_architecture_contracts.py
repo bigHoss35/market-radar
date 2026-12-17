@@ -75,8 +75,11 @@ class OntologyRepositoryTests(unittest.TestCase):
             "market-radar-intraday.ttl",
             "market-radar-data-products.ttl",
             "market-radar-paper-simulation.ttl",
+            "market-radar-regimes.ttl",
+            "market-radar-objectives.ttl",
             "examples/fictional-demo.trig",
             "docs/competency-questions.md",
+            "docs/regime-modeling.md",
             "docs/taxonomy-registry.md",
         ):
             path = ONTOLOGY / relative
@@ -193,6 +196,49 @@ class OntologyRepositoryTests(unittest.TestCase):
             "broker_routing=false",
         ):
             self.assertIn(invariant, config)
+
+    def test_regime_model_is_orthogonal_configurable_and_point_in_time_safe(self):
+        regimes = (ONTOLOGY / "market-radar-regimes.ttl").read_text(encoding="utf-8")
+        for term in (
+            "rg:SessionSegmentState",
+            "rg:TrendRegimeState",
+            "rg:VolatilityRegimeState",
+            "rg:LiquidityRegimeState",
+            "rg:BreadthRegimeState",
+            "rg:DrawdownRegimeState",
+            "rg:DataSufficiencyState",
+            "rg:RegimeStateVector",
+            "rg:BoundaryPolicy",
+            "rg:PolicyBinding",
+            "rg:BehavioralPeerGroup",
+            "rg:RegimeLabelDefinition",
+            "rg:vectorKnowledgeTime",
+        ):
+            self.assertIn(term, regimes)
+        self.assertIn("neither a prediction nor a recommendation", regimes)
+
+    def test_algorithm_coordination_is_explicit_and_simulation_only(self):
+        objectives = (ONTOLOGY / "market-radar-objectives.ttl").read_text(
+            encoding="utf-8"
+        )
+        shapes = (ONTOLOGY / "market-radar-shapes.ttl").read_text(encoding="utf-8")
+        for term in (
+            "ob:OptimizationObjective",
+            "ob:ObjectiveConstraint",
+            "ob:Minimize",
+            "ob:Maximize",
+            "ob:Target",
+            "ob:AlgorithmProposal",
+            "ob:CoordinationPolicy",
+            "ob:ProposalConflict",
+            "ob:ParetoSelectionMethod",
+            "ob:VetoMethod",
+            "ob:CascadeMethod",
+        ):
+            self.assertIn(term, objectives)
+        self.assertIn("sh:path ob:externalRoutingPermitted", shapes)
+        self.assertIn("sh:hasValue false", shapes)
+        self.assertNotIn("LiveExecutionMode", objectives)
 
     def test_every_taxonomy_is_a_versioned_skos_scheme(self):
         taxonomies = sorted((ONTOLOGY / "taxonomies").glob("*.ttl"))
