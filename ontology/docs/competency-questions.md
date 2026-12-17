@@ -276,6 +276,19 @@ only paper execution.
 - **CQ-UI-007:** Can a projection be deleted and rebuilt from canonical events
   without losing authoritative information?
 
+## Change capture and tiered retention
+
+- **CQ-CDC-001:** Which stable semantic change was delivered by a source cursor,
+  even if the delivery receipt was retried?
+- **CQ-CDC-002:** Through which contiguous change has a source checkpoint been
+  durably committed?
+- **CQ-CDC-003:** Which configuration fingerprint governed the change envelope
+  and checkpoint?
+- **CQ-CDC-004:** Which hot, warm, and cold artifacts store a change, and which
+  retention policy governs each artifact?
+- **CQ-CDC-005:** Can a replay trace a stored change to its receipt, source
+  observation, checkpoint, configuration, and UTC storage partition?
+
 ## Governance and portfolio safety
 
 - **CQ-GOV-001:** Which data is fictional, licensed, redistribution-safe,
@@ -329,3 +342,4 @@ questions against `ontology/examples/fictional-demo.trig`:
 | `field-fusion-lineage.rq` | CQ-FUSE-001 through CQ-FUSE-005 |
 | `prediction-lineage.rq` | CQ-ML-004 through CQ-ML-009 |
 | `simulation-reproducibility.rq` | CQ-TIME-001, CQ-TIME-005, CQ-ST-008 |
+| `change-capture-lineage.rq` | CQ-CDC-001 through CQ-CDC-005 |

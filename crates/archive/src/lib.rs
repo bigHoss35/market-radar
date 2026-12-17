@@ -7,8 +7,8 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use market_radar_domain::{
-    CanonicalEvent, DomainError, Fingerprints, QualityReport, TAPE_MAGIC, Timestamp, encode_fields,
-    is_sha256_identifier, json_escape, sha256_hex,
+    CanonicalEvent, ChangeEnvelope, DomainError, Fingerprints, QualityReport, SourceCheckpoint,
+    TAPE_MAGIC, Timestamp, encode_fields, is_sha256_identifier, json_escape, sha256_hex,
 };
 
 static TEMPORARY_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -74,6 +74,14 @@ impl Receipt {
 #[derive(Debug, Clone)]
 pub struct LocalArchive {
     root: PathBuf,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct StorageTierCounts {
+    pub hot_objects: usize,
+    pub warm_objects: usize,
+    pub cold_objects: usize,
+    pub checkpoint_history: usize,
 }
 
 impl LocalArchive {
@@ -198,6 +206,120 @@ impl LocalArchive {
             "application/vnd.market-radar.canonical-event-v1",
             1,
         )
+    }
+
+    pub fn write_change_envelope(
+        &self,
+        envelope: &ChangeEnvelope,
+        mirror_hot: bool,
+        archive_cold: bool,
+    ) -> Result<Vec<StoredObject>, DomainError> {
+        if !envelope.identity_is_valid() {
+            return Err(DomainError(
+                "refusing to store an invalid change envelope".to_owned(),
+            ));
+        }
+        let source = safe_segment(&envelope.source_id)?;
+        let change = safe_segment(envelope.change_id.trim_start_matches("sha256:"))?;
+        let receipt = safe_segment(envelope.receipt_id.trim_start_matches("sha256:"))?;
+        let suffix = format!(
+            "cdc/knowledge_date={}/hour={}/source={source}/change={change}/receipt={receipt}.mrcdc",
+            envelope.received_at_utc.date(),
+            envelope.received_at_utc.hour()
+        );
+        let bytes = envelope.to_record();
+        let mut objects = vec![self.write_bytes(
+            &PathBuf::from(format!("warm/{suffix}")),
+            &bytes,
+            "application/vnd.market-radar.change-envelope-v1",
+            1,
+        )?];
+        if mirror_hot {
+            objects.push(self.write_bytes(
+                &PathBuf::from(format!("hot/{suffix}")),
+                &bytes,
+                "application/vnd.market-radar.change-envelope-v1",
+                1,
+            )?);
+        }
+        if archive_cold {
+            objects.push(self.write_bytes(
+                &PathBuf::from(format!("cold/{suffix}")),
+                &bytes,
+                "application/vnd.market-radar.change-envelope-v1",
+                1,
+            )?);
+        }
+        Ok(objects)
+    }
+
+    pub fn read_change_envelopes(&self) -> Result<Vec<ChangeEnvelope>, DomainError> {
+        let mut paths = Vec::new();
+        let root = self.root.join("warm/cdc");
+        if !root.exists() {
+            return Ok(Vec::new());
+        }
+        collect_extension_files(&root, "mrcdc", &mut paths)?;
+        paths.sort();
+        paths
+            .iter()
+            .map(|path| ChangeEnvelope::from_record(&fs::read(path)?))
+            .collect()
+    }
+
+    pub fn write_source_checkpoint(
+        &self,
+        checkpoint: &SourceCheckpoint,
+    ) -> Result<StoredObject, DomainError> {
+        if !checkpoint.identity_is_valid() {
+            return Err(DomainError(
+                "refusing to store an invalid source checkpoint".to_owned(),
+            ));
+        }
+        let connector = safe_segment(&checkpoint.connector_id)?;
+        let checkpoint_id = safe_segment(checkpoint.checkpoint_id.trim_start_matches("sha256:"))?;
+        let history_path = PathBuf::from(format!(
+            "cdc/checkpoint-history/connector={connector}/cursor={}/{checkpoint_id}.mrcheckpoint",
+            checkpoint.source_cursor
+        ));
+        let bytes = checkpoint.to_record();
+        let object = self.write_bytes(
+            &history_path,
+            &bytes,
+            "application/vnd.market-radar.source-checkpoint-v1",
+            1,
+        )?;
+        self.write_replace_atomic(
+            &PathBuf::from(format!("runtime/checkpoints/{connector}.mrcheckpoint")),
+            &bytes,
+        )?;
+        Ok(object)
+    }
+
+    pub fn read_source_checkpoint(
+        &self,
+        connector_id: &str,
+    ) -> Result<Option<SourceCheckpoint>, DomainError> {
+        let connector = safe_segment(connector_id)?;
+        let path = self
+            .root
+            .join(format!("runtime/checkpoints/{connector}.mrcheckpoint"));
+        if !path.exists() {
+            return Ok(None);
+        }
+        SourceCheckpoint::from_record(&fs::read(path)?).map(Some)
+    }
+
+    pub fn storage_tier_counts(&self) -> Result<StorageTierCounts, DomainError> {
+        Ok(StorageTierCounts {
+            hot_objects: count_extension_if_present(&self.root.join("hot/cdc"), "mrcdc")?,
+            warm_objects: count_extension_if_present(&self.root.join("warm/cdc"), "mrcdc")?,
+            cold_objects: count_extension_if_present(&self.root.join("cold/cdc"), "mrcdc")?,
+            checkpoint_history: count_extension_if_present(
+                &self.root.join("cdc/checkpoint-history"),
+                "mrcheckpoint",
+            )?,
+        })
     }
 
     pub fn write_event_tape(
@@ -464,6 +586,28 @@ impl LocalArchive {
         fs::remove_file(&temporary)?;
         Ok(())
     }
+
+    fn write_replace_atomic(&self, relative_path: &Path, bytes: &[u8]) -> Result<(), DomainError> {
+        validate_relative_path(relative_path)?;
+        let destination = self.root.join(relative_path);
+        if let Some(parent) = destination.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let temporary = destination.with_extension(format!(
+            "tmp-{}-{}",
+            std::process::id(),
+            TEMPORARY_FILE_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(temporary, destination)?;
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -715,6 +859,36 @@ fn collect_named_files(
         }
     }
     Ok(())
+}
+
+fn collect_extension_files(
+    root: &Path,
+    extension: &str,
+    output: &mut Vec<PathBuf>,
+) -> Result<(), DomainError> {
+    let mut entries = fs::read_dir(root)?.collect::<Result<Vec<_>, _>>()?;
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    for entry in entries {
+        if entry.file_type()?.is_dir() {
+            collect_extension_files(&entry.path(), extension, output)?;
+        } else if entry
+            .path()
+            .extension()
+            .is_some_and(|value| value == extension)
+        {
+            output.push(entry.path());
+        }
+    }
+    Ok(())
+}
+
+fn count_extension_if_present(root: &Path, extension: &str) -> Result<usize, DomainError> {
+    if !root.exists() {
+        return Ok(0);
+    }
+    let mut paths = Vec::new();
+    collect_extension_files(root, extension, &mut paths)?;
+    Ok(paths.len())
 }
 
 fn validate_relative_path(path: &Path) -> Result<(), DomainError> {

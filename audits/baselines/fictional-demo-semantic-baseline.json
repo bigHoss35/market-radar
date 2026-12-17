@@ -9,21 +9,22 @@
     "allow_warnings": true
   },
   "artifact_sha256": {
-    "ontology/market-radar-core.ttl": "6b465b22fdbf89e2771517e95d7d529af4640821ad3a5af14eaaf02cf50b64f3",
-    "ontology/market-radar-shapes.ttl": "9f2f4435fa91a799c940454788b65ab84e7cf6d89730e6ee95604bb5f0587b0b",
+    "ontology/market-radar-core.ttl": "95e5ca3422c57213133fbe4a619004c3865b3c44f2ef99fe9ac3285d8d18f672",
+    "ontology/market-radar-shapes.ttl": "992faae9e54e23621348d4588b84d0d04961678c0d28fd91d157ffff8a613f80",
     "ontology/market-radar-ui.ttl": "9891219c52cb0f38074746809f281810a49983527b3f134bb4c351840516dc85",
-    "ontology/examples/fictional-demo.trig": "6373f89091614bb2b4109f01e55bdb339bd400e0899871c965e52c77e9ab65c0"
+    "ontology/examples/fictional-demo.trig": "0e77979a283815447eb1e88470079a57d919a9ce688ad8bd106ed03da5e0f485"
   },
   "graph_counts": {
-    "core_triples": 1482,
-    "shape_triples": 892,
+    "core_triples": 1620,
+    "shape_triples": 1042,
     "ui_triples": 257,
-    "fictional_data_quads": 814
+    "fictional_data_quads": 853
   },
   "shacl_conforms": true,
   "query_row_counts": {
+    "change-capture-lineage.rq": 1,
     "config-impact.rq": 28,
-    "day-replay.rq": 24,
+    "day-replay.rq": 26,
     "explanation-lineage.rq": 4,
     "field-fusion-lineage.rq": 2,
     "ingestion-lineage.rq": 1,

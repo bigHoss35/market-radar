@@ -1,0 +1,25 @@
+PREFIX mr: <https://example.org/market-radar/core#>
+
+SELECT ?change ?operation ?cursor ?after ?receipt ?configuration
+       ?checkpoint ?tier ?storage ?storageUri
+WHERE {
+  GRAPH ?changeGraph {
+    ?change a mr:ChangeEnvelope ;
+      mr:changeOperation ?operation ;
+      mr:sourceCursor ?cursor ;
+      mr:afterVersion ?after ;
+      mr:hasReceipt ?receipt ;
+      mr:governedByConfiguration ?configuration .
+  }
+  GRAPH ?checkpointGraph {
+    ?checkpoint a mr:SourceCheckpoint ;
+      mr:commitsThrough ?change .
+  }
+  GRAPH ?storageGraph {
+    ?storage a mr:StorageArtifact ;
+      mr:storesEnvelope ?change ;
+      mr:storedInTier ?tier ;
+      mr:storageUri ?storageUri .
+  }
+}
+ORDER BY ?cursor ?tier

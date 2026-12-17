@@ -1,8 +1,10 @@
 # Market Radar web
 
 This React/TypeScript/Vite client is the human-friendly presentation layer for
-the fictional Rust vertical slice. It uses progressive disclosure: summary,
-evidence, source arbitration, then audit internals. Presentation labels,
+the fictional Rust vertical slice. A showcase welcome page leads into
+progressive disclosure: summary, evidence, source arbitration, then audit
+internals. The Data flow view explains CDC progress and hot/warm/cold storage
+one layer at a time. Presentation labels,
 ordering, questions, state language, and field language live in
 `src/config/presentation.json`, which is a web projection of the ontology UI
 metadata. SHACL and the Rust runtime remain the validation authority.

@@ -13,18 +13,24 @@ Market Radar 0.2 is a local, standard-library Python application for market rese
 Read `AGENTS.md`, `README.md` and `SOURCE_PLAN.md` before changing the application.
 
 The side-by-side v2 implementation now includes a dependency-free Rust
-receipt-first intake/replay/simulation API, OWL/SHACL artifacts, a guided
-React/TypeScript UI, runtime configuration review, and a local fictional intake
-inbox. The UI can store a reviewed observation, while raw bytes, receipts,
-quality reports, semantic reports, quarantine markers and canonical inbox
-records remain auditable. The public server is read-only. A dedicated Rust
-secret boundary resolves projected files, redacts formatting and clears memory;
-the committed Alpaca SIP connector config is disabled and contains references
-only. No v2 broker or order execution capability exists.
+receipt-first intake/replay/simulation API, a supervised fictional CDC stream,
+checkpoint-last crash recovery, explicit hot/warm/cold storage layouts,
+OWL/SHACL change-capture contracts, and a polished React/TypeScript experience
+with a showcase welcome page. The UI can inspect automated source health and
+store a reviewed observation, while raw bytes, receipts, change envelopes,
+checkpoints, quality reports, semantic reports, quarantine markers and canonical
+inbox records remain auditable. The public server is read-only. A dedicated
+Rust secret boundary resolves projected files, redacts formatting and clears
+memory; the committed Alpaca SIP connector config is disabled and contains
+references only. No v2 broker or order execution capability exists.
 
 ## Agreed next direction
 
-Preserve version 0.2 as a working reference and design an ontology-first version 2 side by side. Do not start by rewriting the UI or adding GraphRAG. Model the domain first and teach the concepts as they are introduced.
+Preserve version 0.2 as a working reference and continue version 2 side by side.
+The initial ontology and guided interface are now implemented. Keep the next
+work focused on the private ingestion plane, durable config promotion, storage
+adapters and replay/simulation readiness; do not add GraphRAG before the
+validated graph and natural-language query allowlist are ready.
 
 Use these layers deliberately:
 

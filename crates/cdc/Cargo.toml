@@ -1,0 +1,15 @@
+[package]
+name = "market-radar-cdc"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+market-radar-archive = { path = "../archive" }
+market-radar-domain = { path = "../domain" }
+market-radar-intake = { path = "../intake" }
+
+[lints]
+workspace = true

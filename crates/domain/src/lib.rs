@@ -6,6 +6,8 @@ use std::fmt::{Display, Formatter};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const EVENT_SCHEMA_VERSION: &str = "1.0.0";
+pub const CHANGE_SCHEMA_VERSION: &str = "1.0.0";
+pub const CHECKPOINT_SCHEMA_VERSION: &str = "1.0.0";
 pub const TAPE_MAGIC: &[u8] = b"MARKET-RADAR-TAPE/1\n";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -439,6 +441,360 @@ impl CanonicalEvent {
         }
         Ok(event)
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChangeOperation {
+    Snapshot,
+    Create,
+    Update,
+    Correction,
+    Retraction,
+    Delete,
+}
+
+impl ChangeOperation {
+    #[must_use]
+    pub const fn token(self) -> &'static str {
+        match self {
+            Self::Snapshot => "snapshot",
+            Self::Create => "create",
+            Self::Update => "update",
+            Self::Correction => "correction",
+            Self::Retraction => "retraction",
+            Self::Delete => "delete",
+        }
+    }
+
+    pub fn parse(value: &str) -> Result<Self, DomainError> {
+        match value {
+            "snapshot" => Ok(Self::Snapshot),
+            "create" => Ok(Self::Create),
+            "update" => Ok(Self::Update),
+            "correction" => Ok(Self::Correction),
+            "retraction" => Ok(Self::Retraction),
+            "delete" => Ok(Self::Delete),
+            _ => Err(DomainError(format!(
+                "unsupported change operation: {value}"
+            ))),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChangeEnvelope {
+    pub change_id: String,
+    pub schema_version: String,
+    pub operation: ChangeOperation,
+    pub connector_id: String,
+    pub source_id: String,
+    pub source_cursor: u64,
+    pub subject_id: String,
+    pub field: String,
+    pub before_event_id: Option<String>,
+    pub after_event_id: String,
+    pub source_event_at_utc: Option<Timestamp>,
+    pub received_at_utc: Timestamp,
+    pub committed_at_utc: Timestamp,
+    pub receipt_id: String,
+    pub raw_sha256: String,
+    pub fingerprints: Fingerprints,
+    pub fictional: bool,
+}
+
+impl ChangeEnvelope {
+    #[allow(clippy::too_many_arguments)]
+    #[must_use]
+    pub fn new(
+        operation: ChangeOperation,
+        connector_id: String,
+        source_id: String,
+        source_cursor: u64,
+        subject_id: String,
+        field: String,
+        before_event_id: Option<String>,
+        after_event_id: String,
+        source_event_at_utc: Option<Timestamp>,
+        received_at_utc: Timestamp,
+        committed_at_utc: Timestamp,
+        receipt_id: String,
+        raw_sha256: String,
+        fingerprints: Fingerprints,
+    ) -> Self {
+        let change_id = change_identity(
+            operation,
+            &connector_id,
+            &source_id,
+            source_cursor,
+            &subject_id,
+            &field,
+            before_event_id.as_deref(),
+            &after_event_id,
+        );
+        Self {
+            change_id,
+            schema_version: CHANGE_SCHEMA_VERSION.to_owned(),
+            operation,
+            connector_id,
+            source_id,
+            source_cursor,
+            subject_id,
+            field,
+            before_event_id,
+            after_event_id,
+            source_event_at_utc,
+            received_at_utc,
+            committed_at_utc,
+            receipt_id,
+            raw_sha256,
+            fingerprints,
+            fictional: true,
+        }
+    }
+
+    #[must_use]
+    pub fn identity_is_valid(&self) -> bool {
+        self.schema_version == CHANGE_SCHEMA_VERSION
+            && self.fictional
+            && self.change_id
+                == change_identity(
+                    self.operation,
+                    &self.connector_id,
+                    &self.source_id,
+                    self.source_cursor,
+                    &self.subject_id,
+                    &self.field,
+                    self.before_event_id.as_deref(),
+                    &self.after_event_id,
+                )
+    }
+
+    #[must_use]
+    pub fn to_record(&self) -> Vec<u8> {
+        let fingerprint_hex = hex_encode(&self.fingerprints.canonical_bytes());
+        encode_fields(&[
+            &self.change_id,
+            &self.schema_version,
+            self.operation.token(),
+            &self.connector_id,
+            &self.source_id,
+            &self.source_cursor.to_string(),
+            &self.subject_id,
+            &self.field,
+            self.before_event_id.as_deref().unwrap_or_default(),
+            &self.after_event_id,
+            self.source_event_at_utc
+                .as_ref()
+                .map_or("", Timestamp::as_str),
+            self.received_at_utc.as_str(),
+            self.committed_at_utc.as_str(),
+            &self.receipt_id,
+            &self.raw_sha256,
+            &fingerprint_hex,
+            if self.fictional { "true" } else { "false" },
+        ])
+    }
+
+    pub fn from_record(bytes: &[u8]) -> Result<Self, DomainError> {
+        let fields = decode_fields(bytes, 17)?;
+        let envelope = Self {
+            change_id: fields[0].clone(),
+            schema_version: fields[1].clone(),
+            operation: ChangeOperation::parse(&fields[2])?,
+            connector_id: fields[3].clone(),
+            source_id: fields[4].clone(),
+            source_cursor: fields[5]
+                .parse::<u64>()
+                .map_err(|error| DomainError(format!("invalid source cursor: {error}")))?,
+            subject_id: fields[6].clone(),
+            field: fields[7].clone(),
+            before_event_id: (!fields[8].is_empty()).then(|| fields[8].clone()),
+            after_event_id: fields[9].clone(),
+            source_event_at_utc: parse_optional_timestamp(&fields[10])?,
+            received_at_utc: Timestamp::parse(&fields[11])?,
+            committed_at_utc: Timestamp::parse(&fields[12])?,
+            receipt_id: fields[13].clone(),
+            raw_sha256: fields[14].clone(),
+            fingerprints: decode_fingerprints(&fields[15])?,
+            fictional: match fields[16].as_str() {
+                "true" => true,
+                "false" => false,
+                value => return Err(DomainError(format!("invalid fictional flag: {value}"))),
+            },
+        };
+        if !envelope.identity_is_valid() {
+            return Err(DomainError(
+                "change identity does not match content or safety contract".to_owned(),
+            ));
+        }
+        Ok(envelope)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn change_identity(
+    operation: ChangeOperation,
+    connector_id: &str,
+    source_id: &str,
+    source_cursor: u64,
+    subject_id: &str,
+    field: &str,
+    before_event_id: Option<&str>,
+    after_event_id: &str,
+) -> String {
+    format!(
+        "sha256:{}",
+        sha256_hex(&encode_fields(&[
+            CHANGE_SCHEMA_VERSION,
+            operation.token(),
+            connector_id,
+            source_id,
+            &source_cursor.to_string(),
+            subject_id,
+            field,
+            before_event_id.unwrap_or_default(),
+            after_event_id,
+        ]))
+    )
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceCheckpoint {
+    pub checkpoint_id: String,
+    pub schema_version: String,
+    pub connector_id: String,
+    pub source_id: String,
+    pub source_cursor: u64,
+    pub committed_at_utc: Timestamp,
+    pub last_change_id: String,
+    pub configuration_fingerprint: String,
+    pub fictional: bool,
+}
+
+impl SourceCheckpoint {
+    #[must_use]
+    pub fn new(
+        connector_id: String,
+        source_id: String,
+        source_cursor: u64,
+        committed_at_utc: Timestamp,
+        last_change_id: String,
+        configuration_fingerprint: String,
+    ) -> Self {
+        let checkpoint_id = checkpoint_identity(
+            &connector_id,
+            &source_id,
+            source_cursor,
+            &committed_at_utc,
+            &last_change_id,
+            &configuration_fingerprint,
+        );
+        Self {
+            checkpoint_id,
+            schema_version: CHECKPOINT_SCHEMA_VERSION.to_owned(),
+            connector_id,
+            source_id,
+            source_cursor,
+            committed_at_utc,
+            last_change_id,
+            configuration_fingerprint,
+            fictional: true,
+        }
+    }
+
+    #[must_use]
+    pub fn identity_is_valid(&self) -> bool {
+        self.schema_version == CHECKPOINT_SCHEMA_VERSION
+            && self.fictional
+            && is_sha256_identifier(&self.last_change_id)
+            && is_sha256_identifier(&self.configuration_fingerprint)
+            && self.checkpoint_id
+                == checkpoint_identity(
+                    &self.connector_id,
+                    &self.source_id,
+                    self.source_cursor,
+                    &self.committed_at_utc,
+                    &self.last_change_id,
+                    &self.configuration_fingerprint,
+                )
+    }
+
+    #[must_use]
+    pub fn to_record(&self) -> Vec<u8> {
+        encode_fields(&[
+            &self.checkpoint_id,
+            &self.schema_version,
+            &self.connector_id,
+            &self.source_id,
+            &self.source_cursor.to_string(),
+            self.committed_at_utc.as_str(),
+            &self.last_change_id,
+            &self.configuration_fingerprint,
+            if self.fictional { "true" } else { "false" },
+        ])
+    }
+
+    pub fn from_record(bytes: &[u8]) -> Result<Self, DomainError> {
+        let fields = decode_fields(bytes, 9)?;
+        let checkpoint = Self {
+            checkpoint_id: fields[0].clone(),
+            schema_version: fields[1].clone(),
+            connector_id: fields[2].clone(),
+            source_id: fields[3].clone(),
+            source_cursor: fields[4]
+                .parse::<u64>()
+                .map_err(|error| DomainError(format!("invalid checkpoint cursor: {error}")))?,
+            committed_at_utc: Timestamp::parse(&fields[5])?,
+            last_change_id: fields[6].clone(),
+            configuration_fingerprint: fields[7].clone(),
+            fictional: match fields[8].as_str() {
+                "true" => true,
+                "false" => false,
+                value => return Err(DomainError(format!("invalid fictional flag: {value}"))),
+            },
+        };
+        if !checkpoint.identity_is_valid() {
+            return Err(DomainError(
+                "checkpoint identity does not match content or safety contract".to_owned(),
+            ));
+        }
+        Ok(checkpoint)
+    }
+}
+
+fn checkpoint_identity(
+    connector_id: &str,
+    source_id: &str,
+    source_cursor: u64,
+    committed_at_utc: &Timestamp,
+    last_change_id: &str,
+    configuration_fingerprint: &str,
+) -> String {
+    format!(
+        "sha256:{}",
+        sha256_hex(&encode_fields(&[
+            CHECKPOINT_SCHEMA_VERSION,
+            connector_id,
+            source_id,
+            &source_cursor.to_string(),
+            committed_at_utc.as_str(),
+            last_change_id,
+            configuration_fingerprint,
+        ]))
+    )
+}
+
+fn decode_fingerprints(value: &str) -> Result<Fingerprints, DomainError> {
+    let bytes = hex_decode(value)?;
+    let fields = decode_fields(&bytes, usize::MAX)?;
+    if !fields.len().is_multiple_of(2) {
+        return Err(DomainError("invalid fingerprint field pairs".to_owned()));
+    }
+    let mut fingerprints = Fingerprints::default();
+    for pair in fields.as_chunks::<2>().0 {
+        fingerprints.0.insert(pair[0].clone(), pair[1].clone());
+    }
+    Ok(fingerprints)
 }
 
 fn split_set(value: &str) -> BTreeSet<String> {
@@ -981,5 +1337,46 @@ mod tests {
             .unwrap();
         tampered[value_offset] = b'9';
         assert!(CanonicalEvent::from_record(&tampered).is_err());
+    }
+
+    #[test]
+    fn change_and_checkpoint_records_are_self_validating() {
+        let mut fingerprints = Fingerprints::default();
+        fingerprints.insert_sha256("configuration", sha256_hex(b"configuration"));
+        let received = Timestamp::parse("2026-12-16T14:30:01Z").unwrap();
+        let committed = Timestamp::parse("2026-12-16T14:30:01.010Z").unwrap();
+        let after_event_id = format!("sha256:{}", sha256_hex(b"event"));
+        let envelope = ChangeEnvelope::new(
+            ChangeOperation::Create,
+            "fictional-stream".to_owned(),
+            "fictional-market".to_owned(),
+            1,
+            "issuer:ASTER".to_owned(),
+            "last_price_usd".to_owned(),
+            None,
+            after_event_id,
+            Some(Timestamp::parse("2026-12-16T14:30:00Z").unwrap()),
+            received,
+            committed.clone(),
+            format!("sha256:{}", sha256_hex(b"receipt")),
+            sha256_hex(b"raw"),
+            fingerprints,
+        );
+        assert_eq!(
+            ChangeEnvelope::from_record(&envelope.to_record()).unwrap(),
+            envelope
+        );
+        let checkpoint = SourceCheckpoint::new(
+            envelope.connector_id.clone(),
+            envelope.source_id.clone(),
+            envelope.source_cursor,
+            committed,
+            envelope.change_id,
+            format!("sha256:{}", sha256_hex(b"configuration")),
+        );
+        assert_eq!(
+            SourceCheckpoint::from_record(&checkpoint.to_record()).unwrap(),
+            checkpoint
+        );
     }
 }

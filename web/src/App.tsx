@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { levelFromQuestion, loadInitialBundle, loadMoment } from "./api";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { IntakePanel } from "./components/IntakePanel";
+import { IngestionPanel } from "./components/IngestionPanel";
 import presentation from "./config/presentation.json";
 import {
   compactFingerprint,
@@ -27,6 +28,7 @@ const levels = presentation.levels as Array<{
 }>;
 
 export default function App() {
+  const [entered, setEntered] = useState(false);
   const [bundle, setBundle] = useState<DemoBundle | null>(null);
   const [level, setLevel] = useState<DisclosureLevel>("overview");
   const [visited, setVisited] = useState<DisclosureLevel[]>(["overview"]);
@@ -35,7 +37,20 @@ export default function App() {
   const [loadingMoment, setLoadingMoment] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [intakeOpen, setIntakeOpen] = useState(false);
+  const [flowOpen, setFlowOpen] = useState(false);
   const [timeline, setTimeline] = useState<EvidenceItem[]>([]);
+
+  useEffect(() => {
+    if (!entered) {
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      const frame = window.requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+    return undefined;
+  }, [entered]);
 
   useEffect(() => {
     let active = true;
@@ -86,6 +101,24 @@ export default function App() {
     setBundle({ ...bundle, ...moment, runtimeConfig: config });
   }
 
+  if (!entered) {
+    return (
+      <Splash
+        onEnter={() => {
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
+          setEntered(true);
+        }}
+        onSeeFlow={() => {
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
+          setEntered(true);
+          setFlowOpen(true);
+        }}
+      />
+    );
+  }
+
   if (!bundle) {
     return (
       <main className="loading-screen" aria-live="polite">
@@ -103,16 +136,23 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="site-header">
-        <a className="brand" href="#main-content" aria-label="Market Radar home">
+        <button className="brand brand-button" type="button" onClick={() => setEntered(false)} aria-label="Return to Market Radar welcome">
           <span className="brand-mark" aria-hidden="true">
             <span />
             <span />
             <span />
           </span>
           <span>Market Radar</span>
-        </a>
+        </button>
         <div className="header-actions">
           <span className="fictional-badge">Fictional guided demo</span>
+          <button
+            className="button button-quiet"
+            type="button"
+            onClick={() => setFlowOpen(true)}
+          >
+            Data flow
+          </button>
           <button
             className="button button-primary"
             type="button"
@@ -324,7 +364,75 @@ export default function App() {
       {intakeOpen && (
         <IntakePanel mode={bundle.mode} onClose={() => setIntakeOpen(false)} />
       )}
+      {flowOpen && (
+        <IngestionPanel mode={bundle.mode} onClose={() => setFlowOpen(false)} />
+      )}
     </div>
+  );
+}
+
+function Splash({
+  onEnter,
+  onSeeFlow
+}: {
+  onEnter: () => void;
+  onSeeFlow: () => void;
+}) {
+  return (
+    <main id="main-content" className="splash-screen">
+      <header className="splash-header">
+        <div className="brand brand-on-dark" aria-label="Market Radar">
+          <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
+          <span>Market Radar</span>
+        </div>
+        <span className="splash-demo-badge">Fictional showcase</span>
+      </header>
+
+      <div className="splash-grid">
+        <section className="splash-copy" aria-labelledby="splash-title">
+          <p className="splash-kicker"><span aria-hidden="true" /> Evidence before answers</p>
+          <h1 id="splash-title" aria-label="See what changed. Then trace why.">
+            See what changed.<br /><em>Then trace why.</em>
+          </h1>
+          <p className="splash-intro">
+            A calm, rewindable view of market intelligence—where every state can lead back to its source, policy, code, and receipt.
+          </p>
+          <div className="splash-actions">
+            <button className="button splash-primary" type="button" onClick={onEnter}>
+              Enter the replay <span aria-hidden="true">→</span>
+            </button>
+            <button className="button splash-secondary" type="button" onClick={onSeeFlow}>
+              See how data arrives
+            </button>
+          </div>
+          <div className="splash-safety">
+            <span aria-hidden="true">✓</span>
+            <p><strong>Safe by design</strong>Fictional data, no recommendations, no trading actions.</p>
+          </div>
+        </section>
+
+        <div className="signal-stage" aria-label="A visual path from source signals to a traceable state">
+          <div className="signal-orbit orbit-one" aria-hidden="true" />
+          <div className="signal-orbit orbit-two" aria-hidden="true" />
+          <div className="signal-node node-source"><span>01</span><strong>Source</strong><small>Observed</small></div>
+          <div className="signal-node node-check"><span>02</span><strong>Checks</strong><small>Conforms</small></div>
+          <div className="signal-node node-state"><span>03</span><strong>State</strong><small>Traceable</small></div>
+          <div className="signal-core">
+            <span>At 11:00 ET</span>
+            <strong>Aster</strong>
+            <p>3 observed states</p>
+            <i aria-hidden="true">✓</i>
+          </div>
+          <div className="signal-caption"><span aria-hidden="true" /> Fully replayable</div>
+        </div>
+      </div>
+
+      <footer className="splash-footer" aria-label="Market Radar principles">
+        <div><span>01</span><p><strong>Rewind the day</strong>Return to any knowledge-time moment.</p></div>
+        <div><span>02</span><p><strong>Reveal gently</strong>Open one layer of detail at a time.</p></div>
+        <div><span>03</span><p><strong>Verify the path</strong>Follow every result to its evidence.</p></div>
+      </footer>
+    </main>
   );
 }
 

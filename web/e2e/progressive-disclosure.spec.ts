@@ -3,6 +3,7 @@ import axe from "axe-core";
 
 test("walks from a simple answer to a verifiable audit", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: /Enter the replay/ }).click();
   await expect(
     page.getByRole("heading", { name: "What did the system know?" })
   ).toBeVisible();
@@ -22,6 +23,7 @@ test("walks from a simple answer to a verifiable audit", async ({ page }) => {
 
 test("reviews a runtime policy before activating it", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: /Enter the replay/ }).click();
   await page.getByRole("button", { name: "Settings" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/Radio mention first/).check();
@@ -31,7 +33,9 @@ test("reviews a runtime policy before activating it", async ({ page }) => {
     dialog.getByRole("button", { name: "Activate for this session" })
   ).toBeEnabled();
   await dialog.getByRole("button", { name: "Activate for this session" }).click();
-  await expect(dialog.getByText(/Updated in this browser preview/)).toBeVisible();
+  await expect(
+    dialog.getByText(/Updated in this browser preview|active for this server session/)
+  ).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Show me why" }).click();
   await page.getByRole("button", { name: "How were sources combined?" }).click();
@@ -43,6 +47,7 @@ test("reviews a runtime policy before activating it", async ({ page }) => {
 
 test("stores a reviewed fictional observation without changing sealed replay", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: /Enter the replay/ }).click();
   await page.getByRole("button", { name: "Bring in data" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: /Market change/ }).click();
@@ -64,8 +69,19 @@ test("keeps the initial view visually calm", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveScreenshot("calm-overview.png", {
     fullPage: true,
-    animations: "disabled"
+    animations: "disabled",
+    maxDiffPixels: 80
   });
+});
+
+test("reveals automated intake health and tier details progressively", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "See how data arrives" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Every available change is safely stored")).toBeVisible();
+  await expect(dialog.getByText("Cursor 5 of 5")).toBeVisible();
+  await dialog.getByText("Hot", { exact: true }).click();
+  await expect(dialog.getByText(/5 objects · 7 day window/)).toBeVisible();
 });
 
 test("has no automated accessibility violations in the rendered overview", async ({

@@ -21,6 +21,15 @@ infrastructure and recovery logic. Connector credentials are resolved only
 through projected secret references; `config/v2-connectors.conf` keeps the
 connector disabled until the private deployment is ready.
 
+The always-on control path is now exercised end to end with a generated,
+non-resolving fictional stream. The Rust CDC supervisor uses a durable source
+cursor, rejects gaps, retries safely after a pre-checkpoint crash, preserves
+every delivery receipt, and separates stable semantic change identity from
+delivery identity. It writes UTC receipt-time partitions to hot and warm layouts
+and supports an explicit cold-archive threshold. This is the test harness for a
+future Alpaca SIP adapter, not a substitute for provider sequence and recovery
+semantics.
+
 Official references:
 - https://docs.alpaca.markets/us/docs/paper-trading
 - https://docs.alpaca.markets/us/reference/stocksnapshots-1
@@ -31,7 +40,7 @@ Official references:
 - https://redditinc.com/policies/data-api-terms
 
 ## Pipeline design
-1. Ingest immutable source observations; distinguish event occurrence, source publication, first seen and fetch time. **Foundation implemented:** live Alpaca scans and manual SEC lookups now populate immutable observations and fetch receipts; demo scans remain excluded.
+1. Ingest immutable source observations; distinguish event occurrence, source publication, first seen and fetch time. **Foundation implemented:** live Alpaca scans and manual SEC lookups populate v0.2 observations and receipts; v2 adds receipt-first fictional automated intake, semantic change envelopes, durable checkpoints and tiered UTC storage.
 2. Map stable issuer ID (CIK) and point-in-time security/ticker identity. Do not assume an ambiguous cashtag is a company.
 3. Normalize distinct facts; deduplicate syndicated headlines without suppressing unique events.
 4. Classify catalyst, severity, direction uncertainty, source authority and dilution/financing risk.

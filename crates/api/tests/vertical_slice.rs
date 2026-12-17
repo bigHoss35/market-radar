@@ -322,6 +322,67 @@ fn local_intake_is_receipt_first_deduplicated_and_publicly_disabled() {
     fs::remove_dir_all(root).unwrap();
 }
 
+#[test]
+fn automated_cdc_advances_durable_cursor_and_reports_storage_health() {
+    let root = temporary_root("automated-cdc");
+    let archive = root.join("archive");
+    let audit = root.join("audit");
+    let repo = repo_root();
+    run_pipeline(&repo, &archive, &audit).unwrap();
+
+    let read_only = ApiState::load(&repo, &archive).unwrap();
+    let paused = read_only.route("GET", "/v1/ingestion");
+    assert_eq!(paused.status, 200);
+    assert!(paused.body.contains("\"effective_enabled\":false"));
+    assert!(read_only.run_automated_ingestion_cycle().is_err());
+
+    let editable = ApiState::load_with_config_edits(&repo, &archive, true).unwrap();
+    assert_eq!(
+        editable
+            .run_automated_ingestion_cycle()
+            .unwrap()
+            .committed_cursor,
+        2
+    );
+    assert_eq!(
+        editable
+            .run_automated_ingestion_cycle()
+            .unwrap()
+            .committed_cursor,
+        4
+    );
+    assert_eq!(
+        editable
+            .run_automated_ingestion_cycle()
+            .unwrap()
+            .committed_cursor,
+        5
+    );
+    let health = editable.route("GET", "/v1/ingestion");
+    assert_eq!(health.status, 200);
+    assert!(health.body.contains("\"state\":\"caught-up\""));
+    assert!(health.body.contains("\"committed\":5"));
+    assert!(health.body.contains("\"lag\":0"));
+    assert!(health.body.contains("\"accepted_changes\":5"));
+    assert!(health.body.contains("\"warm\""));
+    assert!(health.body.contains("\"objects\":5"));
+    assert!(
+        archive
+            .join("runtime/checkpoints/fictional-market-stream.mrcheckpoint")
+            .is_file()
+    );
+
+    let restarted = ApiState::load_with_config_edits(&repo, &archive, true).unwrap();
+    assert_eq!(
+        restarted
+            .run_automated_ingestion_cycle()
+            .unwrap()
+            .accepted_changes,
+        0
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
 fn assert_tree_files_equal(left: &Path, right: &Path) {
     let left_files = collect_files(left);
     let right_files = collect_files(right);

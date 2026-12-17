@@ -14,6 +14,7 @@ import type {
   IntakeDraft,
   IntakeResult,
   IntakeSummary,
+  IngestionHealth,
   ManifestResponse,
   RuntimeConfigResponse
 } from "./types";
@@ -182,6 +183,52 @@ export async function loadIntakeSummary(
     };
   }
   return fetchJson<IntakeSummary>("/v1/intake");
+}
+
+export async function loadIngestionHealth(
+  mode: DemoBundle["mode"]
+): Promise<IngestionHealth> {
+  if (forceDemo || mode === "snapshot") {
+    return {
+      enabled: true,
+      effective_enabled: true,
+      fictional_only: true,
+      state: "caught-up",
+      source: {
+        connector_id: "fictional-market-stream",
+        source_id: "fictional-market-stream",
+        source_url: "https://stream.example.invalid/v1/trades",
+        poll_interval_ms: 1000,
+        max_batch_records: 2
+      },
+      cursor: { committed: 5, available: 5, lag: 0 },
+      activity: {
+        cycles: 3,
+        accepted_changes: 5,
+        duplicate_changes: 0,
+        gap_errors: 0,
+        error_count: 0,
+        last_checkpoint_id:
+          "sha256:1616161616161616161616161616161616161616161616161616161616161616",
+        last_receipt_id:
+          "sha256:1818181818181818181818181818181818181818181818181818181818181818",
+        last_success_at_utc: "2026-12-16T16:00:00.000Z",
+        last_error: null
+      },
+      storage: {
+        format: "mrcdc-v1",
+        compression: "none",
+        partition_clock: "server-received-utc",
+        hot: { role: "current read projection", objects: 5, retention_days: 7 },
+        warm: { role: "canonical replay source", objects: 5, retention_days: 365 },
+        cold: { role: "immutable archive target", objects: 0, after_days: 365 },
+        checkpoint_history: 3
+      },
+      configuration_fingerprint:
+        "sha256:1919191919191919191919191919191919191919191919191919191919191919"
+    };
+  }
+  return fetchJson<IngestionHealth>("/v1/ingestion");
 }
 
 export async function storeFictionalObservation(

@@ -1084,3 +1084,166 @@ mrs:ControlEvaluationShape
         sh:class mr:DeploymentEnvironment ;
         sh:minCount 1
     ] .
+
+mrs:ChangeEnvelopeShape
+    a sh:NodeShape ;
+    sh:targetClass mr:ChangeEnvelope ;
+    sh:property [
+        sh:path mr:fingerprint ;
+        sh:datatype xsd:string ;
+        sh:pattern "^sha256:[0-9a-f]{64}$" ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:changeOperation ;
+        sh:in ( mr:SnapshotChange mr:CreateChange mr:UpdateChange mr:CorrectionChange mr:RetractionChange mr:DeleteChange ) ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:sourceCursor ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 0 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:afterVersion ;
+        sh:class prov:Entity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:hasReceipt ;
+        sh:class mr:FetchReceipt ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:receivedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:computedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:governedByConfiguration ;
+        sh:class mr:ConfigurationSnapshot ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:isFictional ;
+        sh:datatype xsd:boolean ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:SourceCheckpointShape
+    a sh:NodeShape ;
+    sh:targetClass mr:SourceCheckpoint ;
+    sh:property [
+        sh:path mr:fingerprint ;
+        sh:datatype xsd:string ;
+        sh:pattern "^sha256:[0-9a-f]{64}$" ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:checkpointFor ;
+        sh:class mr:ConnectorDefinition ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:sourceCursor ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 0 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:sourceCheckpointAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:commitsThrough ;
+        sh:class mr:ChangeEnvelope ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:governedByConfiguration ;
+        sh:class mr:ConfigurationSnapshot ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:StorageArtifactShape
+    a sh:NodeShape ;
+    sh:targetClass mr:StorageArtifact ;
+    sh:property [
+        sh:path mr:storedInTier ;
+        sh:in ( mr:HotTier mr:WarmTier mr:ColdTier ) ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:storesEnvelope ;
+        sh:class mr:ChangeEnvelope ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:governedByRetentionPolicy ;
+        sh:class mr:RetentionPolicy ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:RetentionPolicyShape
+    a sh:NodeShape ;
+    sh:targetClass mr:RetentionPolicy ;
+    sh:property [
+        sh:path mr:hotRetentionDays ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:warmRetentionDays ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:coldAfterDays ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 0 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:storageFormat ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:compressionFormat ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .

@@ -173,3 +173,43 @@ export interface IntakeResult {
   sealed_replay_updated: false;
   message: string;
 }
+
+export interface IngestionHealth {
+  enabled: boolean;
+  effective_enabled: boolean;
+  fictional_only: true;
+  state: "ready" | "starting" | "running" | "caught-up" | "degraded";
+  source: {
+    connector_id: string;
+    source_id: string;
+    source_url: string;
+    poll_interval_ms: number;
+    max_batch_records: number;
+  };
+  cursor: {
+    committed: number;
+    available: number;
+    lag: number;
+  };
+  activity: {
+    cycles: number;
+    accepted_changes: number;
+    duplicate_changes: number;
+    gap_errors: number;
+    error_count: number;
+    last_checkpoint_id: string | null;
+    last_receipt_id: string | null;
+    last_success_at_utc: string | null;
+    last_error: string | null;
+  };
+  storage: {
+    format: string;
+    compression: string;
+    partition_clock: "server-received-utc";
+    hot: { role: string; objects: number; retention_days: number };
+    warm: { role: string; objects: number; retention_days: number };
+    cold: { role: string; objects: number; after_days: number };
+    checkpoint_history: number;
+  };
+  configuration_fingerprint: string;
+}

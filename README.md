@@ -6,7 +6,8 @@ system. The repository contains two deliberately separate implementations:
 - **v0.2 reference:** the working standard-library Python application preserved
   by the immutable `v0.2` Git tag.
 - **v2 vertical slice:** a dependency-free Rust workspace that proves fictional
-  receipt-first intake, data-quality quarantine, semantic event deduplication,
+  automated CDC, receipt-first intake, durable source checkpoints, hot/warm/cold
+  storage layouts, data-quality quarantine, semantic event deduplication,
   policy-driven field fusion, validated state transitions, replay, simulation,
   explanations, restore, and audit bundles, with a React/TypeScript guided UI.
 
@@ -45,10 +46,11 @@ scripts/v2.sh serve
 scripts/web.sh dev
 ```
 
-Open `http://127.0.0.1:4173`. The interface reveals one layer at a time: plain
-summary, evidence, source arbitration, then fingerprints and audit details. If
-the Rust API is unavailable, it uses a clearly labeled committed fictional
-snapshot.
+Open `http://127.0.0.1:4173`. A styled welcome page introduces the system before
+the interface reveals one layer at a time: plain summary, evidence, source
+arbitration, then fingerprints and audit details. **Data flow** shows automated
+source progress and explains storage tiers progressively. If the Rust API is
+unavailable, the UI uses a clearly labeled committed fictional snapshot.
 
 The **Bring in data** flow exercises the actual receipt-first Rust intake path
 without terminal work. It currently accepts only clearly labeled fictional
@@ -79,6 +81,16 @@ never returned by the API, committed, logged, or stored in the archive. See
 first planned real-time market-data connector, but remains disabled until a
 private deployment, entitlement, gap-recovery tests, and projected secrets
 exist. This does not add broker or order-execution capability.
+
+The first automated connector is intentionally a local, non-resolving fictional
+stream. It polls under a bounded supervisor, rejects cursor gaps, stores raw
+bytes and receipts before parsing, emits stable semantic change envelopes, and
+commits its durable source checkpoint last. Warm objects are the canonical
+replay source, hot objects are current read projections, and cold is an
+immutable archive target governed by explicit age thresholds in
+`config/v2-ingestion.conf`. The current dependency-free format is `mrcdc-v1`
+without compression; it does not claim Parquet, Zstandard, S3, or a real market
+connection yet.
 
 Validation:
 

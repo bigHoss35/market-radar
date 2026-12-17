@@ -1009,3 +1009,51 @@ ex:natural-language-explanation {
         prov:wasGeneratedBy ex:ExplanationRenderingRun ;
         mr:isFictional true .
 }
+
+ex:automated-change-capture {
+    ex:MarketPriceChange
+        a mr:ChangeEnvelope ;
+        rdfs:label "Fictional cursor-addressed market-price change" ;
+        mr:fingerprint "sha256:1515151515151515151515151515151515151515151515151515151515151515" ;
+        mr:changeOperation mr:CreateChange ;
+        mr:sourceCursor 1 ;
+        mr:afterVersion ex:QuoteObservation ;
+        mr:hasReceipt ex:MarketReceipt ;
+        mr:receivedAt "2026-12-16T14:30:01Z"^^xsd:dateTimeStamp ;
+        mr:computedAt "2026-12-16T14:30:01.010Z"^^xsd:dateTimeStamp ;
+        mr:governedByConfiguration ex:ConfigSnapshot ;
+        mr:isFictional true .
+
+    ex:MarketStreamCheckpoint
+        a mr:SourceCheckpoint ;
+        rdfs:label "Fictional market-stream source checkpoint" ;
+        mr:fingerprint "sha256:1616161616161616161616161616161616161616161616161616161616161616" ;
+        mr:checkpointFor ex:MarketConnector ;
+        mr:sourceCursor 1 ;
+        mr:sourceCheckpointAt "2026-12-16T14:30:01.011Z"^^xsd:dateTimeStamp ;
+        mr:commitsThrough ex:MarketPriceChange ;
+        mr:governedByConfiguration ex:ConfigSnapshot ;
+        mr:isFictional true .
+
+    ex:AutomatedRetentionPolicy
+        a mr:RetentionPolicy ;
+        rdfs:label "Fictional explicit hot, warm, and cold policy" ;
+        mr:hotRetentionDays 7 ;
+        mr:warmRetentionDays 365 ;
+        mr:coldAfterDays 365 ;
+        mr:storageFormat "mrcdc-v1" ;
+        mr:compressionFormat "none" ;
+        mr:isFictional true .
+
+    ex:WarmChangeObject
+        a mr:WarmCanonicalArtifact, mr:StorageArtifact ;
+        rdfs:label "Fictional warm canonical change object" ;
+        mr:fingerprint "sha256:1717171717171717171717171717171717171717171717171717171717171717" ;
+        mr:storageUri "file://./warm/cdc/knowledge_date=2026-12-16/change.mrcdc"^^xsd:anyURI ;
+        mr:mediaType "application/vnd.market-radar.change-envelope-v1" ;
+        mr:byteLength 512 ;
+        mr:storedInTier mr:WarmTier ;
+        mr:storesEnvelope ex:MarketPriceChange ;
+        mr:governedByRetentionPolicy ex:AutomatedRetentionPolicy ;
+        mr:isFictional true .
+}

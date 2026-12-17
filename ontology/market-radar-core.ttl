@@ -1850,3 +1850,155 @@ mr:archiveRoot a owl:DatatypeProperty ;
     rdfs:domain mr:ArchiveManifest ;
     rdfs:range xsd:anyURI ;
     rdfs:label "archive root"@en .
+
+#################################################################
+# Change capture, source checkpoints, and storage tiers
+#################################################################
+
+mr:ChangeEnvelope a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "change envelope"@en ;
+    skos:definition "An immutable, source-cursor-addressed description of one observed semantic change. Delivery receipts may be duplicated while the change identity remains stable."@en .
+
+mr:SourceCheckpoint a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "source checkpoint"@en ;
+    skos:definition "A durable statement that a connector has committed every contiguous source cursor through a specified change."@en .
+
+mr:ChangeOperation a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "change operation"@en .
+
+mr:StorageTier a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "storage tier"@en .
+
+mr:StorageArtifact a owl:Class ;
+    rdfs:subClassOf mr:ArchivedArtifact ;
+    rdfs:label "storage artifact"@en .
+
+mr:HotProjectionArtifact a owl:Class ;
+    rdfs:subClassOf mr:StorageArtifact ;
+    rdfs:label "hot projection artifact"@en .
+
+mr:WarmCanonicalArtifact a owl:Class ;
+    rdfs:subClassOf mr:StorageArtifact ;
+    rdfs:label "warm canonical artifact"@en .
+
+mr:ColdArchiveArtifact a owl:Class ;
+    rdfs:subClassOf mr:StorageArtifact ;
+    rdfs:label "cold archive artifact"@en .
+
+mr:RetentionPolicy a owl:Class ;
+    rdfs:subClassOf mr:Policy ;
+    rdfs:label "retention policy"@en .
+
+mr:changeOperation a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ChangeEnvelope ;
+    rdfs:range mr:ChangeOperation ;
+    rdfs:label "change operation"@en .
+
+mr:sourceCursor a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "source cursor"@en .
+
+mr:sourceCheckpointAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:SourceCheckpoint ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "source checkpoint at"@en .
+
+mr:beforeVersion a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ChangeEnvelope ;
+    rdfs:range prov:Entity ;
+    rdfs:label "before version"@en .
+
+mr:afterVersion a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:ChangeEnvelope ;
+    rdfs:range prov:Entity ;
+    rdfs:label "after version"@en .
+
+mr:hasReceipt a owl:ObjectProperty ;
+    rdfs:domain mr:ChangeEnvelope ;
+    rdfs:range mr:FetchReceipt ;
+    rdfs:label "has receipt"@en .
+
+mr:checkpointFor a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:SourceCheckpoint ;
+    rdfs:range mr:ConnectorDefinition ;
+    rdfs:label "checkpoint for"@en .
+
+mr:commitsThrough a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:SourceCheckpoint ;
+    rdfs:range mr:ChangeEnvelope ;
+    rdfs:label "commits through"@en .
+
+mr:governedByConfiguration a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:range mr:ConfigurationSnapshot ;
+    rdfs:label "governed by configuration"@en .
+
+mr:storedInTier a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:StorageArtifact ;
+    rdfs:range mr:StorageTier ;
+    rdfs:label "stored in tier"@en .
+
+mr:storesEnvelope a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:StorageArtifact ;
+    rdfs:range mr:ChangeEnvelope ;
+    rdfs:label "stores envelope"@en .
+
+mr:governedByRetentionPolicy a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:StorageArtifact ;
+    rdfs:range mr:RetentionPolicy ;
+    rdfs:label "governed by retention policy"@en .
+
+mr:hotRetentionDays a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:RetentionPolicy ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "hot retention days"@en .
+
+mr:warmRetentionDays a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:RetentionPolicy ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "warm retention days"@en .
+
+mr:coldAfterDays a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:RetentionPolicy ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "cold after days"@en .
+
+mr:storageFormat a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:RetentionPolicy ;
+    rdfs:range xsd:string ;
+    rdfs:label "storage format"@en .
+
+mr:compressionFormat a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:RetentionPolicy ;
+    rdfs:range xsd:string ;
+    rdfs:label "compression format"@en .
+
+mr:SnapshotChange a owl:NamedIndividual, mr:ChangeOperation ;
+    skos:prefLabel "snapshot"@en .
+
+mr:CreateChange a owl:NamedIndividual, mr:ChangeOperation ;
+    skos:prefLabel "create"@en .
+
+mr:UpdateChange a owl:NamedIndividual, mr:ChangeOperation ;
+    skos:prefLabel "update"@en .
+
+mr:CorrectionChange a owl:NamedIndividual, mr:ChangeOperation ;
+    skos:prefLabel "correction"@en .
+
+mr:RetractionChange a owl:NamedIndividual, mr:ChangeOperation ;
+    skos:prefLabel "retraction"@en .
+
+mr:DeleteChange a owl:NamedIndividual, mr:ChangeOperation ;
+    skos:prefLabel "delete"@en .
+
+mr:HotTier a owl:NamedIndividual, mr:StorageTier ;
+    skos:prefLabel "hot"@en .
+
+mr:WarmTier a owl:NamedIndividual, mr:StorageTier ;
+    skos:prefLabel "warm"@en .
+
+mr:ColdTier a owl:NamedIndividual, mr:StorageTier ;
+    skos:prefLabel "cold"@en .

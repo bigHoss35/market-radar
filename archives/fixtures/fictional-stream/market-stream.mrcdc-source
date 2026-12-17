@@ -1,0 +1,9 @@
+MARKET-RADAR-CDC-FICTIONAL/1
+source_url=https://stream.example.invalid/v1/trades
+fictional=true
+---
+1|2026-12-16T14:30:00Z|TradeObservation|issuer:ASTER|last_price_usd|10.00|observation
+2|2026-12-16T14:30:04Z|TradeObservation|issuer:ASTER|last_price_usd|10.05|observation
+3|2026-12-16T14:30:08Z|TradeObservation|issuer:ASTER|last_price_usd|10.02|observation
+4|2026-12-16T14:30:12Z|TradeObservation|issuer:ASTER|last_price_usd|10.11|observation
+5|2026-12-16T14:30:16Z|TradeObservation|issuer:ASTER|last_price_usd|10.09|observation

@@ -13,6 +13,7 @@ use std::time::Duration;
 use market_radar_archive::{
     AuditBundle, DayManifest, LocalArchive, copy_tree, verify_audit_bundle,
 };
+use market_radar_cdc::{CdcConfig, CdcSupervisor, CycleReport};
 use market_radar_domain::{
     CanonicalEvent, DomainError, Fingerprints, Timestamp, encode_fields, json_escape, sha256_hex,
 };
@@ -493,6 +494,7 @@ pub fn build_fingerprints(repo_root: &Path) -> Result<Fingerprints, DomainError>
     let config_paths = [
         "config/v2-connectors.conf",
         "config/v2-fictional-slice.conf",
+        "config/v2-ingestion.conf",
         "config/v2-state-machine.conf",
         "config/v2-fusion-policy.conf",
     ];
@@ -775,6 +777,7 @@ pub struct ApiState {
     runtime: Arc<RwLock<RuntimeConfiguration>>,
     intake: FixtureIntake,
     intake_activity: Arc<RwLock<IntakeActivity>>,
+    cdc: CdcSupervisor,
     config_edits_enabled: bool,
 }
 
@@ -873,6 +876,12 @@ impl ApiState {
         );
         let machine_version = config_value(&machine_text, "state_machine_version")?;
         let intake = FixtureIntake::new(archive.clone(), config.limits, fingerprints.clone())?;
+        let cdc = CdcSupervisor::new(
+            CdcConfig::load(repo_root)?,
+            archive.clone(),
+            intake.clone(),
+            fingerprints.clone(),
+        )?;
         let mut semantic_event_receipts = events
             .iter()
             .map(|event| (event.event_id.clone(), event.receipt_ids.len()))
@@ -907,8 +916,25 @@ impl ApiState {
             })),
             intake,
             intake_activity: Arc::new(RwLock::new(intake_activity)),
+            cdc,
             config_edits_enabled,
         })
+    }
+
+    pub fn run_automated_ingestion_cycle(&self) -> Result<CycleReport, DomainError> {
+        if !self.config_edits_enabled {
+            return Err(DomainError(
+                "automated ingestion is disabled on the public read-only service".to_owned(),
+            ));
+        }
+        self.cdc.run_cycle()
+    }
+
+    pub fn start_automated_ingestion(&self) -> Result<(), DomainError> {
+        if self.config_edits_enabled {
+            self.cdc.start()?;
+        }
+        Ok(())
     }
 
     #[must_use]
@@ -930,6 +956,15 @@ impl ApiState {
         }
         if path == "/v1/intake" {
             return self.route_intake(method, query, body);
+        }
+        if path == "/v1/ingestion" {
+            if method != "GET" {
+                return HttpResponse::error(405, "GET is required for ingestion health");
+            }
+            return match self.cdc.summary_json(self.config_edits_enabled) {
+                Ok(body) => HttpResponse::json(200, &body),
+                Err(error) => HttpResponse::error(500, &error.0),
+            };
         }
         if method != "GET" {
             return HttpResponse::json(405, "{\"error\":\"read-only API; GET required\"}\n");
@@ -1546,6 +1581,7 @@ pub fn serve(state: ApiState, bind: &str, max_connections: usize) -> Result<(), 
         }
     }
     let listener = TcpListener::bind(bind)?;
+    state.start_automated_ingestion()?;
     let state = Arc::new(state);
     let active = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming() {

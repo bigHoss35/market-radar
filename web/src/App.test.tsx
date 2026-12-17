@@ -8,6 +8,11 @@ describe("human-friendly progressive disclosure", () => {
     render(<App />);
 
     expect(
+      screen.getByRole("heading", { name: "See what changed. Then trace why." })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Enter the replay/ }));
+
+    expect(
       await screen.findByRole("heading", { name: "What did the system know?" })
     ).toBeInTheDocument();
     expect(screen.getByText("Market activity was observed")).toBeInTheDocument();
@@ -38,6 +43,7 @@ describe("human-friendly progressive disclosure", () => {
 
   it("supports friendly runtime setting review before activation", async () => {
     render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Enter the replay/ }));
     await screen.findByRole("heading", { name: "What did the system know?" });
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
@@ -60,6 +66,7 @@ describe("human-friendly progressive disclosure", () => {
 
   it("guides a fictional observation through review and receipt-first storage", async () => {
     render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Enter the replay/ }));
     await screen.findByRole("heading", { name: "What did the system know?" });
 
     fireEvent.click(screen.getByRole("button", { name: "Bring in data" }));
@@ -87,7 +94,9 @@ describe("human-friendly progressive disclosure", () => {
 
   it("has no automatically detectable accessibility violations on first view", async () => {
     const { container } = render(<App />);
-    await screen.findByRole("heading", { name: "What did the system know?" });
+    expect(
+      screen.getByRole("heading", { name: "See what changed. Then trace why." })
+    ).toBeInTheDocument();
     const result = await axe.run(container, {
       rules: {
         // jsdom has no canvas-backed color computation; Playwright covers the
@@ -96,5 +105,19 @@ describe("human-friendly progressive disclosure", () => {
       }
     });
     expect(result.violations).toEqual([]);
+  });
+
+  it("explains automated CDC and storage without exposing everything at once", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "See how data arrives" }));
+    expect(
+      await screen.findByRole("heading", { name: "Follow the data, one step at a time" })
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Every available change is safely stored")).toBeInTheDocument();
+    expect(screen.getByText("Cursor 5 of 5")).toBeInTheDocument();
+    expect(screen.getByText("Open only the layer you want")).toBeInTheDocument();
+    expect(screen.queryByText(/5 objects · 7 day window/)).not.toBeVisible();
+    fireEvent.click(screen.getByText("Hot"));
+    expect(screen.getByText(/5 objects · 7 day window/)).toBeVisible();
   });
 });
