@@ -1,0 +1,17 @@
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX sm: <https://example.org/market-radar/security-master#>
+
+SELECT ?issuer ?security ?listing ?venue ?symbol ?validFrom
+WHERE {
+  GRAPH ?graph {
+    ?issuer a sm:LegalEntity ;
+      mr:issues ?security .
+    ?security mr:hasListing ?listing .
+    ?listing mr:listedOn ?venue ;
+      mr:hasIdentifier ?assignment .
+    ?assignment a sm:SymbolAssignment ;
+      sm:assignedSymbol ?symbol ;
+      mr:validFrom ?validFrom .
+  }
+}
+ORDER BY ?issuer ?security ?listing

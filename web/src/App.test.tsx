@@ -4,6 +4,26 @@ import { describe, expect, it } from "vitest";
 import App from "./App";
 
 describe("human-friendly progressive disclosure", () => {
+  it("opens a calm updating market view and reveals identity and feed context", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
+
+    expect(await screen.findByRole("heading", { name: "Market now" })).toBeInTheDocument();
+    expect(screen.getByText("Fictional demo stream")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /XYZF/ })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.queryByText("A company, a security, and a listing")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Explore this stock" }));
+    expect(
+      screen.getByRole("heading", { name: "A company, a security, and a listing" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Single fictional venue")).toBeInTheDocument();
+    expect(screen.getByText(/not a claim that this is the complete market/i)).toBeInTheDocument();
+  });
+
   it("starts with a plain answer and reveals one deeper layer at a time", async () => {
     render(<App />);
 

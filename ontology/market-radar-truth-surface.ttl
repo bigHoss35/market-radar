@@ -1,0 +1,148 @@
+@prefix ts: <https://example.org/market-radar/truth-surface#> .
+@prefix sm: <https://example.org/market-radar/security-master#> .
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/truth-surface>
+    a owl:Ontology ;
+    dcterms:title "Market Radar truth-surface ontology"@en ;
+    dcterms:description "Versioned projections from source claims to provisional, knowledge-time-aware beliefs without discarding disagreement or lineage."@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "0.1.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/truth-surface/0.1.0> ;
+    owl:imports
+        <https://example.org/market-radar/core>,
+        <https://example.org/market-radar/security-master> .
+
+ts:TruthSurface a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "truth surface"@en ;
+    skos:definition "A governed projection space over entity, property, valid time, knowledge time, and policy. It represents current supportable belief rather than objective truth."@en .
+
+ts:TruthSurfaceSnapshot a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "truth-surface snapshot"@en ;
+    skos:definition "An immutable view of a truth surface at one knowledge-time cutoff under named policies and fingerprints."@en .
+
+ts:ProjectionCell a owl:Class ;
+    rdfs:subClassOf mr:DerivedClaim ;
+    rdfs:label "projection cell"@en ;
+    skos:definition "A provisional value for one entity and field under a specific truth surface, cutoff, and arbitration decision."@en .
+
+ts:CandidateClaimSet a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "candidate claim set"@en .
+
+ts:ArbitrationDecision a owl:Class ;
+    rdfs:subClassOf mr:Decision ;
+    rdfs:label "arbitration decision"@en .
+
+ts:ProjectionUncertainty a owl:Class ;
+    rdfs:subClassOf mr:ResearchArtifact ;
+    rdfs:label "projection uncertainty"@en .
+
+ts:TruthSurfaceDelta a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "truth-surface delta"@en .
+
+ts:projectsSurface a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:TruthSurfaceSnapshot ;
+    rdfs:range ts:TruthSurface ;
+    rdfs:label "projects surface"@en .
+
+ts:hasProjectionCell a owl:ObjectProperty ;
+    rdfs:domain ts:TruthSurfaceSnapshot ;
+    rdfs:range ts:ProjectionCell ;
+    rdfs:label "has projection cell"@en .
+
+ts:projectionSubject a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:ProjectionCell ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "projection subject"@en .
+
+ts:projectionField a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:ProjectionCell ;
+    rdfs:range xsd:string ;
+    rdfs:label "projection field"@en ;
+    mr:designNote "A stable field identifier is used operationally; ontology mappings may additionally relate it to an RDF property."@en .
+
+ts:projectedLiteralValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:ProjectionCell ;
+    rdfs:label "projected literal value"@en .
+
+ts:projectedResourceValue a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:ProjectionCell ;
+    rdfs:range prov:Entity ;
+    rdfs:label "projected resource value"@en .
+
+ts:hasCandidateClaimSet a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:ProjectionCell ;
+    rdfs:range ts:CandidateClaimSet ;
+    rdfs:label "has candidate claim set"@en .
+
+ts:hasCandidateClaim a owl:ObjectProperty ;
+    rdfs:domain ts:CandidateClaimSet ;
+    rdfs:range mr:Claim ;
+    rdfs:label "has candidate claim"@en .
+
+ts:selectedClaim a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:ArbitrationDecision ;
+    rdfs:range mr:Claim ;
+    rdfs:label "selected claim"@en .
+
+ts:consideredClaim a owl:ObjectProperty ;
+    rdfs:domain ts:ArbitrationDecision ;
+    rdfs:range mr:Claim ;
+    rdfs:label "considered claim"@en .
+
+ts:hasArbitrationDecision a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:ProjectionCell ;
+    rdfs:range ts:ArbitrationDecision ;
+    rdfs:label "has arbitration decision"@en .
+
+ts:hasUncertainty a owl:ObjectProperty ;
+    rdfs:domain ts:ProjectionCell ;
+    rdfs:range ts:ProjectionUncertainty ;
+    rdfs:label "has uncertainty"@en .
+
+ts:uncertaintyKind a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:ProjectionUncertainty ;
+    rdfs:range skos:Concept ;
+    rdfs:label "uncertainty kind"@en .
+
+ts:uncertaintyNote a owl:DatatypeProperty ;
+    rdfs:domain ts:ProjectionUncertainty ;
+    rdfs:range xsd:string ;
+    rdfs:label "uncertainty note"@en .
+
+ts:knowledgeTimeCutoff a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "knowledge-time cutoff"@en .
+
+ts:governedByPolicy a owl:ObjectProperty ;
+    rdfs:range mr:Policy ;
+    rdfs:label "governed by policy"@en .
+
+ts:priorSnapshot a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:TruthSurfaceDelta ;
+    rdfs:range ts:TruthSurfaceSnapshot ;
+    rdfs:label "prior snapshot"@en .
+
+ts:resultingSnapshot a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:TruthSurfaceDelta ;
+    rdfs:range ts:TruthSurfaceSnapshot ;
+    rdfs:label "resulting snapshot"@en .
+
+ts:changedCell a owl:ObjectProperty ;
+    rdfs:domain ts:TruthSurfaceDelta ;
+    rdfs:range ts:ProjectionCell ;
+    rdfs:label "changed cell"@en .
+
+ts:ProjectionCell owl:disjointWith mr:Observation, sm:ProviderAssetRecord .
+

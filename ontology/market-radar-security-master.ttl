@@ -1,0 +1,291 @@
+@prefix sm: <https://example.org/market-radar/security-master#> .
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/security-master>
+    a owl:Ontology ;
+    dcterms:title "Market Radar security master ontology"@en ;
+    dcterms:description "Provider-independent legal-entity, instrument, listing, symbol-assignment, classification, and relationship semantics for the Market Radar truth surface."@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "0.1.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/security-master/0.1.0> ;
+    owl:imports <https://example.org/market-radar/core> .
+
+#################################################################
+# Legal entities and roles
+#################################################################
+
+sm:LegalEntity a owl:Class ;
+    rdfs:subClassOf mr:Organization ;
+    rdfs:label "legal entity"@en ;
+    skos:definition "An organization recognized in a legal jurisdiction. Legal identity is distinct from a brand, security, listing, or ticker."@en .
+
+sm:Company a owl:Class ;
+    rdfs:subClassOf sm:LegalEntity ;
+    rdfs:label "company"@en .
+
+sm:Fund a owl:Class ;
+    rdfs:subClassOf sm:LegalEntity ;
+    rdfs:label "fund"@en .
+
+sm:Trust a owl:Class ;
+    rdfs:subClassOf sm:LegalEntity ;
+    rdfs:label "trust"@en .
+
+sm:GovernmentEntity a owl:Class ;
+    rdfs:subClassOf sm:LegalEntity ;
+    rdfs:label "government entity"@en .
+
+sm:Brand a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "brand"@en ;
+    skos:definition "A market-facing identity that is not assumed to be a legal entity."@en .
+
+sm:OrganizationRole a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "organization role"@en .
+
+sm:IssuerRole a owl:Class ;
+    rdfs:subClassOf sm:OrganizationRole ;
+    rdfs:label "issuer role"@en .
+
+sm:InvestmentAdviserRole a owl:Class ;
+    rdfs:subClassOf sm:OrganizationRole ;
+    rdfs:label "investment adviser role"@en .
+
+sm:DepositaryRole a owl:Class ;
+    rdfs:subClassOf sm:OrganizationRole ;
+    rdfs:label "depositary role"@en .
+
+sm:bearsRole a owl:ObjectProperty ;
+    rdfs:domain sm:LegalEntity ;
+    rdfs:range sm:OrganizationRole ;
+    owl:inverseOf sm:roleBorneBy ;
+    rdfs:label "bears role"@en .
+
+sm:roleBorneBy a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:OrganizationRole ;
+    rdfs:range sm:LegalEntity ;
+    rdfs:label "role borne by"@en .
+
+sm:roleAppliesTo a owl:ObjectProperty ;
+    rdfs:domain sm:OrganizationRole ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "role applies to"@en .
+
+sm:Company owl:disjointWith sm:Fund, sm:Trust, mr:Security, mr:Listing .
+sm:LegalEntity owl:disjointWith mr:Security, mr:Listing, mr:Identifier .
+
+#################################################################
+# Instruments and listings
+#################################################################
+
+sm:ShareClass a owl:Class ;
+    rdfs:subClassOf mr:EquitySecurity ;
+    rdfs:label "share class"@en ;
+    skos:definition "A distinct class of equity rights issued under a common set of terms."@en .
+
+sm:CommonStock a owl:Class ;
+    rdfs:subClassOf sm:ShareClass ;
+    rdfs:label "common stock"@en .
+
+sm:PreferredStock a owl:Class ;
+    rdfs:subClassOf sm:ShareClass ;
+    rdfs:label "preferred stock"@en .
+
+sm:ExchangeTradedFundShare a owl:Class ;
+    rdfs:subClassOf sm:ShareClass ;
+    rdfs:label "exchange-traded fund share"@en .
+
+sm:ClosedEndFundShare a owl:Class ;
+    rdfs:subClassOf sm:ShareClass ;
+    rdfs:label "closed-end fund share"@en .
+
+sm:DepositaryReceipt a owl:Class ;
+    rdfs:subClassOf mr:EquitySecurity ;
+    rdfs:label "depositary receipt"@en .
+
+sm:RealEstateInvestmentTrustShare a owl:Class ;
+    rdfs:subClassOf sm:ShareClass ;
+    rdfs:label "real-estate investment-trust share"@en .
+
+sm:Warrant a owl:Class ;
+    rdfs:subClassOf mr:Security ;
+    rdfs:label "warrant"@en .
+
+sm:DebtSecurity a owl:Class ;
+    rdfs:subClassOf mr:Security ;
+    rdfs:label "debt security"@en .
+
+sm:DerivativeInstrument a owl:Class ;
+    rdfs:subClassOf mr:FinancialInstrument ;
+    rdfs:label "derivative instrument"@en .
+
+sm:representsSecurity a owl:ObjectProperty ;
+    rdfs:domain sm:DepositaryReceipt ;
+    rdfs:range mr:Security ;
+    rdfs:label "represents security"@en .
+
+sm:underlyingInstrument a owl:ObjectProperty ;
+    rdfs:domain mr:FinancialInstrument ;
+    rdfs:range mr:FinancialInstrument ;
+    rdfs:label "underlying instrument"@en .
+
+sm:SecurityMasterEntry a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "security-master entry"@en ;
+    skos:definition "A versioned projection that connects one canonical instrument to its issuer, listings, identifiers, classifications, and provider records."@en .
+
+sm:SecurityMasterSnapshot a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "security-master snapshot"@en .
+
+sm:describesSecurity a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:SecurityMasterEntry ;
+    rdfs:range mr:Security ;
+    rdfs:label "describes security"@en .
+
+sm:hasMasterEntry a owl:ObjectProperty ;
+    rdfs:domain sm:SecurityMasterSnapshot ;
+    rdfs:range sm:SecurityMasterEntry ;
+    rdfs:label "has master entry"@en .
+
+#################################################################
+# Time-bounded symbol identity and provider records
+#################################################################
+
+sm:SymbolAssignment a owl:Class ;
+    rdfs:subClassOf mr:Identifier ;
+    rdfs:label "symbol assignment"@en ;
+    skos:definition "A time-bounded assignment of a local trading symbol to a listing. A symbol is not a permanent identity for a company or security."@en .
+
+sm:assignedToListing a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:SymbolAssignment ;
+    rdfs:range mr:Listing ;
+    rdfs:label "assigned to listing"@en .
+
+sm:assignedSymbol a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:SymbolAssignment ;
+    rdfs:range xsd:string ;
+    rdfs:label "assigned symbol"@en .
+
+sm:assignmentVenue a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:SymbolAssignment ;
+    rdfs:range mr:MarketVenue ;
+    rdfs:label "assignment venue"@en .
+
+sm:isPrimaryListingProjection a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:Listing ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "is primary-listing projection"@en ;
+    mr:designNote "This value is a projection under a policy and must retain the claim and policy that generated it."@en .
+
+sm:ProviderAssetRecord a owl:Class ;
+    rdfs:subClassOf mr:SourceArtifact ;
+    rdfs:label "provider asset record"@en ;
+    skos:definition "An immutable provider-specific description of an asset, preserved as evidence rather than treated as canonical identity."@en .
+
+sm:providerAssetIdentifier a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:ProviderAssetRecord ;
+    rdfs:range xsd:string ;
+    rdfs:label "provider asset identifier"@en .
+
+sm:ProviderIdentityAssertion a owl:Class ;
+    rdfs:subClassOf mr:IdentityAssertion ;
+    rdfs:label "provider identity assertion"@en .
+
+sm:assertsProviderRecord a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:ProviderIdentityAssertion ;
+    rdfs:range sm:ProviderAssetRecord ;
+    rdfs:label "asserts provider record"@en .
+
+#################################################################
+# Classification and relationship claims
+#################################################################
+
+sm:ClassificationAssertion a owl:Class ;
+    rdfs:subClassOf mr:ReportedClaim ;
+    rdfs:label "classification assertion"@en ;
+    skos:definition "A source-attributed claim that an entity belongs to a concept in a named, versioned classification scheme."@en .
+
+sm:classificationSubject a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:ClassificationAssertion ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "classification subject"@en .
+
+sm:classificationConcept a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:ClassificationAssertion ;
+    rdfs:range skos:Concept ;
+    rdfs:label "classification concept"@en .
+
+sm:classificationScheme a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:ClassificationAssertion ;
+    rdfs:range skos:ConceptScheme ;
+    rdfs:label "classification scheme"@en .
+
+sm:schemeVersion a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:range xsd:string ;
+    rdfs:label "scheme version"@en .
+
+sm:RelationshipAssertion a owl:Class ;
+    rdfs:subClassOf mr:ReportedClaim ;
+    rdfs:label "relationship assertion"@en ;
+    skos:definition "A provenance-bearing, time-bounded claim that two domain entities participate in a typed relationship."@en .
+
+sm:relationshipSubject a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:RelationshipAssertion ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "relationship subject"@en .
+
+sm:relationshipObject a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:RelationshipAssertion ;
+    rdfs:range mr:DomainEntity ;
+    rdfs:label "relationship object"@en .
+
+sm:relationshipType a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:RelationshipAssertion ;
+    rdfs:range skos:Concept ;
+    rdfs:label "relationship type"@en .
+
+sm:ownershipPercentage a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:RelationshipAssertion ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "ownership percentage"@en .
+
+#################################################################
+# Metadata dimensions kept distinct
+#################################################################
+
+sm:GeographicExposureAssertion a owl:Class ;
+    rdfs:subClassOf sm:ClassificationAssertion ;
+    rdfs:label "geographic exposure assertion"@en .
+
+sm:EconomicExposureAssertion a owl:Class ;
+    rdfs:subClassOf sm:ClassificationAssertion ;
+    rdfs:label "economic exposure assertion"@en .
+
+sm:RiskClassificationAssertion a owl:Class ;
+    rdfs:subClassOf sm:ClassificationAssertion ;
+    rdfs:label "risk classification assertion"@en .
+
+sm:incorporationJurisdiction a owl:ObjectProperty ;
+    rdfs:domain sm:LegalEntity ;
+    rdfs:range skos:Concept ;
+    rdfs:label "incorporation jurisdiction"@en .
+
+sm:headquartersJurisdiction a owl:ObjectProperty ;
+    rdfs:domain sm:LegalEntity ;
+    rdfs:range skos:Concept ;
+    rdfs:label "headquarters jurisdiction"@en .
+
+sm:quoteCurrency a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:Listing ;
+    rdfs:range skos:Concept ;
+    rdfs:label "quote currency"@en .
+

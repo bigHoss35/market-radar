@@ -31,6 +31,19 @@ fast-forward, counterfactual branches and side-by-side scenario comparison.
 Branches share immutable inputs and create new manifests; they never rewrite a
 baseline.
 
+The current executable kernel includes a config-driven price-threshold teaching
+strategy, integer-micro currency accounting, quote-touch modeled fills, explicit
+risk acceptance/rejection, transaction costs, end-of-day liquidation, drawdown,
+profit/loss, return, and a do-nothing benchmark. It requires schema, ontology,
+shape, configuration, code, and event-tape fingerprints. Its types contain no
+broker, credential, socket, or external-order capability.
+
+`config/v2-paper-simulation.conf` fixes the fictional cash pool, symbol,
+thresholds, order and position caps, transaction cost, action cap, and closeout
+behavior. Margin, shorting, options, and broker routing must all be exactly
+false; parsing fails if any is enabled. This is retrospective/local simulation,
+not prospective broker paper trading and not evidence of expected profit.
+
 ## Market and system realism
 
 Assumptions are plugins/configuration, never hidden constants:

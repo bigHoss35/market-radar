@@ -1,0 +1,39 @@
+@prefix naics: <https://example.org/market-radar/taxonomy/naics-2022#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/taxonomies/industry-naics-2022-sectors>
+    a owl:Ontology ;
+    dcterms:title "NAICS 2022 sector-level reference taxonomy"@en ;
+    dcterms:source <https://www.census.gov/naics/> ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "2022-sector-reference-1" .
+
+naics:Scheme a skos:ConceptScheme ;
+    skos:prefLabel "2022 NAICS sectors"@en ;
+    dcterms:source <https://www.census.gov/naics/reference_files_tools/2022_NAICS_Manual.pdf> ;
+    skos:scopeNote "Sector-level concepts only. More specific NAICS concepts may be loaded as separately versioned reference data."@en .
+
+naics:11 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "11" ; skos:prefLabel "Agriculture, Forestry, Fishing and Hunting"@en .
+naics:21 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "21" ; skos:prefLabel "Mining, Quarrying, and Oil and Gas Extraction"@en .
+naics:22 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "22" ; skos:prefLabel "Utilities"@en .
+naics:23 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "23" ; skos:prefLabel "Construction"@en .
+naics:31-33 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "31-33" ; skos:prefLabel "Manufacturing"@en .
+naics:42 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "42" ; skos:prefLabel "Wholesale Trade"@en .
+naics:44-45 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "44-45" ; skos:prefLabel "Retail Trade"@en .
+naics:48-49 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "48-49" ; skos:prefLabel "Transportation and Warehousing"@en .
+naics:51 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "51" ; skos:prefLabel "Information"@en .
+naics:52 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "52" ; skos:prefLabel "Finance and Insurance"@en .
+naics:53 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "53" ; skos:prefLabel "Real Estate and Rental and Leasing"@en .
+naics:54 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "54" ; skos:prefLabel "Professional, Scientific, and Technical Services"@en .
+naics:55 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "55" ; skos:prefLabel "Management of Companies and Enterprises"@en .
+naics:56 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "56" ; skos:prefLabel "Administrative and Support and Waste Management and Remediation Services"@en .
+naics:61 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "61" ; skos:prefLabel "Educational Services"@en .
+naics:62 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "62" ; skos:prefLabel "Health Care and Social Assistance"@en .
+naics:71 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "71" ; skos:prefLabel "Arts, Entertainment, and Recreation"@en .
+naics:72 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "72" ; skos:prefLabel "Accommodation and Food Services"@en .
+naics:81 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "81" ; skos:prefLabel "Other Services (except Public Administration)"@en .
+naics:92 a skos:Concept ; skos:topConceptOf naics:Scheme ; skos:notation "92" ; skos:prefLabel "Public Administration"@en .
+

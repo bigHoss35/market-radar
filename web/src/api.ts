@@ -16,8 +16,10 @@ import type {
   IntakeSummary,
   IngestionHealth,
   ManifestResponse,
+  MarketDashboardSnapshot,
   RuntimeConfigResponse
 } from "./types";
+import { fictionalMarketSnapshot } from "./data/fictionalMarket";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const forceDemo = import.meta.env.VITE_FORCE_DEMO === "true";
@@ -229,6 +231,17 @@ export async function loadIngestionHealth(
     };
   }
   return fetchJson<IngestionHealth>("/v1/ingestion");
+}
+
+export async function loadMarketDashboard(
+  mode: DemoBundle["mode"]
+): Promise<MarketDashboardSnapshot> {
+  if (forceDemo || mode === "snapshot") return fictionalMarketSnapshot();
+  try {
+    return await fetchJson<MarketDashboardSnapshot>("/v1/market-dashboard");
+  } catch {
+    return fictionalMarketSnapshot();
+  }
 }
 
 export async function storeFictionalObservation(

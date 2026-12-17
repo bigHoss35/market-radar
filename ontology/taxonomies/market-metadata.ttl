@@ -1,0 +1,45 @@
+@prefix tax: <https://example.org/market-radar/taxonomy#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/taxonomies/market-metadata>
+    a owl:Ontology ;
+    dcterms:title "Market Radar intraday market-metadata taxonomy"@en ;
+    dcterms:source "Market Radar v2 conceptual intraday market model"@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "1.0.0" .
+
+tax:MarketPhaseScheme a skos:ConceptScheme ; skos:prefLabel "market phases"@en .
+tax:PreMarketPhase a skos:Concept ; skos:topConceptOf tax:MarketPhaseScheme ; skos:prefLabel "pre-market"@en .
+tax:OpeningAuctionPhase a skos:Concept ; skos:topConceptOf tax:MarketPhaseScheme ; skos:prefLabel "opening auction"@en .
+tax:RegularSessionPhase a skos:Concept ; skos:topConceptOf tax:MarketPhaseScheme ; skos:prefLabel "regular session"@en .
+tax:ClosingAuctionPhase a skos:Concept ; skos:topConceptOf tax:MarketPhaseScheme ; skos:prefLabel "closing auction"@en .
+tax:PostMarketPhase a skos:Concept ; skos:topConceptOf tax:MarketPhaseScheme ; skos:prefLabel "post-market"@en .
+tax:MarketClosedPhase a skos:Concept ; skos:topConceptOf tax:MarketPhaseScheme ; skos:prefLabel "market closed"@en .
+
+tax:ListingStatusScheme a skos:ConceptScheme ; skos:prefLabel "listing statuses"@en .
+tax:ActiveListingStatus a skos:Concept ; skos:topConceptOf tax:ListingStatusScheme ; skos:prefLabel "active"@en .
+tax:InactiveListingStatus a skos:Concept ; skos:topConceptOf tax:ListingStatusScheme ; skos:prefLabel "inactive"@en .
+tax:HaltedListingStatus a skos:Concept ; skos:topConceptOf tax:ListingStatusScheme ; skos:prefLabel "halted"@en .
+tax:SuspendedListingStatus a skos:Concept ; skos:topConceptOf tax:ListingStatusScheme ; skos:prefLabel "suspended"@en .
+tax:DelistedListingStatus a skos:Concept ; skos:topConceptOf tax:ListingStatusScheme ; skos:prefLabel "delisted"@en .
+
+tax:LiquidityStateScheme a skos:ConceptScheme ; skos:prefLabel "intraday liquidity states"@en .
+tax:NoQuoteLiquidityState a skos:Concept ; skos:topConceptOf tax:LiquidityStateScheme ; skos:prefLabel "no current quote"@en .
+tax:WideSpreadLiquidityState a skos:Concept ; skos:topConceptOf tax:LiquidityStateScheme ; skos:prefLabel "wide spread"@en .
+tax:ThinLiquidityState a skos:Concept ; skos:topConceptOf tax:LiquidityStateScheme ; skos:prefLabel "thin liquidity"@en .
+tax:NormalLiquidityState a skos:Concept ; skos:topConceptOf tax:LiquidityStateScheme ; skos:prefLabel "normal observed liquidity"@en .
+
+tax:DataFreshnessScheme a skos:ConceptScheme ; skos:prefLabel "data freshness states"@en .
+tax:CurrentDataState a skos:Concept ; skos:topConceptOf tax:DataFreshnessScheme ; skos:prefLabel "current"@en .
+tax:DelayedDataState a skos:Concept ; skos:topConceptOf tax:DataFreshnessScheme ; skos:prefLabel "delayed"@en .
+tax:StaleDataState a skos:Concept ; skos:topConceptOf tax:DataFreshnessScheme ; skos:prefLabel "stale"@en .
+tax:GapDetectedDataState a skos:Concept ; skos:topConceptOf tax:DataFreshnessScheme ; skos:prefLabel "sequence gap detected"@en .
+
+tax:FeedCoverageScheme a skos:ConceptScheme ; skos:prefLabel "market-data feed coverage"@en .
+tax:SingleVenueCoverage a skos:Concept ; skos:topConceptOf tax:FeedCoverageScheme ; skos:prefLabel "single venue"@en .
+tax:ConsolidatedCoverage a skos:Concept ; skos:topConceptOf tax:FeedCoverageScheme ; skos:prefLabel "consolidated market"@en .
+tax:DelayedConsolidatedCoverage a skos:Concept ; skos:topConceptOf tax:FeedCoverageScheme ; skos:prefLabel "delayed consolidated market"@en .
+

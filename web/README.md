@@ -1,10 +1,12 @@
 # Market Radar web
 
 This React/TypeScript/Vite client is the human-friendly presentation layer for
-the fictional Rust vertical slice. A showcase welcome page leads into
-progressive disclosure: summary, evidence, source arbitration, then audit
-internals. The Data flow view explains CDC progress and hot/warm/cold storage
-one layer at a time. Presentation labels,
+the fictional Rust vertical slice. A showcase welcome page leads into a minimal
+updating stock dashboard. Selecting a stock reveals its company, security,
+listing, quote, feed coverage, and timestamps one layer at a time. The guided
+replay then provides progressive disclosure: summary, evidence, source
+arbitration, and audit internals. The Data flow view explains CDC progress and
+hot/warm/cold storage one layer at a time. Presentation labels,
 ordering, questions, state language, and field language live in
 `src/config/presentation.json`, which is a web projection of the ontology UI
 metadata. SHACL and the Rust runtime remain the validation authority.
@@ -28,6 +30,9 @@ npm run dev
 
 Vite proxies `/v1` and `/health` to the loopback Rust service. If it is not
 available, the UI falls back to a clearly labeled committed fictional snapshot.
+The current dashboard uses a clearly labeled fictional updating stream while
+the connected market-dashboard read contract is being added. It never labels
+preview prices as real or consolidated market coverage.
 
 Runtime configuration editing is disabled by default on the Rust service. The
 browser snapshot supports a session-only preview. The server-backed editor is

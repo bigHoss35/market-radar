@@ -70,8 +70,14 @@ class OntologyRepositoryTests(unittest.TestCase):
             "market-radar-core.ttl",
             "market-radar-shapes.ttl",
             "market-radar-ui.ttl",
+            "market-radar-security-master.ttl",
+            "market-radar-truth-surface.ttl",
+            "market-radar-intraday.ttl",
+            "market-radar-data-products.ttl",
+            "market-radar-paper-simulation.ttl",
             "examples/fictional-demo.trig",
             "docs/competency-questions.md",
+            "docs/taxonomy-registry.md",
         ):
             path = ONTOLOGY / relative
             self.assertTrue(path.is_file(), relative)
@@ -96,6 +102,106 @@ class OntologyRepositoryTests(unittest.TestCase):
             "mr:citesEvidence",
         ):
             self.assertIn(term, core)
+
+    def test_security_master_keeps_company_security_listing_and_symbol_distinct(self):
+        security_master = (ONTOLOGY / "market-radar-security-master.ttl").read_text(
+            encoding="utf-8"
+        )
+        for term in (
+            "sm:LegalEntity",
+            "sm:Company",
+            "sm:ShareClass",
+            "sm:SecurityMasterEntry",
+            "sm:SymbolAssignment",
+            "sm:ProviderAssetRecord",
+            "sm:ClassificationAssertion",
+            "sm:RelationshipAssertion",
+        ):
+            self.assertIn(term, security_master)
+        self.assertIn("sm:LegalEntity owl:disjointWith mr:Security", security_master)
+
+    def test_truth_surface_retains_candidates_policy_and_uncertainty(self):
+        truth_surface = (ONTOLOGY / "market-radar-truth-surface.ttl").read_text(
+            encoding="utf-8"
+        )
+        for term in (
+            "ts:TruthSurfaceSnapshot",
+            "ts:ProjectionCell",
+            "ts:CandidateClaimSet",
+            "ts:ArbitrationDecision",
+            "ts:ProjectionUncertainty",
+            "ts:knowledgeTimeCutoff",
+            "ts:governedByPolicy",
+        ):
+            self.assertIn(term, truth_surface)
+
+    def test_intraday_model_preserves_feed_and_exchange_context(self):
+        intraday = (ONTOLOGY / "market-radar-intraday.ttl").read_text(encoding="utf-8")
+        for term in (
+            "im:MarketDataFeed",
+            "im:FeedEntitlement",
+            "im:TradingSession",
+            "im:exchangeTimestamp",
+            "im:providerTimestamp",
+            "im:sourceSequence",
+            "im:sequenceGapDetected",
+            "im:bidPrice",
+            "im:askPrice",
+        ):
+            self.assertIn(term, intraday)
+
+    def test_data_products_separate_ui_and_point_in_time_ml_access_patterns(self):
+        products = (ONTOLOGY / "market-radar-data-products.ttl").read_text(
+            encoding="utf-8"
+        )
+        for term in (
+            "dp:UiProjectionProduct",
+            "dp:MlFeatureProduct",
+            "dp:knowledgeTimePreserved",
+            "dp:pointInTimeSafe",
+            "dp:UiProjectionProfile",
+            "dp:MlColumnarProfile",
+            "dp:ZstandardCompression",
+            "dp:ParquetEncoding",
+        ):
+            self.assertIn(term, products)
+
+    def test_local_simulation_is_broker_isolated_cash_only_and_auditable(self):
+        simulation = (ONTOLOGY / "market-radar-paper-simulation.ttl").read_text(
+            encoding="utf-8"
+        )
+        shapes = (ONTOLOGY / "market-radar-shapes.ttl").read_text(encoding="utf-8")
+        config = (ROOT / "config" / "v2-paper-simulation.conf").read_text(
+            encoding="utf-8"
+        )
+        for term in (
+            "ps:SimulatedCashAccount",
+            "ps:StrategyDefinition",
+            "ps:ProposedTradeAction",
+            "ps:SimulationRiskDecision",
+            "ps:SimulatedFill",
+            "ps:EndOfDayEvaluation",
+            "ps:DoNothingBenchmark",
+        ):
+            self.assertIn(term, simulation)
+        self.assertIn("sh:path ps:brokerRoutingPermitted", shapes)
+        self.assertIn("sh:hasValue false", shapes)
+        for invariant in (
+            "allow_margin=false",
+            "allow_shorting=false",
+            "allow_options=false",
+            "broker_routing=false",
+        ):
+            self.assertIn(invariant, config)
+
+    def test_every_taxonomy_is_a_versioned_skos_scheme(self):
+        taxonomies = sorted((ONTOLOGY / "taxonomies").glob("*.ttl"))
+        self.assertGreaterEqual(len(taxonomies), 7)
+        for taxonomy in taxonomies:
+            text = taxonomy.read_text(encoding="utf-8")
+            self.assertIn("skos:ConceptScheme", text, taxonomy.name)
+            self.assertIn("owl:versionInfo", text, taxonomy.name)
+            self.assertIn("dcterms:source", text, taxonomy.name)
 
     def test_security_controls_are_ontologized(self):
         core = (ONTOLOGY / "market-radar-core.ttl").read_text(encoding="utf-8")

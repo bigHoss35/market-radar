@@ -1,0 +1,29 @@
+@prefix tax: <https://example.org/market-radar/taxonomy#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/taxonomies/uncertainty-and-evidence>
+    a owl:Ontology ;
+    dcterms:title "Market Radar uncertainty and evidence taxonomy"@en ;
+    dcterms:source "Market Radar v2 conceptual evidence and uncertainty model"@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "1.0.0" .
+
+tax:UncertaintyKindScheme a skos:ConceptScheme ; skos:prefLabel "projection uncertainty kinds"@en .
+tax:SourceDisagreement a skos:Concept ; skos:topConceptOf tax:UncertaintyKindScheme ; skos:prefLabel "source disagreement"@en .
+tax:MissingEvidence a skos:Concept ; skos:topConceptOf tax:UncertaintyKindScheme ; skos:prefLabel "missing evidence"@en .
+tax:StaleEvidence a skos:Concept ; skos:topConceptOf tax:UncertaintyKindScheme ; skos:prefLabel "stale evidence"@en .
+tax:AmbiguousIdentity a skos:Concept ; skos:topConceptOf tax:UncertaintyKindScheme ; skos:prefLabel "ambiguous identity"@en .
+tax:UnresolvedConflict a skos:Concept ; skos:topConceptOf tax:UncertaintyKindScheme ; skos:prefLabel "unresolved conflict"@en .
+tax:ModelUncertainty a skos:Concept ; skos:topConceptOf tax:UncertaintyKindScheme ; skos:prefLabel "model uncertainty"@en .
+
+tax:ClaimStatusScheme a skos:ConceptScheme ; skos:prefLabel "claim statuses"@en .
+tax:ReportedStatus a skos:Concept ; skos:topConceptOf tax:ClaimStatusScheme ; skos:prefLabel "reported"@en .
+tax:DerivedStatus a skos:Concept ; skos:topConceptOf tax:ClaimStatusScheme ; skos:prefLabel "derived"@en .
+tax:VerifiedStatus a skos:Concept ; skos:topConceptOf tax:ClaimStatusScheme ; skos:prefLabel "verified"@en .
+tax:ContradictedStatus a skos:Concept ; skos:topConceptOf tax:ClaimStatusScheme ; skos:prefLabel "contradicted"@en .
+tax:RetractedStatus a skos:Concept ; skos:topConceptOf tax:ClaimStatusScheme ; skos:prefLabel "retracted"@en .
+tax:SupersededStatus a skos:Concept ; skos:topConceptOf tax:ClaimStatusScheme ; skos:prefLabel "superseded"@en .
+

@@ -1,0 +1,165 @@
+@prefix dp: <https://example.org/market-radar/data-products#> .
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix ts: <https://example.org/market-radar/truth-surface#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/data-products>
+    a owl:Ontology ;
+    dcterms:title "Market Radar data-product ontology"@en ;
+    dcterms:description "Rebuildable, fingerprinted storage products for immutable evidence, intraday replay, minimal UI projections, and point-in-time machine-learning datasets."@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "0.1.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/data-products/0.1.0> ;
+    owl:imports
+        <https://example.org/market-radar/core>,
+        <https://example.org/market-radar/truth-surface> .
+
+dp:DataProduct a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "data product"@en .
+
+dp:RawEvidenceProduct a owl:Class ;
+    rdfs:subClassOf dp:DataProduct ;
+    rdfs:label "raw evidence product"@en .
+
+dp:CanonicalEventProduct a owl:Class ;
+    rdfs:subClassOf dp:DataProduct ;
+    rdfs:label "canonical event product"@en .
+
+dp:UiProjectionProduct a owl:Class ;
+    rdfs:subClassOf dp:DataProduct ;
+    rdfs:label "UI projection product"@en ;
+    skos:definition "A compact, disposable read model optimized for progressive inspection in the user interface."@en .
+
+dp:MlFeatureProduct a owl:Class ;
+    rdfs:subClassOf dp:DataProduct, mr:DatasetSnapshot ;
+    rdfs:label "machine-learning feature product"@en .
+
+dp:MlLabelProduct a owl:Class ;
+    rdfs:subClassOf dp:DataProduct, mr:DatasetSnapshot ;
+    rdfs:label "machine-learning label product"@en .
+
+dp:ReplayCheckpointProduct a owl:Class ;
+    rdfs:subClassOf dp:DataProduct ;
+    rdfs:label "replay checkpoint product"@en .
+
+dp:StorageProfile a owl:Class ;
+    rdfs:subClassOf mr:Policy ;
+    rdfs:label "storage profile"@en .
+
+dp:DataEncoding a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "data encoding"@en .
+
+dp:CompressionCodec a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "compression codec"@en .
+
+dp:PartitionDimension a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "partition dimension"@en .
+
+dp:usesStorageProfile a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain dp:DataProduct ;
+    rdfs:range dp:StorageProfile ;
+    rdfs:label "uses storage profile"@en .
+
+dp:usesEncoding a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain dp:StorageProfile ;
+    rdfs:range dp:DataEncoding ;
+    rdfs:label "uses encoding"@en .
+
+dp:usesCompression a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain dp:StorageProfile ;
+    rdfs:range dp:CompressionCodec ;
+    rdfs:label "uses compression"@en .
+
+dp:partitionedBy a owl:ObjectProperty ;
+    rdfs:domain dp:StorageProfile ;
+    rdfs:range dp:PartitionDimension ;
+    rdfs:label "partitioned by"@en .
+
+dp:rebuildableFrom a owl:ObjectProperty ;
+    rdfs:domain dp:DataProduct ;
+    rdfs:range prov:Entity ;
+    rdfs:label "rebuildable from"@en .
+
+dp:projectsSnapshot a owl:ObjectProperty ;
+    rdfs:domain dp:UiProjectionProduct ;
+    rdfs:range ts:TruthSurfaceSnapshot ;
+    rdfs:label "projects snapshot"@en .
+
+dp:featureSetVersion a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain dp:MlFeatureProduct ;
+    rdfs:range xsd:string ;
+    rdfs:label "feature-set version"@en .
+
+dp:labelDefinitionVersion a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain dp:MlLabelProduct ;
+    rdfs:range xsd:string ;
+    rdfs:label "label-definition version"@en .
+
+dp:knowledgeTimePreserved a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain dp:DataProduct ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "knowledge time preserved"@en .
+
+dp:pointInTimeSafe a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:DatasetSnapshot ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "point-in-time safe"@en .
+
+dp:rowCount a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain dp:DataProduct ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "row count"@en .
+
+dp:byteLength a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain dp:DataProduct ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "byte length"@en .
+
+dp:SourceNativeEncoding a dp:DataEncoding ; rdfs:label "source-native encoding"@en .
+dp:JsonEncoding a dp:DataEncoding ; rdfs:label "JSON"@en .
+dp:JsonLinesEncoding a dp:DataEncoding ; rdfs:label "JSON Lines"@en .
+dp:TriGEncoding a dp:DataEncoding ; rdfs:label "RDF TriG"@en .
+dp:ParquetEncoding a dp:DataEncoding ; rdfs:label "Apache Parquet"@en .
+
+dp:NoCompression a dp:CompressionCodec ; rdfs:label "no compression"@en .
+dp:GzipCompression a dp:CompressionCodec ; rdfs:label "Gzip"@en .
+dp:ZstandardCompression a dp:CompressionCodec ; rdfs:label "Zstandard"@en .
+
+dp:KnowledgeDateUtcPartition a dp:PartitionDimension ; rdfs:label "knowledge date UTC"@en .
+dp:EventDateUtcPartition a dp:PartitionDimension ; rdfs:label "event date UTC"@en .
+dp:SourcePartition a dp:PartitionDimension ; rdfs:label "source"@en .
+dp:ProductVersionPartition a dp:PartitionDimension ; rdfs:label "data-product version"@en .
+
+dp:RawArchiveProfile a dp:StorageProfile ;
+    rdfs:label "raw archive storage profile"@en ;
+    dp:usesEncoding dp:SourceNativeEncoding ;
+    dp:usesCompression dp:GzipCompression ;
+    dp:partitionedBy dp:KnowledgeDateUtcPartition, dp:SourcePartition .
+
+dp:CanonicalStreamProfile a dp:StorageProfile ;
+    rdfs:label "canonical stream storage profile"@en ;
+    dp:usesEncoding dp:JsonLinesEncoding ;
+    dp:usesCompression dp:ZstandardCompression ;
+    dp:partitionedBy dp:KnowledgeDateUtcPartition, dp:SourcePartition .
+
+dp:UiProjectionProfile a dp:StorageProfile ;
+    rdfs:label "UI projection storage profile"@en ;
+    dp:usesEncoding dp:JsonEncoding ;
+    dp:usesCompression dp:ZstandardCompression ;
+    dp:partitionedBy dp:KnowledgeDateUtcPartition, dp:ProductVersionPartition .
+
+dp:MlColumnarProfile a dp:StorageProfile ;
+    rdfs:label "ML columnar storage profile"@en ;
+    dp:usesEncoding dp:ParquetEncoding ;
+    dp:usesCompression dp:ZstandardCompression ;
+    dp:partitionedBy dp:KnowledgeDateUtcPartition, dp:ProductVersionPartition .
+

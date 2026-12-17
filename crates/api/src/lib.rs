@@ -481,10 +481,29 @@ pub fn build_fingerprints(repo_root: &Path) -> Result<Fingerprints, DomainError>
             repo_root.join("archives/manifests/archive-manifest.schema.json"),
         )?),
     );
-    fingerprints.insert_sha256(
-        "ontology",
-        sha256_hex(&fs::read(repo_root.join("ontology/market-radar-core.ttl"))?),
-    );
+    let ontology_paths = [
+        "ontology/market-radar-core.ttl",
+        "ontology/market-radar-security-master.ttl",
+        "ontology/market-radar-truth-surface.ttl",
+        "ontology/market-radar-intraday.ttl",
+        "ontology/market-radar-data-products.ttl",
+        "ontology/market-radar-paper-simulation.ttl",
+        "ontology/taxonomies/entity-types.ttl",
+        "ontology/taxonomies/event-types.ttl",
+        "ontology/taxonomies/industry-naics-2022-sectors.ttl",
+        "ontology/taxonomies/instrument-types.ttl",
+        "ontology/taxonomies/market-metadata.ttl",
+        "ontology/taxonomies/relationship-types.ttl",
+        "ontology/taxonomies/uncertainty-and-evidence.ttl",
+    ];
+    let mut ontology = Vec::new();
+    for relative in ontology_paths {
+        ontology.extend_from_slice(&encode_fields(&[
+            relative,
+            &sha256_hex(&fs::read(repo_root.join(relative))?),
+        ]));
+    }
+    fingerprints.insert_sha256("ontology", sha256_hex(&ontology));
     fingerprints.insert_sha256(
         "shapes",
         sha256_hex(&fs::read(
@@ -497,6 +516,7 @@ pub fn build_fingerprints(repo_root: &Path) -> Result<Fingerprints, DomainError>
         "config/v2-ingestion.conf",
         "config/v2-state-machine.conf",
         "config/v2-fusion-policy.conf",
+        "config/v2-paper-simulation.conf",
     ];
     let mut configuration = Vec::new();
     for relative in config_paths {

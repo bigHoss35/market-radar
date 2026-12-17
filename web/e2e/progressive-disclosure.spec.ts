@@ -1,6 +1,18 @@
 import { expect, test } from "@playwright/test";
 import axe from "axe-core";
 
+test("shows an updating stock dashboard with progressive identity context", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Explore the market/ }).click();
+  await expect(page.getByRole("heading", { name: "Market now" })).toBeVisible();
+  await expect(page.getByText("Fictional demo stream")).toBeVisible();
+  await page.getByRole("button", { name: "Explore this stock" }).click();
+  await expect(
+    page.getByRole("heading", { name: "A company, a security, and a listing" })
+  ).toBeVisible();
+  await expect(page.getByText("Single fictional venue")).toBeVisible();
+});
+
 test("walks from a simple answer to a verifiable audit", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Enter the replay/ }).click();

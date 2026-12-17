@@ -1,0 +1,73 @@
+@prefix tax: <https://example.org/market-radar/taxonomy#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/taxonomies/entity-types>
+    a owl:Ontology ;
+    dcterms:title "Market Radar entity-type taxonomy"@en ;
+    dcterms:source "Market Radar v2 conceptual security-master model"@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "1.0.0" .
+
+tax:EntityTypeScheme a skos:ConceptScheme ;
+    skos:prefLabel "Market Radar entity types"@en ;
+    dcterms:description "Controlled entity kinds used to classify canonical entities without conflating them with identifiers, securities, or source records."@en .
+
+tax:LegalEntityType a skos:Concept ;
+    skos:topConceptOf tax:EntityTypeScheme ;
+    skos:prefLabel "legal entity"@en .
+
+tax:CompanyType a skos:Concept ;
+    skos:inScheme tax:EntityTypeScheme ;
+    skos:broader tax:LegalEntityType ;
+    skos:prefLabel "company"@en .
+
+tax:FundType a skos:Concept ;
+    skos:inScheme tax:EntityTypeScheme ;
+    skos:broader tax:LegalEntityType ;
+    skos:prefLabel "fund"@en .
+
+tax:TrustType a skos:Concept ;
+    skos:inScheme tax:EntityTypeScheme ;
+    skos:broader tax:LegalEntityType ;
+    skos:prefLabel "trust"@en .
+
+tax:GovernmentEntityType a skos:Concept ;
+    skos:inScheme tax:EntityTypeScheme ;
+    skos:broader tax:LegalEntityType ;
+    skos:prefLabel "government entity"@en .
+
+tax:MarketOrganizationType a skos:Concept ;
+    skos:topConceptOf tax:EntityTypeScheme ;
+    skos:prefLabel "market organization"@en .
+
+tax:MarketVenueType a skos:Concept ;
+    skos:inScheme tax:EntityTypeScheme ;
+    skos:broader tax:MarketOrganizationType ;
+    skos:prefLabel "market venue"@en .
+
+tax:BrokerType a skos:Concept ;
+    skos:inScheme tax:EntityTypeScheme ;
+    skos:broader tax:MarketOrganizationType ;
+    skos:prefLabel "broker"@en .
+
+tax:RegulatorType a skos:Concept ;
+    skos:inScheme tax:EntityTypeScheme ;
+    skos:broader tax:MarketOrganizationType ;
+    skos:prefLabel "regulator"@en .
+
+tax:DataProviderType a skos:Concept ;
+    skos:inScheme tax:EntityTypeScheme ;
+    skos:broader tax:MarketOrganizationType ;
+    skos:prefLabel "data provider"@en .
+
+tax:PersonType a skos:Concept ;
+    skos:topConceptOf tax:EntityTypeScheme ;
+    skos:prefLabel "person"@en .
+
+tax:BrandType a skos:Concept ;
+    skos:topConceptOf tax:EntityTypeScheme ;
+    skos:prefLabel "brand"@en .
+

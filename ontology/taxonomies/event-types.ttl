@@ -1,0 +1,40 @@
+@prefix tax: <https://example.org/market-radar/taxonomy#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/taxonomies/event-types>
+    a owl:Ontology ;
+    dcterms:title "Market Radar event-type taxonomy"@en ;
+    dcterms:source "Market Radar v2 conceptual event model"@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "1.0.0" .
+
+tax:EventTypeScheme a skos:ConceptScheme ;
+    skos:prefLabel "Market Radar event types"@en .
+
+tax:CorporateEventType a skos:Concept ; skos:topConceptOf tax:EventTypeScheme ; skos:prefLabel "corporate event"@en .
+tax:EarningsEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:CorporateEventType ; skos:prefLabel "earnings event"@en .
+tax:DividendEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:CorporateEventType ; skos:prefLabel "dividend event"@en .
+tax:SplitEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:CorporateEventType ; skos:prefLabel "stock split"@en .
+tax:BuybackEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:CorporateEventType ; skos:prefLabel "share repurchase"@en .
+tax:MergerEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:CorporateEventType ; skos:prefLabel "merger or acquisition"@en .
+tax:SpinoffEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:CorporateEventType ; skos:prefLabel "spinoff"@en .
+tax:ManagementEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:CorporateEventType ; skos:prefLabel "management change"@en .
+
+tax:CapitalEventType a skos:Concept ; skos:topConceptOf tax:EventTypeScheme ; skos:prefLabel "capital event"@en .
+tax:OfferingEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:CapitalEventType ; skos:prefLabel "securities offering"@en .
+tax:FinancingEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:CapitalEventType ; skos:prefLabel "financing"@en .
+
+tax:RegulatoryEventType a skos:Concept ; skos:topConceptOf tax:EventTypeScheme ; skos:prefLabel "regulatory event"@en .
+tax:FilingEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:RegulatoryEventType ; skos:prefLabel "regulatory filing"@en .
+tax:LitigationEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:RegulatoryEventType ; skos:prefLabel "litigation"@en .
+tax:EnforcementEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:RegulatoryEventType ; skos:prefLabel "enforcement action"@en .
+
+tax:MarketStructureEventType a skos:Concept ; skos:topConceptOf tax:EventTypeScheme ; skos:prefLabel "market-structure event"@en .
+tax:SymbolChangeEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:MarketStructureEventType ; skos:prefLabel "symbol change"@en .
+tax:ListingEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:MarketStructureEventType ; skos:prefLabel "listing"@en .
+tax:DelistingEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:MarketStructureEventType ; skos:prefLabel "delisting"@en .
+tax:TradingHaltEventType a skos:Concept ; skos:inScheme tax:EventTypeScheme ; skos:broader tax:MarketStructureEventType ; skos:prefLabel "trading halt"@en .
+

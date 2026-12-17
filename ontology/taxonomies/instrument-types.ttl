@@ -1,0 +1,78 @@
+@prefix tax: <https://example.org/market-radar/taxonomy#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/taxonomies/instrument-types>
+    a owl:Ontology ;
+    dcterms:title "Market Radar instrument-type taxonomy"@en ;
+    dcterms:source "Market Radar v2 conceptual instrument model"@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "1.0.0" .
+
+tax:InstrumentTypeScheme a skos:ConceptScheme ;
+    skos:prefLabel "Market Radar financial instrument types"@en .
+
+tax:EquityInstrument a skos:Concept ;
+    skos:topConceptOf tax:InstrumentTypeScheme ;
+    skos:prefLabel "equity instrument"@en .
+
+tax:CommonStockInstrument a skos:Concept ;
+    skos:inScheme tax:InstrumentTypeScheme ;
+    skos:broader tax:EquityInstrument ;
+    skos:prefLabel "common stock"@en .
+
+tax:PreferredStockInstrument a skos:Concept ;
+    skos:inScheme tax:InstrumentTypeScheme ;
+    skos:broader tax:EquityInstrument ;
+    skos:prefLabel "preferred stock"@en .
+
+tax:EtfShareInstrument a skos:Concept ;
+    skos:inScheme tax:InstrumentTypeScheme ;
+    skos:broader tax:EquityInstrument ;
+    skos:prefLabel "exchange-traded fund share"@en .
+
+tax:ClosedEndFundShareInstrument a skos:Concept ;
+    skos:inScheme tax:InstrumentTypeScheme ;
+    skos:broader tax:EquityInstrument ;
+    skos:prefLabel "closed-end fund share"@en .
+
+tax:DepositaryReceiptInstrument a skos:Concept ;
+    skos:inScheme tax:InstrumentTypeScheme ;
+    skos:broader tax:EquityInstrument ;
+    skos:prefLabel "depositary receipt"@en .
+
+tax:ReitShareInstrument a skos:Concept ;
+    skos:inScheme tax:InstrumentTypeScheme ;
+    skos:broader tax:EquityInstrument ;
+    skos:prefLabel "real-estate investment-trust share"@en .
+
+tax:SpacShareInstrument a skos:Concept ;
+    skos:inScheme tax:InstrumentTypeScheme ;
+    skos:broader tax:CommonStockInstrument ;
+    skos:prefLabel "special-purpose acquisition-company share"@en .
+
+tax:DebtInstrument a skos:Concept ;
+    skos:topConceptOf tax:InstrumentTypeScheme ;
+    skos:prefLabel "debt instrument"@en .
+
+tax:DerivativeInstrumentType a skos:Concept ;
+    skos:topConceptOf tax:InstrumentTypeScheme ;
+    skos:prefLabel "derivative instrument"@en .
+
+tax:WarrantInstrument a skos:Concept ;
+    skos:inScheme tax:InstrumentTypeScheme ;
+    skos:broader tax:DerivativeInstrumentType ;
+    skos:prefLabel "warrant"@en .
+
+tax:OptionInstrument a skos:Concept ;
+    skos:inScheme tax:InstrumentTypeScheme ;
+    skos:broader tax:DerivativeInstrumentType ;
+    skos:prefLabel "option"@en .
+
+tax:IndexInstrument a skos:Concept ;
+    skos:topConceptOf tax:InstrumentTypeScheme ;
+    skos:prefLabel "market index"@en ;
+    skos:scopeNote "An index is not assumed to be a tradable security."@en .
+

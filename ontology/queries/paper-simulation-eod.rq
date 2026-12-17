@@ -1,0 +1,31 @@
+PREFIX ps: <https://example.org/market-radar/paper-simulation#>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?evaluation ?scenario ?strategy ?riskPolicy ?fillModel ?startingCash
+       ?profitLoss ?returnBps ?drawdownBps ?accepted ?rejected ?benchmark
+       ?run ?configuration ?code
+WHERE {
+  GRAPH ?resultGraph {
+    ?evaluation a ps:EndOfDayEvaluation ;
+      ps:evaluatesSimulation ?scenario ;
+      ps:comparedWithBenchmark ?benchmark ;
+      ps:netProfitLoss ?profitLoss ;
+      ps:returnBasisPoints ?returnBps ;
+      ps:maximumDrawdownBasisPoints ?drawdownBps ;
+      ps:acceptedActionCount ?accepted ;
+      ps:rejectedActionCount ?rejected ;
+      prov:wasGeneratedBy ?run .
+    ?scenario ps:usesSimulatedAccount ?account ;
+      ps:usesStrategy ?strategy ;
+      ps:usesRiskPolicy ?riskPolicy ;
+      ps:usesFillModel ?fillModel ;
+      ps:brokerRoutingPermitted false .
+    ?account ps:startingCash ?startingCash ;
+      ps:marginPermitted false ;
+      ps:shortingPermitted false ;
+      ps:optionsPermitted false .
+    ?run mr:usedConfiguration ?configuration ;
+      mr:usedCode ?code .
+  }
+}

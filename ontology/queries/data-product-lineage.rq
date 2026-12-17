@@ -1,0 +1,17 @@
+PREFIX dp: <https://example.org/market-radar/data-products#>
+PREFIX mr: <https://example.org/market-radar/core#>
+
+SELECT ?product ?profile ?input ?knowledgeTimePreserved ?fingerprint
+       ?featureVersion ?pointInTimeSafe
+WHERE {
+  GRAPH ?graph {
+    ?product a dp:DataProduct ;
+      dp:usesStorageProfile ?profile ;
+      dp:rebuildableFrom ?input ;
+      dp:knowledgeTimePreserved ?knowledgeTimePreserved ;
+      mr:fingerprint ?fingerprint .
+    OPTIONAL { ?product dp:featureSetVersion ?featureVersion }
+    OPTIONAL { ?product dp:pointInTimeSafe ?pointInTimeSafe }
+  }
+}
+ORDER BY ?product ?input

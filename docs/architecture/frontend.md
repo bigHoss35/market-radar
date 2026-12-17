@@ -10,6 +10,9 @@ rendering complexity.
 
 ## Product surfaces
 
+- **Market now:** a minimal, continuously refreshed watch surface for quote,
+  spread, market state, freshness, and feed coverage. Selecting one stock reveals
+  company → security → listing identity and source timing one layer at a time.
 - **Timeline and replay:** play, pause, step, rewind, speed, knowledge/event-time
   switch, checkpoint and current semantic state.
 - **Evidence explorer:** observation/claim distinction, source receipts,
@@ -34,6 +37,9 @@ rendering complexity.
 - REST/JSON for entities, configs, manifests, query plans and snapshots.
 - Server-Sent Events first for one-way replay progress and live intake health;
   WebSocket only if later bidirectional control proves necessary.
+- The first dashboard polls a bounded read endpoint every 1.5 seconds and falls
+  back to an explicitly fictional preview. A connected feed will move to SSE
+  after sequence recovery, backpressure, heartbeat, and browser-resume tests.
 - Bulk day projections are immutable compressed assets keyed by fingerprints.
 - Generate TypeScript types from a versioned API schema and contract-test them
   against Rust serialization.
@@ -62,6 +68,9 @@ Lineage graphs always have a textual/tree alternative.
 - Cancel stale queries during scrubbing and cache immutable fingerprinted assets.
 - Show partial/stale/offline states explicitly; do not replace missing data with
   zero or hide connector gaps.
+- Keep the live observation view separate from sealed replay and simulation.
+  New feed messages update the dashboard but cannot mutate an in-progress
+  evaluation's event tape.
 - Set performance budgets for initial load, playback frame work and memory.
 
 ## Testing

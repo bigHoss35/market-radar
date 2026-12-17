@@ -1,0 +1,22 @@
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX im: <https://example.org/market-radar/intraday#>
+
+SELECT ?observation ?listing ?feed ?venue ?session ?exchangeTime ?providerTime
+       ?firstSeen ?sequence ?bid ?ask ?gap
+WHERE {
+  GRAPH ?graph {
+    ?observation a mr:QuoteObservation ;
+      im:reportedForListing ?listing ;
+      im:reportedByFeed ?feed ;
+      im:reportedVenue ?venue ;
+      im:observedSession ?session ;
+      im:exchangeTimestamp ?exchangeTime ;
+      im:providerTimestamp ?providerTime ;
+      mr:firstSeenAt ?firstSeen ;
+      im:sourceSequence ?sequence ;
+      im:bidPrice ?bid ;
+      im:askPrice ?ask ;
+      im:sequenceGapDetected ?gap .
+  }
+}
+ORDER BY ?firstSeen ?sequence

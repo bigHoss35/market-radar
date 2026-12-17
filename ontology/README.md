@@ -15,6 +15,21 @@ trade. The current operational model contains paper execution only.
 - `market-radar-shapes.ttl` — SHACL Core operational constraints.
 - `market-radar-ui.ttl` — UI forms, fields, widgets, and timeline hints that
   reference SHACL shapes without changing domain semantics.
+- `market-radar-security-master.ttl` — provider-independent legal entities,
+  roles, instruments, listings, time-bounded symbols, and assertion patterns.
+- `market-radar-truth-surface.ttl` — provisional field projections, candidate
+  claims, arbitration decisions, disagreement, and immutable snapshots.
+- `market-radar-intraday.ttl` — feeds, sessions, quote context, sequences,
+  corrections, halts, freshness, spread, liquidity, and volatility states.
+- `market-radar-data-products.ttl` — rebuildable raw, canonical, UI, ML, and
+  replay products with target encoding, compression, and UTC partition profiles.
+- `market-radar-paper-simulation.ttl` — broker-isolated fake-cash accounts,
+  automatic strategy proposals, risk decisions, modeled fills, portfolios, and
+  end-of-day evaluations.
+- `taxonomies/*.ttl` — modular SKOS vocabularies for entity, instrument,
+  relationship, event, market, uncertainty, and NAICS sector navigation.
+- `docs/taxonomy-registry.md` — standards mapping, licensing, versioning, and
+  taxonomy change-control policy.
 - `docs/competency-questions.md` — semantic acceptance criteria.
 - `examples/fictional-demo.trig` — fictional named graphs covering intake,
   quality validation, field fusion, evidence, state, prediction, decision,
@@ -57,6 +72,15 @@ ontology release.
 13. State transitions are valid only when their evidence, declared state atom,
     entity, knowledge time, and fingerprints satisfy the state-machine and
     SHACL contracts.
+14. A company, security, listing, and ticker assignment are different things.
+    External asset records and classifications enter as evidence-bearing claims.
+15. A truth-surface snapshot is a policy-governed projection of supportable
+    belief, never an assertion of objective truth. Conflicting claims remain.
+16. The UI and ML tables are disposable projections over the same immutable
+    event tape. Both preserve knowledge time and rebuild lineage.
+17. Automated strategy actions are allowed only inside a broker-isolated local
+    simulator until separate prospective paper-trading gates are satisfied.
+    The simulator is cash-only, long-only, and options-free.
 
 ## Why OWL and SHACL are separate
 
@@ -109,6 +133,13 @@ constraint information, then add presentation hints from `market-radar-ui.ttl`.
 14. Inspect `DataQualityReport`, `FieldArbitrationRule`,
     `FusedFieldProjection`, and `StateTransitionActivity`, then run the quality,
     fusion-lineage, and transition-history competency queries.
+15. Open `market-radar-security-master.ttl` and inspect `LegalEntity`,
+    `ShareClass`, `SymbolAssignment`, and `ClassificationAssertion`.
+16. Open `market-radar-truth-surface.ttl` and follow `ProjectionCell` to its
+    candidate claims, arbitration decision, uncertainty, policy, and snapshot.
+17. Open `market-radar-paper-simulation.ttl`. Confirm that
+    `brokerRoutingPermitted` is constrained to false in SHACL and that the
+    end-of-day result retains accepted and rejected action counts.
 
 ## Acceptance workflow
 
@@ -142,6 +173,13 @@ A day replay starts from a fingerprinted checkpoint and applies ordered deltas.
 The same canonical event tape is the input contract for Rust simulation and
 Python model training, with knowledge-time release fields preserved to prevent
 look-ahead leakage.
+
+The data-product ontology declares Gzip for raw archives and Zstandard with
+JSON Lines or Parquet for canonical/UI/ML targets according to read pattern.
+Those are target contracts, not a claim that the current dependency-free Rust
+slice already compresses data. Its committed `mrcdc-v1` artifacts remain
+uncompressed until a codec dependency, compatibility plan, decompression limits,
+and migration tests pass review.
 
 ## Next review gates
 

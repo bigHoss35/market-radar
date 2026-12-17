@@ -38,6 +38,10 @@ prediction, profit estimate, or recommendation.
 - **CQ-ID-006:** Which identity assertions remain unresolved or disputed?
 - **CQ-ID-007:** Which source-specific records were judged to describe the same
   domain entity without asserting unrestricted `owl:sameAs` identity?
+- **CQ-ID-008:** Which time-bounded symbol assignment connected a ticker, listing,
+  venue, and security at a specified knowledge time?
+- **CQ-ID-009:** Which versioned taxonomy and source evidence supplied each
+  entity, instrument, relationship, event, industry, or market classification?
 
 ## Source registry and intake
 
@@ -185,6 +189,45 @@ prediction, profit estimate, or recommendation.
 - **CQ-ML-009:** Which model outputs remain candidate or unverified claims?
 - **CQ-ML-010:** Which drift observations or validation failures prevent a model
   from being promoted?
+
+## Truth-surface projections and data products
+
+- **CQ-TS-001:** Which candidate claims competed for a projected entity field at
+  a specified knowledge-time cutoff?
+- **CQ-TS-002:** Which policy selected the projected value, and which conflicting
+  alternatives and uncertainty annotations were retained?
+- **CQ-TS-003:** Can a prior truth-surface snapshot be reopened after later
+  evidence or a policy change creates a new projection?
+- **CQ-TS-004:** Which compact UI product projects a truth-surface snapshot, and
+  from which canonical artifacts can it be rebuilt?
+- **CQ-TS-005:** Which ML feature product is point-in-time safe, knowledge-time
+  preserving, and bound to a feature-set version?
+- **CQ-TS-006:** Which storage encoding, compression codec, and UTC partition
+  dimensions govern each raw, canonical, UI, ML, and replay product?
+
+## Intraday market context
+
+- **CQ-MKT-001:** Which feed, listing, venue, session, exchange timestamp,
+  provider timestamp, receipt time, and source sequence describe a quote?
+- **CQ-MKT-002:** Which sequence gap, correction, cancellation, halt, auction, or
+  stale-data condition affected an intraday observation?
+- **CQ-MKT-003:** Which entitlement and coverage policy says whether a feed is
+  single-venue, consolidated, delayed, or otherwise incomplete?
+
+## Local fake-cash strategy simulation
+
+- **CQ-SIM-001:** Which fictional starting cash, strategy, risk policy, fill
+  model, event tape, and knowledge-time clock governed a simulation?
+- **CQ-SIM-002:** Which automatic actions were proposed, accepted, rejected, or
+  filled, and what evidence and rule version caused each outcome?
+- **CQ-SIM-003:** Can the simulator prove that margin, shorting, options, and all
+  broker routing were disabled?
+- **CQ-SIM-004:** What cash, positions, liquidation value, transaction costs,
+  profit/loss, return, and drawdown existed at end of day?
+- **CQ-SIM-005:** How did the strategy compare with a do-nothing baseline under
+  the same tape, cutoff, fill assumptions, and costs?
+- **CQ-SIM-006:** Can the complete result be reproduced from fingerprints without
+  consulting a mutable external source?
 
 ## Investigations, explanations, and decisions
 
@@ -343,3 +386,9 @@ questions against `ontology/examples/fictional-demo.trig`:
 | `prediction-lineage.rq` | CQ-ML-004 through CQ-ML-009 |
 | `simulation-reproducibility.rq` | CQ-TIME-001, CQ-TIME-005, CQ-ST-008 |
 | `change-capture-lineage.rq` | CQ-CDC-001 through CQ-CDC-005 |
+| `security-master-identity.rq` | CQ-ID-001 through CQ-ID-003, CQ-ID-008 |
+| `taxonomy-classifications.rq` | CQ-ID-009, CQ-EV-003, CQ-EV-009 |
+| `truth-surface-projection.rq` | CQ-FUSE-001 through CQ-FUSE-006, CQ-TS-001 through CQ-TS-003 |
+| `intraday-observation-context.rq` | CQ-MKT-001 through CQ-MKT-003 |
+| `data-product-lineage.rq` | CQ-ML-003 through CQ-ML-005, CQ-TS-004 through CQ-TS-006 |
+| `paper-simulation-eod.rq` | CQ-SIM-001 through CQ-SIM-006 |

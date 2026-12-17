@@ -10,6 +10,8 @@ system. The repository contains two deliberately separate implementations:
   storage layouts, data-quality quarantine, semantic event deduplication,
   policy-driven field fusion, validated state transitions, replay, simulation,
   explanations, restore, and audit bundles, with a React/TypeScript guided UI.
+The current UI also includes a minimal updating fictional stock dashboard with
+progressive company/security/listing and feed-context drill-down.
 
 All committed demonstrations are fictional. Research priority, fused fields,
 semantic states, and simulations are derived research artifacts—not verified
@@ -47,7 +49,8 @@ scripts/web.sh dev
 ```
 
 Open `http://127.0.0.1:4173`. A styled welcome page introduces the system before
-the interface reveals one layer at a time: plain summary, evidence, source
+the interface first shows a calm updating stock view, then reveals one layer at
+a time: company/security/listing identity, feed context, replay summary, evidence, source
 arbitration, then fingerprints and audit details. **Data flow** shows automated
 source progress and explains storage tiers progressively. If the Rust API is
 unavailable, the UI uses a clearly labeled committed fictional snapshot.
@@ -91,6 +94,14 @@ immutable archive target governed by explicit age thresholds in
 `config/v2-ingestion.conf`. The current dependency-free format is `mrcdc-v1`
 without compression; it does not claim Parquet, Zstandard, S3, or a real market
 connection yet.
+
+The Rust simulation crate now has a separate deterministic fake-cash engine for
+config-driven automatic strategy evaluation. It uses integer money, explicit
+order/position/action caps, modeled quote-touch fills and transaction costs,
+records accepted and rejected proposals, closes positions under policy, and
+produces end-of-day profit/loss, return, drawdown, and do-nothing comparison.
+`config/v2-paper-simulation.conf` cannot enable margin, shorting, options, or
+broker routing. The engine is local simulation only and has no broker adapter.
 
 Validation:
 

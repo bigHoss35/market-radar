@@ -1,5 +1,12 @@
 @prefix ex: <https://example.org/market-radar/demo/> .
 @prefix mr: <https://example.org/market-radar/core#> .
+@prefix sm: <https://example.org/market-radar/security-master#> .
+@prefix ts: <https://example.org/market-radar/truth-surface#> .
+@prefix im: <https://example.org/market-radar/intraday#> .
+@prefix dp: <https://example.org/market-radar/data-products#> .
+@prefix ps: <https://example.org/market-radar/paper-simulation#> .
+@prefix tax: <https://example.org/market-radar/taxonomy#> .
+@prefix naics: <https://example.org/market-radar/taxonomy/naics-2022#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
@@ -205,20 +212,36 @@ ex:configuration {
 }
 
 ex:identity {
+    tax:CompanyType a skos:Concept ; skos:prefLabel "company" .
+    tax:CommonStockInstrument a skos:Concept ; skos:prefLabel "common stock" .
+    tax:IssuesRelationship a skos:Concept ; skos:prefLabel "issues" .
+    tax:SourceDisagreement a skos:Concept ; skos:prefLabel "source disagreement" .
+    naics:Scheme a skos:ConceptScheme ; skos:prefLabel "2022 NAICS sectors" .
+    naics:31-33 a skos:Concept ; skos:inScheme naics:Scheme ; skos:notation "31-33" ; skos:prefLabel "Manufacturing" .
+    naics:51 a skos:Concept ; skos:inScheme naics:Scheme ; skos:notation "51" ; skos:prefLabel "Information" .
+
     ex:FictionalVenue
         a mr:MarketVenue ;
         rdfs:label "Fictional Exchange" ;
         mr:isFictional true .
 
     ex:FictionalIssuer
-        a mr:Issuer ;
+        a mr:Issuer, sm:LegalEntity, sm:Company ;
         rdfs:label "Fictional Robotics Corporation" ;
         mr:issues ex:FictionalSecurity ;
         mr:hasIdentifier ex:FictionalCik ;
+        sm:bearsRole ex:FictionalIssuerRole ;
+        mr:isFictional true .
+
+    ex:FictionalIssuerRole
+        a sm:IssuerRole ;
+        sm:roleBorneBy ex:FictionalIssuer ;
+        sm:roleAppliesTo ex:FictionalSecurity ;
+        mr:validFrom "2026-01-01T00:00:00Z"^^xsd:dateTimeStamp ;
         mr:isFictional true .
 
     ex:FictionalSecurity
-        a mr:EquitySecurity ;
+        a mr:EquitySecurity, sm:ShareClass, sm:CommonStock ;
         rdfs:label "Fictional Robotics common stock" ;
         mr:issuedBy ex:FictionalIssuer ;
         mr:hasListing ex:FictionalListing ;
@@ -247,15 +270,33 @@ ex:identity {
         mr:isFictional true .
 
     ex:FictionalTicker
-        a mr:Identifier ;
+        a mr:Identifier, sm:SymbolAssignment ;
         mr:identifierFor ex:FictionalListing ;
         mr:identifierScheme ex:TickerScheme ;
         mr:identifierValue "XYZF" ;
+        sm:assignedToListing ex:FictionalListing ;
+        sm:assignedSymbol "XYZF" ;
+        sm:assignmentVenue ex:FictionalVenue ;
+        mr:validFrom "2026-01-01T00:00:00Z"^^xsd:dateTimeStamp ;
+        mr:isFictional true .
+
+    ex:FictionalIssuesRelationship
+        a sm:RelationshipAssertion, mr:ReportedClaim ;
+        mr:aboutEntity ex:FictionalIssuer ;
+        sm:relationshipSubject ex:FictionalIssuer ;
+        sm:relationshipObject ex:FictionalSecurity ;
+        sm:relationshipType tax:IssuesRelationship ;
+        mr:verificationStatus mr:Reported ;
+        mr:supportedBy ex:FilingObservation ;
+        mr:firstSeenAt "2026-12-16T14:31:11Z"^^xsd:dateTimeStamp ;
         mr:validFrom "2026-01-01T00:00:00Z"^^xsd:dateTimeStamp ;
         mr:isFictional true .
 }
 
 ex:sources {
+    tax:RegularSessionPhase a skos:Concept ; skos:prefLabel "regular session" .
+    tax:SingleVenueCoverage a skos:Concept ; skos:prefLabel "single venue" .
+
     ex:FictionalFilingSource
         a mr:InformationSource ;
         rdfs:label "Fictional filing source" ;
@@ -264,6 +305,26 @@ ex:sources {
     ex:FictionalMarketSource
         a mr:InformationSource ;
         rdfs:label "Fictional market-data source" ;
+        mr:isFictional true .
+
+    ex:FictionalMarketFeed
+        a im:MarketDataFeed ;
+        rdfs:label "Fictional single-venue real-time feed" ;
+        im:coverageKind tax:SingleVenueCoverage ;
+        mr:isFictional true .
+
+    ex:FictionalTradingCalendar
+        a im:TradingCalendar ;
+        rdfs:label "Fictional exchange calendar" ;
+        mr:isFictional true .
+
+    ex:FictionalRegularSession
+        a im:TradingSession ;
+        rdfs:label "Fictional regular trading session" ;
+        im:marketPhase tax:RegularSessionPhase ;
+        im:governedByCalendar ex:FictionalTradingCalendar ;
+        mr:validFrom "2026-12-16T14:30:00Z"^^xsd:dateTimeStamp ;
+        mr:validTo "2026-12-16T21:00:00Z"^^xsd:dateTimeStamp ;
         mr:isFictional true .
 
     ex:FictionalBroadcastSource
@@ -590,6 +651,19 @@ ex:ingestion {
         mr:unitCode "USD" ;
         mr:occurredAt "2026-12-16T14:31:59Z"^^xsd:dateTimeStamp ;
         mr:firstSeenAt "2026-12-16T14:32:01Z"^^xsd:dateTimeStamp ;
+        im:reportedByFeed ex:FictionalMarketFeed ;
+        im:reportedForListing ex:FictionalListing ;
+        im:reportedVenue ex:FictionalVenue ;
+        im:observedSession ex:FictionalRegularSession ;
+        im:exchangeTimestamp "2026-12-16T14:31:59Z"^^xsd:dateTimeStamp ;
+        im:providerTimestamp "2026-12-16T14:32:00Z"^^xsd:dateTimeStamp ;
+        im:sourceSequence "1042"^^xsd:nonNegativeInteger ;
+        im:sequenceGapDetected false ;
+        im:bidPrice 12.33 ;
+        im:askPrice 12.35 ;
+        im:bidSize "400"^^xsd:nonNegativeInteger ;
+        im:askSize "300"^^xsd:nonNegativeInteger ;
+        im:quoteConditionCode "REGULAR" ;
         prov:wasGeneratedBy ex:MarketParsing ;
         mr:isFictional true .
 
@@ -616,6 +690,135 @@ ex:ingestion {
         mr:publishedAt "2026-12-16T14:32:10Z"^^xsd:dateTimeStamp ;
         mr:firstSeenAt "2026-12-16T14:32:21Z"^^xsd:dateTimeStamp ;
         prov:wasGeneratedBy ex:SocialParsing ;
+        mr:isFictional true .
+}
+
+ex:truth-surface {
+    ex:FictionalProviderAssetRecord
+        a sm:ProviderAssetRecord, mr:SourceArtifact ;
+        rdfs:label "Fictional provider asset record for XYZF" ;
+        mr:providedBy ex:FictionalMarketSource ;
+        mr:sourceRecordId "fictional-provider-asset-xyzf" ;
+        mr:sourceUrl "https://markets.example.invalid/assets/XYZF"^^xsd:anyURI ;
+        sm:providerAssetIdentifier "provider-fictional-xyzf" ;
+        mr:isFictional true .
+
+    ex:ProviderClassificationObservation
+        a mr:Observation ;
+        rdfs:label "Fictional provider industry classification observation" ;
+        mr:observes ex:FictionalIssuer ;
+        mr:obtainedFrom ex:FictionalProviderAssetRecord ;
+        mr:textValue "The fictional provider classifies the issuer as Information." ;
+        mr:occurredAt "2026-12-16T14:31:59Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:32:01Z"^^xsd:dateTimeStamp ;
+        prov:wasGeneratedBy ex:MarketParsing ;
+        mr:isFictional true .
+
+    ex:FilingSectorClaim
+        a sm:ClassificationAssertion, mr:ReportedClaim ;
+        rdfs:label "Fictional filing manufacturing classification claim" ;
+        mr:aboutEntity ex:FictionalIssuer ;
+        sm:classificationSubject ex:FictionalIssuer ;
+        sm:classificationConcept naics:31-33 ;
+        sm:classificationScheme naics:Scheme ;
+        sm:schemeVersion "2022" ;
+        mr:verificationStatus mr:Reported ;
+        mr:supportedBy ex:FilingObservation ;
+        mr:firstSeenAt "2026-12-16T14:31:11Z"^^xsd:dateTimeStamp ;
+        mr:isFictional true .
+
+    ex:ProviderSectorClaim
+        a sm:ClassificationAssertion, mr:ReportedClaim ;
+        rdfs:label "Fictional provider information classification claim" ;
+        mr:aboutEntity ex:FictionalIssuer ;
+        sm:classificationSubject ex:FictionalIssuer ;
+        sm:classificationConcept naics:51 ;
+        sm:classificationScheme naics:Scheme ;
+        sm:schemeVersion "2022" ;
+        mr:verificationStatus mr:Reported ;
+        mr:supportedBy ex:ProviderClassificationObservation ;
+        mr:firstSeenAt "2026-12-16T14:32:01Z"^^xsd:dateTimeStamp ;
+        mr:isFictional true .
+
+    ex:SectorCandidateClaims
+        a ts:CandidateClaimSet ;
+        ts:hasCandidateClaim ex:FilingSectorClaim, ex:ProviderSectorClaim ;
+        mr:isFictional true .
+
+    ex:SectorProjectionPolicy
+        a mr:FusionPolicy, mr:Policy ;
+        rdfs:label "Fictional sector projection policy" ;
+        mr:fingerprint "sha256:1818181818181818181818181818181818181818181818181818181818181818" ;
+        mr:versionIdentifier "sector-projection-policy-1" ;
+        mr:hasArbitrationRule ex:SectorArbitrationRule ;
+        mr:isFictional true .
+
+    ex:SectorArbitrationRule
+        a mr:FieldArbitrationRule ;
+        rdfs:label "Fictional sector source arbitration rule" ;
+        mr:fingerprint "sha256:1818181818181818181818181818181818181818181818181818181818181819" ;
+        mr:versionIdentifier "sector-arbitration-rule-1" ;
+        mr:fieldPath "industry.naics_sector" ;
+        mr:sourceKindPriority "FilingObservation>ProviderClassificationObservation" ;
+        mr:isFictional true .
+
+    ex:SectorArbitrationDecision
+        a ts:ArbitrationDecision ;
+        ts:consideredClaim ex:FilingSectorClaim, ex:ProviderSectorClaim ;
+        ts:selectedClaim ex:FilingSectorClaim ;
+        mr:rationale "The fictional policy selects the filing claim for this field while retaining the conflicting provider claim." ;
+        mr:isFictional true .
+
+    ex:SectorProjectionUncertainty
+        a ts:ProjectionUncertainty ;
+        ts:uncertaintyKind tax:SourceDisagreement ;
+        ts:uncertaintyNote "Two fictional sources assign different NAICS sectors; the projected value is policy-selected, not objective truth." ;
+        mr:isFictional true .
+
+    ex:TruthSurfaceComputation
+        a mr:ComputationActivity ;
+        prov:startedAtTime "2026-12-16T14:32:02Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:32:02.010Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:FilingSectorClaim, ex:ProviderSectorClaim, ex:SectorProjectionPolicy ;
+        prov:generated ex:SectorProjectionCell, ex:FictionalTruthSurfaceSnapshot ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:SectorProjectionCell
+        a ts:ProjectionCell, mr:DerivedClaim ;
+        rdfs:label "Fictional projected issuer sector" ;
+        mr:aboutEntity ex:FictionalIssuer ;
+        mr:verificationStatus mr:Derived ;
+        mr:supportedBy ex:FilingSectorClaim, ex:ProviderSectorClaim ;
+        mr:computedAt "2026-12-16T14:32:02.010Z"^^xsd:dateTimeStamp ;
+        mr:firstSeenAt "2026-12-16T14:32:02.010Z"^^xsd:dateTimeStamp ;
+        ts:projectionSubject ex:FictionalIssuer ;
+        ts:projectionField "industry.naics_sector" ;
+        ts:projectedResourceValue naics:31-33 ;
+        ts:hasCandidateClaimSet ex:SectorCandidateClaims ;
+        ts:hasArbitrationDecision ex:SectorArbitrationDecision ;
+        ts:hasUncertainty ex:SectorProjectionUncertainty ;
+        prov:wasGeneratedBy ex:TruthSurfaceComputation ;
+        mr:isFictional true .
+
+    ex:FictionalTruthSurface
+        a ts:TruthSurface ;
+        rdfs:label "Fictional Market Radar truth surface" ;
+        mr:isFictional true .
+
+    ex:FictionalTruthSurfaceSnapshot
+        a ts:TruthSurfaceSnapshot, mr:FingerprintedArtifact ;
+        rdfs:label "Fictional truth-surface snapshot at 14:32 UTC" ;
+        mr:fingerprint "sha256:1919191919191919191919191919191919191919191919191919191919191919" ;
+        ts:projectsSurface ex:FictionalTruthSurface ;
+        ts:hasProjectionCell ex:SectorProjectionCell ;
+        ts:knowledgeTimeCutoff "2026-12-16T14:32:02.010Z"^^xsd:dateTimeStamp ;
+        ts:governedByPolicy ex:SectorProjectionPolicy ;
+        prov:wasGeneratedBy ex:TruthSurfaceComputation ;
         mr:isFictional true .
 }
 
@@ -886,13 +1089,13 @@ ex:simulation-and-audit {
         prov:startedAtTime "2026-12-16T22:00:00Z"^^xsd:dateTime ;
         prov:endedAtTime "2026-12-16T22:00:01Z"^^xsd:dateTime ;
         prov:wasAssociatedWith ex:MarketRadarV2 ;
-        prov:generated ex:SimulationResult ;
+        prov:generated ex:SimulationResult, ex:FictionalEndOfDayEvaluation ;
         mr:usesScenario ex:DemoScenario ;
         mr:usesEventTape ex:DemoEventTape ;
         mr:usesInitialState ex:InitialSnapshot ;
         mr:usesSimulationPolicy ex:SimulationPolicy ;
         mr:simulationSeed 42 ;
-        mr:hasSimulationResult ex:SimulationResult ;
+        mr:hasSimulationResult ex:SimulationResult, ex:FictionalEndOfDayEvaluation ;
         mr:usedConfiguration ex:ConfigSnapshot ;
         mr:usedCode ex:CodeArtifact ;
         mr:usedOntology ex:OntologyRelease ;
@@ -906,6 +1109,164 @@ ex:simulation-and-audit {
         prov:wasGeneratedBy ex:SimulationRun ;
         mr:isFictional true .
 
+    ex:FictionalCashAccount
+        a ps:SimulatedCashAccount ;
+        rdfs:label "Fictional 100,000 USD simulation account" ;
+        ps:accountCurrency "USD" ;
+        ps:startingCash 100000.00 ;
+        ps:cashBalance 100012.50 ;
+        ps:marginPermitted false ;
+        ps:shortingPermitted false ;
+        ps:optionsPermitted false ;
+        mr:isFictional true .
+
+    ex:ThresholdStrategy
+        a ps:StrategyDefinition, mr:FingerprintedArtifact ;
+        rdfs:label "Fictional explicit threshold strategy" ;
+        mr:fingerprint "sha256:2020202020202020202020202020202020202020202020202020202020202020" ;
+        mr:versionIdentifier "fictional-threshold-strategy-1" ;
+        mr:rationale "A transparent teaching strategy for deterministic replay; it is not a recommendation or claim of profitability." ;
+        mr:isFictional true .
+
+    ex:DoNothingStrategy
+        a ps:DoNothingBenchmark, ps:StrategyDefinition, mr:FingerprintedArtifact ;
+        rdfs:label "Fictional do-nothing benchmark" ;
+        mr:fingerprint "sha256:2121212121212121212121212121212121212121212121212121212121212121" ;
+        mr:versionIdentifier "do-nothing-1" ;
+        mr:isFictional true .
+
+    ex:CashOnlyRiskPolicy
+        a ps:RiskPolicy, mr:FingerprintedArtifact ;
+        rdfs:label "Fictional long-only cash risk policy" ;
+        mr:fingerprint "sha256:2222222222222222222222222222222222222222222222222222222222222223" ;
+        mr:versionIdentifier "cash-only-risk-1" ;
+        mr:rationale "Rejects purchases without cash and sales above the simulated long position; margin, shorting, and options remain disabled." ;
+        mr:isFictional true .
+
+    ex:TouchFillModel
+        a ps:FillModel, mr:FingerprintedArtifact ;
+        rdfs:label "Fictional quote-touch fill model" ;
+        mr:fingerprint "sha256:2323232323232323232323232323232323232323232323232323232323232323" ;
+        mr:versionIdentifier "quote-touch-fill-1" ;
+        mr:rationale "Buys fill at the fictional ask and sells at the fictional bid with explicit modeled cost." ;
+        mr:isFictional true .
+
+    ex:FictionalPaperSimulation
+        a ps:LocalPaperSimulation, mr:SimulationScenario, mr:FingerprintedArtifact ;
+        rdfs:label "Fictional automatic intraday strategy simulation" ;
+        mr:fingerprint "sha256:2424242424242424242424242424242424242424242424242424242424242424" ;
+        mr:versionIdentifier "fictional-paper-simulation-1" ;
+        mr:clockMode mr:KnowledgeTimeClock ;
+        mr:simulationStart "2026-12-16T14:30:00Z"^^xsd:dateTimeStamp ;
+        mr:simulationEnd "2026-12-16T21:00:00Z"^^xsd:dateTimeStamp ;
+        ps:usesSimulatedAccount ex:FictionalCashAccount ;
+        ps:usesStrategy ex:ThresholdStrategy ;
+        ps:usesRiskPolicy ex:CashOnlyRiskPolicy ;
+        ps:usesFillModel ex:TouchFillModel ;
+        ps:brokerRoutingPermitted false ;
+        mr:isFictional true .
+
+    ex:StrategyEvaluationRun
+        a ps:StrategyEvaluationActivity, mr:ComputationActivity ;
+        prov:startedAtTime "2026-12-16T14:33:03Z"^^xsd:dateTime ;
+        prov:endedAtTime "2026-12-16T14:33:03.010Z"^^xsd:dateTime ;
+        prov:wasAssociatedWith ex:MarketRadarV2 ;
+        prov:used ex:QuoteObservation, ex:ReturnPrediction, ex:ThresholdStrategy, ex:CashOnlyRiskPolicy ;
+        prov:generated ex:ProposedBuy, ex:ProposedInvalidSale ;
+        ps:evaluatedStrategy ex:ThresholdStrategy ;
+        mr:usedConfiguration ex:ConfigSnapshot ;
+        mr:usedCode ex:CodeArtifact ;
+        mr:usedOntology ex:OntologyRelease ;
+        mr:usedShapeSet ex:ShapeSetRelease ;
+        mr:usedRuntime ex:RuntimeEnvironment .
+
+    ex:ProposedBuy
+        a ps:ProposedTradeAction ;
+        rdfs:label "Fictional automatically proposed buy" ;
+        ps:proposedByStrategy ex:ThresholdStrategy ;
+        ps:proposedAt "2026-12-16T14:33:03.010Z"^^xsd:dateTimeStamp ;
+        mr:orderForListing ex:FictionalListing ;
+        mr:orderSide mr:Buy ;
+        mr:quantity 5 ;
+        mr:basedOn ex:ReturnPrediction, ex:QuoteObservation ;
+        mr:rationale "The fictional threshold rule fired inside the simulator." ;
+        mr:isFictional true .
+
+    ex:ProposedInvalidSale
+        a ps:ProposedTradeAction ;
+        rdfs:label "Fictional automatically proposed oversized sale" ;
+        ps:proposedByStrategy ex:ThresholdStrategy ;
+        ps:proposedAt "2026-12-16T14:34:03.010Z"^^xsd:dateTimeStamp ;
+        mr:orderForListing ex:FictionalListing ;
+        mr:orderSide mr:Sell ;
+        mr:quantity 10 ;
+        mr:basedOn ex:QuoteObservation ;
+        mr:rationale "A deliberate fictional negative case used to prove that short sales are rejected." ;
+        mr:isFictional true .
+
+    ex:AcceptedBuyDecision
+        a ps:SimulationRiskDecision ;
+        ps:decisionForAction ex:ProposedBuy ;
+        ps:actionDisposition ps:Accepted ;
+        mr:basedOn ex:CashOnlyRiskPolicy, ex:FictionalCashAccount ;
+        mr:rationale "The fictional account had enough cash and the resulting position remained within the explicit cap." ;
+        mr:isFictional true .
+
+    ex:RejectedSaleDecision
+        a ps:SimulationRiskDecision ;
+        ps:decisionForAction ex:ProposedInvalidSale ;
+        ps:actionDisposition ps:Rejected ;
+        ps:rejectionReason "The proposed quantity exceeded the simulated long position; shorting is disabled." ;
+        mr:basedOn ex:CashOnlyRiskPolicy, ex:FictionalCashAccount ;
+        mr:rationale "Rejected by the cash-only, long-only simulation policy." ;
+        mr:isFictional true .
+
+    ex:SimulatedBuyOrder
+        a ps:SimulatedOrder, mr:PaperOrder ;
+        ps:createdFromAction ex:ProposedBuy ;
+        mr:isFictional true .
+
+    ex:SimulatedBuyFill
+        a ps:SimulatedFill, mr:PaperFill ;
+        ps:filledOrder ex:SimulatedBuyOrder ;
+        ps:fillPrice 12.35 ;
+        ps:filledQuantity 5.0 ;
+        ps:filledAt "2026-12-16T14:33:03.011Z"^^xsd:dateTimeStamp ;
+        ps:transactionCost 0.05 ;
+        mr:isFictional true .
+
+    ex:ClosingPosition
+        a ps:PositionSnapshot, mr:PaperPosition ;
+        ps:positionForListing ex:FictionalListing ;
+        ps:positionQuantity 0.0 ;
+        mr:isFictional true .
+
+    ex:ClosingPortfolio
+        a ps:PortfolioSnapshot, mr:FingerprintedArtifact ;
+        mr:fingerprint "sha256:2525252525252525252525252525252525252525252525252525252525252525" ;
+        ps:snapshotOfAccount ex:FictionalCashAccount ;
+        ps:snapshotAt "2026-12-16T21:00:00Z"^^xsd:dateTimeStamp ;
+        ps:hasPositionSnapshot ex:ClosingPosition ;
+        ps:netLiquidationValue 100012.50 ;
+        mr:isFictional true .
+
+    ex:FictionalEndOfDayEvaluation
+        a ps:EndOfDayEvaluation, mr:SimulationResult, mr:FingerprintedArtifact ;
+        rdfs:label "Fictional end-of-day strategy evaluation" ;
+        mr:fingerprint "sha256:2626262626262626262626262626262626262626262626262626262626262626" ;
+        ps:evaluatesSimulation ex:FictionalPaperSimulation ;
+        ps:comparedWithBenchmark ex:DoNothingStrategy ;
+        ps:endingPortfolio ex:ClosingPortfolio ;
+        ps:netProfitLoss 12.50 ;
+        ps:returnBasisPoints 1 ;
+        ps:maximumDrawdownBasisPoints "2"^^xsd:nonNegativeInteger ;
+        ps:acceptedActionCount "1"^^xsd:nonNegativeInteger ;
+        ps:rejectedActionCount "1"^^xsd:nonNegativeInteger ;
+        ps:transactionCostTotal 0.10 ;
+        mr:rationale "Fictional teaching result only; it does not predict future performance or represent a recommendation." ;
+        prov:wasGeneratedBy ex:SimulationRun ;
+        mr:isFictional true .
+
     ex:ArchiveManifest
         a mr:ArchiveManifest ;
         rdfs:label "Fictional UTC-day archive manifest" ;
@@ -914,6 +1275,38 @@ ex:simulation-and-audit {
         mr:rowCount 4 ;
         mr:archiveRoot "s3://fictional-market-radar/"^^xsd:anyURI ;
         mr:manifestFor ex:DemoEventTape ;
+        mr:isFictional true .
+}
+
+ex:data-products {
+    dp:UiProjectionProfile a dp:StorageProfile .
+    dp:MlColumnarProfile a dp:StorageProfile .
+
+    ex:FictionalUiTruthProjection
+        a dp:DataProduct, dp:UiProjectionProduct, mr:FingerprintedArtifact ;
+        rdfs:label "Fictional compact UI truth-surface projection" ;
+        mr:fingerprint "sha256:2727272727272727272727272727272727272727272727272727272727272727" ;
+        dp:usesStorageProfile dp:UiProjectionProfile ;
+        dp:rebuildableFrom ex:FictionalTruthSurfaceSnapshot, ex:DemoEventTape ;
+        dp:projectsSnapshot ex:FictionalTruthSurfaceSnapshot ;
+        dp:knowledgeTimePreserved true ;
+        dp:rowCount 1 ;
+        dp:byteLength 640 ;
+        mr:isFictional true .
+
+    ex:FictionalMlFeatureTable
+        a dp:DataProduct, dp:MlFeatureProduct, mr:DatasetSnapshot, mr:FingerprintedArtifact ;
+        rdfs:label "Fictional point-in-time ML feature table" ;
+        mr:fingerprint "sha256:2828282828282828282828282828282828282828282828282828282828282828" ;
+        mr:versionIdentifier "fictional-feature-table-1" ;
+        mr:trainingCutoff "2026-12-16T21:00:00Z"^^xsd:dateTimeStamp ;
+        dp:usesStorageProfile dp:MlColumnarProfile ;
+        dp:rebuildableFrom ex:DemoEventTape, ex:FictionalTruthSurfaceSnapshot ;
+        dp:featureSetVersion "intraday-features-1" ;
+        dp:knowledgeTimePreserved true ;
+        dp:pointInTimeSafe true ;
+        dp:rowCount 390 ;
+        dp:byteLength 65536 ;
         mr:isFictional true .
 }
 

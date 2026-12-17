@@ -1,0 +1,21 @@
+PREFIX sm: <https://example.org/market-radar/security-master#>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?claim ?entity ?scheme ?schemeVersion ?code ?label ?evidence ?firstSeen
+WHERE {
+  GRAPH ?graph {
+    ?claim a sm:ClassificationAssertion ;
+      sm:classificationSubject ?entity ;
+      sm:classificationScheme ?scheme ;
+      sm:schemeVersion ?schemeVersion ;
+      sm:classificationConcept ?concept ;
+      mr:supportedBy ?evidence ;
+      mr:firstSeenAt ?firstSeen .
+  }
+  GRAPH ?taxonomyGraph {
+    ?concept skos:notation ?code ;
+      skos:prefLabel ?label .
+  }
+}
+ORDER BY ?entity ?scheme ?claim

@@ -1,17 +1,29 @@
 @prefix mrs: <https://example.org/market-radar/shapes#> .
 @prefix mr: <https://example.org/market-radar/core#> .
+@prefix sm: <https://example.org/market-radar/security-master#> .
+@prefix ts: <https://example.org/market-radar/truth-surface#> .
+@prefix im: <https://example.org/market-radar/intraday#> .
+@prefix dp: <https://example.org/market-radar/data-products#> .
+@prefix ps: <https://example.org/market-radar/paper-simulation#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 <https://example.org/market-radar/shapes>
     a owl:Ontology ;
     rdfs:label "Market Radar SHACL Core shapes"@en ;
-    owl:versionInfo "0.2.0-conceptual" ;
-    owl:imports <https://example.org/market-radar/core> .
+    owl:versionInfo "0.3.0-conceptual" ;
+    owl:imports
+        <https://example.org/market-radar/core>,
+        <https://example.org/market-radar/security-master>,
+        <https://example.org/market-radar/truth-surface>,
+        <https://example.org/market-radar/intraday>,
+        <https://example.org/market-radar/data-products>,
+        <https://example.org/market-radar/paper-simulation> .
 
 # These shapes use SHACL Core only. OWL expresses meaning; this graph expresses
 # operational data requirements. Cross-field ordering for xsd:dateTimeStamp is
@@ -1247,3 +1259,339 @@ mrs:RetentionPolicyShape
         sh:minCount 1 ;
         sh:maxCount 1
     ] .
+
+#################################################################
+# Security master, truth surface, intraday observations, and data products
+#################################################################
+
+mrs:SymbolAssignmentShape
+    a sh:NodeShape ;
+    sh:targetClass sm:SymbolAssignment ;
+    sh:property [
+        sh:path sm:assignedToListing ;
+        sh:class mr:Listing ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path sm:assignedSymbol ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[A-Z0-9.-]{1,32}$" ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path sm:assignmentVenue ;
+        sh:class mr:MarketVenue ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:validFrom ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:validTo ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:maxCount 1
+    ] .
+
+mrs:ClassificationAssertionShape
+    a sh:NodeShape ;
+    sh:targetClass sm:ClassificationAssertion ;
+    sh:property [
+        sh:path sm:classificationSubject ;
+        sh:class mr:DomainEntity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path sm:classificationConcept ;
+        sh:class skos:Concept ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path sm:classificationScheme ;
+        sh:class skos:ConceptScheme ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path sm:schemeVersion ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:supportedBy ;
+        sh:minCount 1
+    ] .
+
+mrs:RelationshipAssertionShape
+    a sh:NodeShape ;
+    sh:targetClass sm:RelationshipAssertion ;
+    sh:property [
+        sh:path sm:relationshipSubject ;
+        sh:class mr:DomainEntity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path sm:relationshipObject ;
+        sh:class mr:DomainEntity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path sm:relationshipType ;
+        sh:class skos:Concept ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:supportedBy ;
+        sh:minCount 1
+    ] .
+
+mrs:TruthSurfaceSnapshotShape
+    a sh:NodeShape ;
+    sh:targetClass ts:TruthSurfaceSnapshot ;
+    sh:property [
+        sh:path ts:projectsSurface ;
+        sh:class ts:TruthSurface ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:hasProjectionCell ;
+        sh:class ts:ProjectionCell ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path ts:knowledgeTimeCutoff ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:governedByPolicy ;
+        sh:class mr:Policy ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:fingerprint ;
+        sh:datatype xsd:string ;
+        sh:pattern "^sha256:[0-9a-f]{64}$" ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:ProjectionCellShape
+    a sh:NodeShape ;
+    sh:targetClass ts:ProjectionCell ;
+    sh:property [
+        sh:path ts:projectionSubject ;
+        sh:class mr:DomainEntity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:projectionField ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:hasCandidateClaimSet ;
+        sh:class ts:CandidateClaimSet ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:hasArbitrationDecision ;
+        sh:class ts:ArbitrationDecision ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:xone (
+        [ sh:property [ sh:path ts:projectedLiteralValue ; sh:minCount 1 ; sh:maxCount 1 ] ;
+          sh:property [ sh:path ts:projectedResourceValue ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path ts:projectedResourceValue ; sh:minCount 1 ; sh:maxCount 1 ] ;
+          sh:property [ sh:path ts:projectedLiteralValue ; sh:maxCount 0 ] ]
+    ) .
+
+mrs:CandidateClaimSetShape
+    a sh:NodeShape ;
+    sh:targetClass ts:CandidateClaimSet ;
+    sh:property [
+        sh:path ts:hasCandidateClaim ;
+        sh:class mr:Claim ;
+        sh:minCount 1
+    ] .
+
+mrs:ArbitrationDecisionShape
+    a sh:NodeShape ;
+    sh:targetClass ts:ArbitrationDecision ;
+    sh:property [
+        sh:path ts:consideredClaim ;
+        sh:class mr:Claim ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path ts:selectedClaim ;
+        sh:class mr:Claim ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:rationale ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1
+    ] .
+
+mrs:IntradayMarketObservationShape
+    a sh:NodeShape ;
+    sh:targetClass mr:MarketObservation ;
+    sh:property [
+        sh:path im:reportedByFeed ;
+        sh:class im:MarketDataFeed ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path im:reportedForListing ;
+        sh:class mr:Listing ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path im:exchangeTimestamp ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path im:sourceSequence ;
+        sh:datatype xsd:nonNegativeInteger ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path im:sequenceGapDetected ;
+        sh:datatype xsd:boolean ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:QuoteObservationShape
+    a sh:NodeShape ;
+    sh:targetClass mr:QuoteObservation ;
+    sh:property [ sh:path im:bidPrice ; sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path im:askPrice ; sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path im:bidSize ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path im:askSize ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:DataProductShape
+    a sh:NodeShape ;
+    sh:targetClass dp:DataProduct ;
+    sh:property [
+        sh:path dp:usesStorageProfile ;
+        sh:class dp:StorageProfile ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path dp:rebuildableFrom ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path dp:knowledgeTimePreserved ;
+        sh:datatype xsd:boolean ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:fingerprint ;
+        sh:datatype xsd:string ;
+        sh:pattern "^sha256:[0-9a-f]{64}$" ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:MlFeatureProductShape
+    a sh:NodeShape ;
+    sh:targetClass dp:MlFeatureProduct ;
+    sh:property [
+        sh:path dp:featureSetVersion ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path dp:pointInTimeSafe ;
+        sh:datatype xsd:boolean ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:LocalPaperSimulationShape
+    a sh:NodeShape ;
+    sh:targetClass ps:LocalPaperSimulation ;
+    sh:property [ sh:path ps:usesSimulatedAccount ; sh:class ps:SimulatedCashAccount ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:usesStrategy ; sh:class ps:StrategyDefinition ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:usesRiskPolicy ; sh:class ps:RiskPolicy ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:usesFillModel ; sh:class ps:FillModel ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [
+        sh:path ps:brokerRoutingPermitted ;
+        sh:datatype xsd:boolean ;
+        sh:hasValue false ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:message "A local paper simulation must never permit broker routing."@en
+    ] .
+
+mrs:SimulatedCashAccountShape
+    a sh:NodeShape ;
+    sh:targetClass ps:SimulatedCashAccount ;
+    sh:property [ sh:path ps:accountCurrency ; sh:datatype xsd:string ; sh:minLength 3 ; sh:maxLength 3 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:startingCash ; sh:datatype xsd:decimal ; sh:minExclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:marginPermitted ; sh:datatype xsd:boolean ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:shortingPermitted ; sh:datatype xsd:boolean ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:optionsPermitted ; sh:datatype xsd:boolean ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:ProposedTradeActionShape
+    a sh:NodeShape ;
+    sh:targetClass ps:ProposedTradeAction ;
+    sh:property [ sh:path ps:proposedByStrategy ; sh:class ps:StrategyDefinition ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:proposedAt ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:orderForListing ; sh:class mr:Listing ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:orderSide ; sh:in ( mr:Buy mr:Sell ) ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:quantity ; sh:datatype xsd:integer ; sh:minInclusive 1 ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:SimulationRiskDecisionShape
+    a sh:NodeShape ;
+    sh:targetClass ps:SimulationRiskDecision ;
+    sh:property [ sh:path ps:decisionForAction ; sh:class ps:ProposedTradeAction ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:actionDisposition ; sh:in ( ps:Accepted ps:Rejected ) ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:EndOfDayEvaluationShape
+    a sh:NodeShape ;
+    sh:targetClass ps:EndOfDayEvaluation ;
+    sh:property [ sh:path ps:evaluatesSimulation ; sh:class ps:LocalPaperSimulation ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:comparedWithBenchmark ; sh:class ps:DoNothingBenchmark ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:endingPortfolio ; sh:class ps:PortfolioSnapshot ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:netProfitLoss ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:returnBasisPoints ; sh:datatype xsd:integer ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:maximumDrawdownBasisPoints ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:acceptedActionCount ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ps:rejectedActionCount ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path prov:wasGeneratedBy ; sh:class mr:SimulationRun ; sh:minCount 1 ; sh:maxCount 1 ] .

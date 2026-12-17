@@ -1,0 +1,21 @@
+PREFIX ts: <https://example.org/market-radar/truth-surface#>
+PREFIX mr: <https://example.org/market-radar/core#>
+
+SELECT ?snapshot ?cutoff ?entity ?field ?value ?selected ?candidate ?policy ?uncertainty
+WHERE {
+  GRAPH ?graph {
+    ?snapshot a ts:TruthSurfaceSnapshot ;
+      ts:knowledgeTimeCutoff ?cutoff ;
+      ts:governedByPolicy ?policy ;
+      ts:hasProjectionCell ?cell .
+    ?cell ts:projectionSubject ?entity ;
+      ts:projectionField ?field ;
+      ts:projectedResourceValue ?value ;
+      ts:hasCandidateClaimSet ?set ;
+      ts:hasArbitrationDecision ?decision ;
+      ts:hasUncertainty ?uncertainty .
+    ?set ts:hasCandidateClaim ?candidate .
+    ?decision ts:selectedClaim ?selected .
+  }
+}
+ORDER BY ?snapshot ?field ?candidate

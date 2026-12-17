@@ -213,3 +213,33 @@ export interface IngestionHealth {
   };
   configuration_fingerprint: string;
 }
+
+export interface MarketDashboardInstrument {
+  issuer_id: string;
+  security_id: string;
+  listing_id: string;
+  symbol: string;
+  company_name: string;
+  security_name: string;
+  venue: string;
+  currency: "USD";
+  last_price: number;
+  bid_price: number;
+  ask_price: number;
+  change_percent: number;
+  exchange_time_utc: string;
+  received_at_utc: string;
+  freshness_ms: number;
+  feed_name: string;
+  coverage_label: string;
+  market_state: "regular" | "closed" | "halted";
+  semantic_state: string;
+  sparkline: number[];
+}
+
+export interface MarketDashboardSnapshot {
+  mode: "connected" | "fictional-preview";
+  generated_at_utc: string;
+  sequence: number;
+  instruments: MarketDashboardInstrument[];
+}

@@ -1,0 +1,92 @@
+@prefix tax: <https://example.org/market-radar/taxonomy#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/taxonomies/relationship-types>
+    a owl:Ontology ;
+    dcterms:title "Market Radar relationship-type taxonomy"@en ;
+    dcterms:source "Market Radar v2 conceptual relationship model"@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "1.0.0" .
+
+tax:RelationshipTypeScheme a skos:ConceptScheme ;
+    skos:prefLabel "Market Radar relationship types"@en .
+
+tax:CorporateStructureRelationship a skos:Concept ;
+    skos:topConceptOf tax:RelationshipTypeScheme ;
+    skos:prefLabel "corporate-structure relationship"@en .
+
+tax:DirectParentRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:CorporateStructureRelationship ;
+    skos:prefLabel "direct accounting parent"@en .
+
+tax:UltimateParentRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:CorporateStructureRelationship ;
+    skos:prefLabel "ultimate accounting parent"@en .
+
+tax:SubsidiaryRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:CorporateStructureRelationship ;
+    skos:prefLabel "subsidiary of"@en .
+
+tax:OwnershipRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:CorporateStructureRelationship ;
+    skos:prefLabel "owns interest in"@en .
+
+tax:InstrumentRelationship a skos:Concept ;
+    skos:topConceptOf tax:RelationshipTypeScheme ;
+    skos:prefLabel "instrument relationship"@en .
+
+tax:IssuesRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:InstrumentRelationship ;
+    skos:prefLabel "issues"@en .
+
+tax:DepositaryForRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:InstrumentRelationship ;
+    skos:prefLabel "depositary for"@en .
+
+tax:UnderlyingRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:InstrumentRelationship ;
+    skos:prefLabel "has underlying instrument"@en .
+
+tax:EconomicRelationship a skos:Concept ;
+    skos:topConceptOf tax:RelationshipTypeScheme ;
+    skos:prefLabel "economic relationship"@en .
+
+tax:SupplierRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:EconomicRelationship ;
+    skos:prefLabel "supplies"@en .
+
+tax:CustomerRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:EconomicRelationship ;
+    skos:prefLabel "customer of"@en .
+
+tax:CompetitorRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:EconomicRelationship ;
+    skos:prefLabel "competes with"@en .
+
+tax:MembershipRelationship a skos:Concept ;
+    skos:topConceptOf tax:RelationshipTypeScheme ;
+    skos:prefLabel "membership relationship"@en .
+
+tax:IndexConstituentRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:MembershipRelationship ;
+    skos:prefLabel "index constituent of"@en .
+
+tax:FundHoldingRelationship a skos:Concept ;
+    skos:inScheme tax:RelationshipTypeScheme ;
+    skos:broader tax:MembershipRelationship ;
+    skos:prefLabel "fund holds security"@en .
+

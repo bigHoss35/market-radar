@@ -3,6 +3,7 @@ import { levelFromQuestion, loadInitialBundle, loadMoment } from "./api";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { IntakePanel } from "./components/IntakePanel";
 import { IngestionPanel } from "./components/IngestionPanel";
+import { MarketDashboard } from "./components/MarketDashboard";
 import presentation from "./config/presentation.json";
 import {
   compactFingerprint,
@@ -29,6 +30,7 @@ const levels = presentation.levels as Array<{
 
 export default function App() {
   const [entered, setEntered] = useState(false);
+  const [workspace, setWorkspace] = useState<"market" | "replay">("market");
   const [bundle, setBundle] = useState<DemoBundle | null>(null);
   const [level, setLevel] = useState<DisclosureLevel>("overview");
   const [visited, setVisited] = useState<DisclosureLevel[]>(["overview"]);
@@ -107,6 +109,13 @@ export default function App() {
         onEnter={() => {
           document.documentElement.scrollTop = 0;
           document.body.scrollTop = 0;
+          setWorkspace("market");
+          setEntered(true);
+        }}
+        onReplay={() => {
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
+          setWorkspace("replay");
           setEntered(true);
         }}
         onSeeFlow={() => {
@@ -146,6 +155,22 @@ export default function App() {
         </button>
         <div className="header-actions">
           <span className="fictional-badge">Fictional guided demo</span>
+          <div className="workspace-switch" aria-label="Choose a view">
+            <button
+              type="button"
+              aria-pressed={workspace === "market"}
+              onClick={() => setWorkspace("market")}
+            >
+              Market now
+            </button>
+            <button
+              type="button"
+              aria-pressed={workspace === "replay"}
+              onClick={() => setWorkspace("replay")}
+            >
+              Replay
+            </button>
+          </div>
           <button
             className="button button-quiet"
             type="button"
@@ -170,6 +195,9 @@ export default function App() {
         </div>
       </header>
 
+      {workspace === "market" ? (
+        <MarketDashboard mode={bundle.mode} onOpenReplay={() => setWorkspace("replay")} />
+      ) : (
       <main id="main-content">
         <section className="hero" aria-labelledby="page-title">
           <p className="eyebrow">A traceable market-intelligence walkthrough</p>
@@ -345,6 +373,7 @@ export default function App() {
           </form>
         </section>
       </main>
+      )}
 
       <footer className="site-footer">
         <span>Market Radar · ontology-governed research infrastructure</span>
@@ -373,9 +402,11 @@ export default function App() {
 
 function Splash({
   onEnter,
+  onReplay,
   onSeeFlow
 }: {
   onEnter: () => void;
+  onReplay: () => void;
   onSeeFlow: () => void;
 }) {
   return (
@@ -399,9 +430,12 @@ function Splash({
           </p>
           <div className="splash-actions">
             <button className="button splash-primary" type="button" onClick={onEnter}>
-              Enter the replay <span aria-hidden="true">→</span>
+              Explore the market <span aria-hidden="true">→</span>
             </button>
-            <button className="button splash-secondary" type="button" onClick={onSeeFlow}>
+            <button className="button splash-secondary" type="button" onClick={onReplay}>
+              Enter the replay
+            </button>
+            <button className="button splash-tertiary" type="button" onClick={onSeeFlow}>
               See how data arrives
             </button>
           </div>

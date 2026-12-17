@@ -1,0 +1,174 @@
+@prefix im: <https://example.org/market-radar/intraday#> .
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix sm: <https://example.org/market-radar/security-master#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/intraday>
+    a owl:Ontology ;
+    dcterms:title "Market Radar intraday market ontology"@en ;
+    dcterms:description "Venue-aware, sequence-aware, knowledge-time-aware concepts for inspecting intraday market observations and semantic states before any execution capability is introduced."@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "0.1.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/intraday/0.1.0> ;
+    owl:imports
+        <https://example.org/market-radar/core>,
+        <https://example.org/market-radar/security-master> .
+
+im:MarketDataFeed a owl:Class ;
+    rdfs:subClassOf mr:InformationSource ;
+    rdfs:label "market-data feed"@en .
+
+im:FeedEntitlement a owl:Class ;
+    rdfs:subClassOf mr:Policy ;
+    rdfs:label "feed entitlement"@en .
+
+im:TradingCalendar a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "trading calendar"@en .
+
+im:TradingSession a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "trading session"@en .
+
+im:MarketStatusObservation a owl:Class ;
+    rdfs:subClassOf mr:MarketObservation ;
+    rdfs:label "market-status observation"@en .
+
+im:TradingHaltObservation a owl:Class ;
+    rdfs:subClassOf im:MarketStatusObservation ;
+    rdfs:label "trading-halt observation"@en .
+
+im:AuctionImbalanceObservation a owl:Class ;
+    rdfs:subClassOf mr:MarketObservation ;
+    rdfs:label "auction-imbalance observation"@en .
+
+im:TradeCorrectionObservation a owl:Class ;
+    rdfs:subClassOf mr:MarketObservation ;
+    rdfs:label "trade-correction observation"@en .
+
+im:TradeCancelObservation a owl:Class ;
+    rdfs:subClassOf mr:MarketObservation ;
+    rdfs:label "trade-cancel observation"@en .
+
+im:IntradayStateAssessment a owl:Class ;
+    rdfs:subClassOf mr:StateAssessment ;
+    rdfs:label "intraday state assessment"@en ;
+    skos:definition "A knowledge-time-bounded semantic assessment of a listing, feed, or session. It is derived from observations and is not an instruction to trade."@en .
+
+im:FreshnessAssessment a owl:Class ;
+    rdfs:subClassOf im:IntradayStateAssessment ;
+    rdfs:label "freshness assessment"@en .
+
+im:LiquidityAssessment a owl:Class ;
+    rdfs:subClassOf im:IntradayStateAssessment ;
+    rdfs:label "liquidity assessment"@en .
+
+im:VolatilityAssessment a owl:Class ;
+    rdfs:subClassOf im:IntradayStateAssessment ;
+    rdfs:label "volatility assessment"@en .
+
+im:reportedByFeed a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:MarketObservation ;
+    rdfs:range im:MarketDataFeed ;
+    rdfs:label "reported by feed"@en .
+
+im:reportedForListing a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:MarketObservation ;
+    rdfs:range mr:Listing ;
+    rdfs:label "reported for listing"@en .
+
+im:reportedVenue a owl:ObjectProperty ;
+    rdfs:domain mr:MarketObservation ;
+    rdfs:range mr:MarketVenue ;
+    rdfs:label "reported venue"@en .
+
+im:observedSession a owl:ObjectProperty ;
+    rdfs:domain mr:MarketObservation ;
+    rdfs:range im:TradingSession ;
+    rdfs:label "observed session"@en .
+
+im:marketPhase a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain im:TradingSession ;
+    rdfs:range skos:Concept ;
+    rdfs:label "market phase"@en .
+
+im:governedByCalendar a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain im:TradingSession ;
+    rdfs:range im:TradingCalendar ;
+    rdfs:label "governed by calendar"@en .
+
+im:exchangeTimestamp a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:MarketObservation ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "exchange timestamp"@en .
+
+im:providerTimestamp a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:MarketObservation ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "provider timestamp"@en .
+
+im:sourceSequence a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:MarketObservation ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "source sequence"@en .
+
+im:tradeConditionCode a owl:DatatypeProperty ;
+    rdfs:domain mr:TradeObservation ;
+    rdfs:range xsd:string ;
+    rdfs:label "trade condition code"@en .
+
+im:quoteConditionCode a owl:DatatypeProperty ;
+    rdfs:domain mr:QuoteObservation ;
+    rdfs:range xsd:string ;
+    rdfs:label "quote condition code"@en .
+
+im:bidPrice a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:QuoteObservation ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "bid price"@en .
+
+im:askPrice a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:QuoteObservation ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "ask price"@en .
+
+im:bidSize a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:QuoteObservation ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "bid size"@en .
+
+im:askSize a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:QuoteObservation ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "ask size"@en .
+
+im:spreadBasisPoints a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:LiquidityAssessment ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "spread basis points"@en .
+
+im:observationAgeMilliseconds a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:FreshnessAssessment ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "observation age in milliseconds"@en .
+
+im:coverageKind a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain im:MarketDataFeed ;
+    rdfs:range skos:Concept ;
+    rdfs:label "coverage kind"@en .
+
+im:requiresEntitlement a owl:ObjectProperty ;
+    rdfs:domain im:MarketDataFeed ;
+    rdfs:range im:FeedEntitlement ;
+    rdfs:label "requires entitlement"@en .
+
+im:sequenceGapDetected a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:MarketObservation ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "sequence gap detected"@en .
+

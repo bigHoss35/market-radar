@@ -1,0 +1,284 @@
+@prefix ps: <https://example.org/market-radar/paper-simulation#> .
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/paper-simulation>
+    a owl:Ontology ;
+    dcterms:title "Market Radar local paper-simulation ontology"@en ;
+    dcterms:description "Deterministic fake-cash strategy evaluation with no broker route, explicit risk decisions, modeled fills, portfolio snapshots, and end-of-day evaluation."@en ;
+    dcterms:issued "2026-12-17"^^xsd:date ;
+    owl:versionInfo "0.1.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/paper-simulation/0.1.0> ;
+    owl:imports <https://example.org/market-radar/core> .
+
+#################################################################
+# Simulator, account, and strategy definitions
+#################################################################
+
+ps:LocalPaperSimulation a owl:Class ;
+    rdfs:subClassOf mr:SimulationScenario ;
+    rdfs:label "local paper simulation"@en ;
+    skos:definition "A replay-contained simulation whose actions can affect only a fictional account. It has no broker identity, credential, or network route."@en .
+
+ps:SimulatedCashAccount a owl:Class ;
+    rdfs:subClassOf mr:DomainEntity ;
+    rdfs:label "simulated cash account"@en .
+
+ps:StrategyDefinition a owl:Class ;
+    rdfs:subClassOf mr:Policy, mr:FingerprintedArtifact ;
+    rdfs:label "strategy definition"@en ;
+    skos:definition "A versioned algorithm that proposes simulated actions. A proposal is not a recommendation or an executable broker instruction."@en .
+
+ps:RiskPolicy a owl:Class ;
+    rdfs:subClassOf mr:Policy, mr:FingerprintedArtifact ;
+    rdfs:label "simulation risk policy"@en .
+
+ps:FillModel a owl:Class ;
+    rdfs:subClassOf mr:Policy, mr:FingerprintedArtifact ;
+    rdfs:label "simulated fill model"@en .
+
+ps:DoNothingBenchmark a owl:Class ;
+    rdfs:subClassOf ps:StrategyDefinition ;
+    rdfs:label "do-nothing benchmark"@en .
+
+ps:usesSimulatedAccount a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:LocalPaperSimulation ;
+    rdfs:range ps:SimulatedCashAccount ;
+    rdfs:label "uses simulated account"@en .
+
+ps:usesStrategy a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:LocalPaperSimulation ;
+    rdfs:range ps:StrategyDefinition ;
+    rdfs:label "uses strategy"@en .
+
+ps:usesRiskPolicy a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:LocalPaperSimulation ;
+    rdfs:range ps:RiskPolicy ;
+    rdfs:label "uses risk policy"@en .
+
+ps:usesFillModel a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:LocalPaperSimulation ;
+    rdfs:range ps:FillModel ;
+    rdfs:label "uses fill model"@en .
+
+ps:accountCurrency a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedCashAccount ;
+    rdfs:range xsd:string ;
+    rdfs:label "account currency"@en .
+
+ps:startingCash a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedCashAccount ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "starting cash"@en .
+
+ps:cashBalance a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedCashAccount ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "cash balance"@en .
+
+ps:marginPermitted a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedCashAccount ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "margin permitted"@en .
+
+ps:shortingPermitted a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedCashAccount ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "shorting permitted"@en .
+
+ps:optionsPermitted a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedCashAccount ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "options permitted"@en .
+
+ps:brokerRoutingPermitted a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:LocalPaperSimulation ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "broker routing permitted"@en .
+
+#################################################################
+# Proposed actions, risk arbitration, orders, and modeled fills
+#################################################################
+
+ps:StrategyEvaluationActivity a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "strategy evaluation activity"@en .
+
+ps:ProposedTradeAction a owl:Class ;
+    rdfs:subClassOf mr:ActionIntent ;
+    rdfs:label "proposed simulated trade action"@en .
+
+ps:SimulationRiskDecision a owl:Class ;
+    rdfs:subClassOf mr:Decision ;
+    rdfs:label "simulation risk decision"@en .
+
+ps:SimulatedOrder a owl:Class ;
+    rdfs:subClassOf mr:PaperOrder ;
+    rdfs:label "simulated order"@en .
+
+ps:SimulatedFill a owl:Class ;
+    rdfs:subClassOf mr:PaperFill ;
+    rdfs:label "simulated fill"@en .
+
+ps:ActionDisposition a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "action disposition"@en .
+
+ps:Accepted a owl:NamedIndividual, ps:ActionDisposition ; skos:prefLabel "accepted"@en .
+ps:Rejected a owl:NamedIndividual, ps:ActionDisposition ; skos:prefLabel "rejected"@en .
+
+ps:evaluatedStrategy a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:StrategyEvaluationActivity ;
+    rdfs:range ps:StrategyDefinition ;
+    rdfs:label "evaluated strategy"@en .
+
+ps:proposedByStrategy a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:ProposedTradeAction ;
+    rdfs:range ps:StrategyDefinition ;
+    rdfs:label "proposed by strategy"@en .
+
+ps:proposedAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:ProposedTradeAction ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "proposed at"@en .
+
+ps:decisionForAction a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulationRiskDecision ;
+    rdfs:range ps:ProposedTradeAction ;
+    rdfs:label "decision for action"@en .
+
+ps:actionDisposition a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulationRiskDecision ;
+    rdfs:range ps:ActionDisposition ;
+    rdfs:label "action disposition"@en .
+
+ps:rejectionReason a owl:DatatypeProperty ;
+    rdfs:domain ps:SimulationRiskDecision ;
+    rdfs:range xsd:string ;
+    rdfs:label "rejection reason"@en .
+
+ps:createdFromAction a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedOrder ;
+    rdfs:range ps:ProposedTradeAction ;
+    rdfs:label "created from action"@en .
+
+ps:filledOrder a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedFill ;
+    rdfs:range ps:SimulatedOrder ;
+    rdfs:label "filled order"@en .
+
+ps:fillPrice a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedFill ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "fill price"@en .
+
+ps:filledQuantity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedFill ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "filled quantity"@en .
+
+ps:filledAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedFill ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "filled at"@en .
+
+ps:transactionCost a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:SimulatedFill ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "transaction cost"@en .
+
+#################################################################
+# Point-in-time portfolio state and end-of-day evaluation
+#################################################################
+
+ps:PortfolioSnapshot a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "simulated portfolio snapshot"@en .
+
+ps:PositionSnapshot a owl:Class ;
+    rdfs:subClassOf mr:PaperPosition ;
+    rdfs:label "simulated position snapshot"@en .
+
+ps:EndOfDayEvaluation a owl:Class ;
+    rdfs:subClassOf mr:SimulationResult, mr:FingerprintedArtifact ;
+    rdfs:label "end-of-day simulation evaluation"@en .
+
+ps:snapshotOfAccount a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:PortfolioSnapshot ;
+    rdfs:range ps:SimulatedCashAccount ;
+    rdfs:label "snapshot of account"@en .
+
+ps:snapshotAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:PortfolioSnapshot ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "snapshot at"@en .
+
+ps:hasPositionSnapshot a owl:ObjectProperty ;
+    rdfs:domain ps:PortfolioSnapshot ;
+    rdfs:range ps:PositionSnapshot ;
+    rdfs:label "has position snapshot"@en .
+
+ps:positionForListing a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:PositionSnapshot ;
+    rdfs:range mr:Listing ;
+    rdfs:label "position for listing"@en .
+
+ps:positionQuantity a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:PositionSnapshot ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "position quantity"@en .
+
+ps:netLiquidationValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:PortfolioSnapshot ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "net liquidation value"@en .
+
+ps:evaluatesSimulation a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:EndOfDayEvaluation ;
+    rdfs:range ps:LocalPaperSimulation ;
+    rdfs:label "evaluates simulation"@en .
+
+ps:comparedWithBenchmark a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:EndOfDayEvaluation ;
+    rdfs:range ps:DoNothingBenchmark ;
+    rdfs:label "compared with benchmark"@en .
+
+ps:endingPortfolio a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:EndOfDayEvaluation ;
+    rdfs:range ps:PortfolioSnapshot ;
+    rdfs:label "ending portfolio"@en .
+
+ps:netProfitLoss a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:EndOfDayEvaluation ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "net profit or loss"@en .
+
+ps:returnBasisPoints a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:EndOfDayEvaluation ;
+    rdfs:range xsd:integer ;
+    rdfs:label "return in basis points"@en .
+
+ps:maximumDrawdownBasisPoints a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:EndOfDayEvaluation ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "maximum drawdown in basis points"@en .
+
+ps:acceptedActionCount a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:EndOfDayEvaluation ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "accepted action count"@en .
+
+ps:rejectedActionCount a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:EndOfDayEvaluation ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "rejected action count"@en .
+
+ps:transactionCostTotal a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:EndOfDayEvaluation ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "total transaction cost"@en .
