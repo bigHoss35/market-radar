@@ -1,6 +1,6 @@
 //! Immutable local archive, event tape, manifests, and audit bundles.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -12,6 +12,26 @@ use market_radar_domain::{
 };
 
 static TEMPORARY_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
+const REPLAY_PACK_MAGIC: &[u8; 8] = b"MRLZSS1\0";
+const MAX_REPLAY_PACK_BYTES: usize = 64 * 1024 * 1024;
+const MAX_MATCH_LENGTH: usize = u8::MAX as usize;
+const MAX_MATCH_CANDIDATES: usize = 64;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplayPack {
+    pub object: StoredObject,
+    pub uncompressed_byte_length: u64,
+    pub content_sha256: String,
+    pub events: Vec<CanonicalEvent>,
+}
+
+impl ReplayPack {
+    #[must_use]
+    pub fn saved_bytes(&self) -> u64 {
+        self.uncompressed_byte_length
+            .saturating_sub(self.object.byte_length)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredObject {
@@ -82,6 +102,7 @@ pub struct StorageTierCounts {
     pub warm_objects: usize,
     pub cold_objects: usize,
     pub checkpoint_history: usize,
+    pub replay_packs: usize,
 }
 
 impl LocalArchive {
@@ -319,7 +340,30 @@ impl LocalArchive {
                 &self.root.join("cdc/checkpoint-history"),
                 "mrcheckpoint",
             )?,
+            replay_packs: count_extension_if_present(&self.root.join("warm/replay"), "mrlz")?,
         })
+    }
+
+    pub fn read_intake_events(&self) -> Result<Vec<CanonicalEvent>, DomainError> {
+        let mut paths = Vec::new();
+        let root = self.root.join("intake-inbox");
+        if !root.exists() {
+            return Ok(Vec::new());
+        }
+        collect_extension_files(&root, "mrevent", &mut paths)?;
+        paths.sort();
+        let mut events = BTreeMap::<String, CanonicalEvent>::new();
+        for path in paths {
+            let event = CanonicalEvent::from_record(&fs::read(path)?)?;
+            if let Some(existing) = events.get_mut(&event.event_id) {
+                existing.merge_receipt(&event)?;
+            } else {
+                events.insert(event.event_id.clone(), event);
+            }
+        }
+        let mut events = events.into_values().collect::<Vec<_>>();
+        events.sort_by(|left, right| left.ordering_key().cmp(&right.ordering_key()));
+        Ok(events)
     }
 
     pub fn write_event_tape(
@@ -329,14 +373,7 @@ impl LocalArchive {
     ) -> Result<StoredObject, DomainError> {
         let mut ordered = events.to_vec();
         ordered.sort_by(|left, right| left.ordering_key().cmp(&right.ordering_key()));
-        let mut bytes = TAPE_MAGIC.to_vec();
-        for event in &ordered {
-            let record = event.to_record();
-            let length = u64::try_from(record.len())
-                .map_err(|error| DomainError(format!("event record is too large: {error}")))?;
-            bytes.extend_from_slice(&length.to_be_bytes());
-            bytes.extend_from_slice(&record);
-        }
+        let bytes = encode_event_tape(&ordered)?;
         let relative_path = PathBuf::from(format!(
             "event-tapes/knowledge_date={}/tape_version=1/events.mrtape",
             safe_date(knowledge_date)?
@@ -352,43 +389,100 @@ impl LocalArchive {
     }
 
     pub fn read_event_tape(&self, path: &Path) -> Result<Vec<CanonicalEvent>, DomainError> {
-        let bytes = fs::read(path)?;
-        if !bytes.starts_with(TAPE_MAGIC) {
-            return Err(DomainError("event tape magic is invalid".to_owned()));
+        decode_event_tape(&fs::read(path)?)
+    }
+
+    pub fn write_replay_pack(
+        &self,
+        knowledge_date: &str,
+        events: &[CanonicalEvent],
+    ) -> Result<ReplayPack, DomainError> {
+        if events.is_empty() {
+            return Err(DomainError(
+                "replay pack cannot describe an empty event set".to_owned(),
+            ));
         }
-        let mut cursor = TAPE_MAGIC.len();
-        let mut events = Vec::new();
-        while cursor < bytes.len() {
-            if bytes.len() - cursor < 8 {
-                return Err(DomainError("truncated event record length".to_owned()));
-            }
-            let length = u64::from_be_bytes(
-                bytes[cursor..cursor + 8]
-                    .try_into()
-                    .map_err(|_| DomainError("invalid event record length".to_owned()))?,
-            );
-            cursor += 8;
-            let length = usize::try_from(length)
-                .map_err(|error| DomainError(format!("event record is too large: {error}")))?;
-            let end = cursor
-                .checked_add(length)
-                .ok_or_else(|| DomainError("event record length overflow".to_owned()))?;
-            if end > bytes.len() {
-                return Err(DomainError("truncated event record".to_owned()));
-            }
-            events.push(CanonicalEvent::from_record(&bytes[cursor..end])?);
-            cursor = end;
+        let mut ordered = events.to_vec();
+        ordered.sort_by(|left, right| left.ordering_key().cmp(&right.ordering_key()));
+        let tape = encode_event_tape(&ordered)?;
+        if tape.len() > MAX_REPLAY_PACK_BYTES {
+            return Err(DomainError(
+                "replay pack exceeds the 64 MiB decompression limit".to_owned(),
+            ));
         }
-        let mut previous = None;
-        for event in &events {
-            if previous.is_some_and(|key| key > event.ordering_key()) {
-                return Err(DomainError(
-                    "event tape is not canonically ordered".to_owned(),
-                ));
-            }
-            previous = Some(event.ordering_key());
+        let content_sha256 = sha256_hex(&tape);
+        let packed = lzss_compress(&tape)?;
+        let relative_path = PathBuf::from(format!(
+            "warm/replay/knowledge_date={}/content={}/events.mrtape.mrlz",
+            safe_date(knowledge_date)?,
+            content_sha256
+        ));
+        let object = self.write_bytes(
+            &relative_path,
+            &packed,
+            "application/vnd.market-radar.event-tape-v1+mrlzss",
+            ordered.len(),
+        )?;
+        self.write_sidecar_hash(&object)?;
+        Ok(ReplayPack {
+            object,
+            uncompressed_byte_length: tape.len() as u64,
+            content_sha256,
+            events: ordered,
+        })
+    }
+
+    pub fn read_latest_replay_pack(&self) -> Result<Option<ReplayPack>, DomainError> {
+        let root = self.root.join("warm/replay");
+        if !root.exists() {
+            return Ok(None);
         }
-        Ok(events)
+        let mut paths = Vec::new();
+        collect_extension_files(&root, "mrlz", &mut paths)?;
+        paths.sort();
+        let mut selected: Option<ReplayPack> = None;
+        for path in paths {
+            self.verify_sidecar(&path)?;
+            let packed = fs::read(&path)?;
+            let tape = lzss_decompress(&packed)?;
+            let events = decode_event_tape(&tape)?;
+            let relative_path = path
+                .strip_prefix(&self.root)
+                .map_err(|error| DomainError(format!("replay pack path escaped archive: {error}")))?
+                .to_path_buf();
+            let candidate = ReplayPack {
+                object: StoredObject {
+                    relative_path,
+                    media_type: "application/vnd.market-radar.event-tape-v1+mrlzss".to_owned(),
+                    byte_length: packed.len() as u64,
+                    sha256: sha256_hex(&packed),
+                    record_count: events.len(),
+                },
+                uncompressed_byte_length: tape.len() as u64,
+                content_sha256: sha256_hex(&tape),
+                events,
+            };
+            let candidate_date = replay_pack_knowledge_date(&candidate.object.relative_path)?;
+            let replace = match &selected {
+                None => true,
+                Some(current) => {
+                    let current_date = replay_pack_knowledge_date(&current.object.relative_path)?;
+                    (
+                        candidate_date,
+                        candidate.object.record_count,
+                        &candidate.object.relative_path,
+                    ) > (
+                        current_date,
+                        current.object.record_count,
+                        &current.object.relative_path,
+                    )
+                }
+            };
+            if replace {
+                selected = Some(candidate);
+            }
+        }
+        Ok(selected)
     }
 
     pub fn write_state_projection(
@@ -608,6 +702,211 @@ impl LocalArchive {
         fs::rename(temporary, destination)?;
         Ok(())
     }
+}
+
+fn replay_pack_knowledge_date(path: &Path) -> Result<&str, DomainError> {
+    path.components()
+        .filter_map(|component| match component {
+            Component::Normal(value) => value.to_str(),
+            _ => None,
+        })
+        .find_map(|component| component.strip_prefix("knowledge_date="))
+        .ok_or_else(|| DomainError("replay pack path lacks a knowledge-date partition".to_owned()))
+}
+
+fn encode_event_tape(events: &[CanonicalEvent]) -> Result<Vec<u8>, DomainError> {
+    let mut bytes = TAPE_MAGIC.to_vec();
+    for event in events {
+        let record = event.to_record();
+        let length = u64::try_from(record.len())
+            .map_err(|error| DomainError(format!("event record is too large: {error}")))?;
+        bytes.extend_from_slice(&length.to_be_bytes());
+        bytes.extend_from_slice(&record);
+    }
+    Ok(bytes)
+}
+
+fn decode_event_tape(bytes: &[u8]) -> Result<Vec<CanonicalEvent>, DomainError> {
+    if !bytes.starts_with(TAPE_MAGIC) {
+        return Err(DomainError("event tape magic is invalid".to_owned()));
+    }
+    let mut cursor = TAPE_MAGIC.len();
+    let mut events = Vec::new();
+    while cursor < bytes.len() {
+        if bytes.len() - cursor < 8 {
+            return Err(DomainError("truncated event record length".to_owned()));
+        }
+        let length = u64::from_be_bytes(
+            bytes[cursor..cursor + 8]
+                .try_into()
+                .map_err(|_| DomainError("invalid event record length".to_owned()))?,
+        );
+        cursor += 8;
+        let length = usize::try_from(length)
+            .map_err(|error| DomainError(format!("event record is too large: {error}")))?;
+        let end = cursor
+            .checked_add(length)
+            .ok_or_else(|| DomainError("event record length overflow".to_owned()))?;
+        if end > bytes.len() {
+            return Err(DomainError("truncated event record".to_owned()));
+        }
+        events.push(CanonicalEvent::from_record(&bytes[cursor..end])?);
+        cursor = end;
+    }
+    let mut previous = None;
+    for event in &events {
+        if previous.is_some_and(|key| key > event.ordering_key()) {
+            return Err(DomainError(
+                "event tape is not canonically ordered".to_owned(),
+            ));
+        }
+        previous = Some(event.ordering_key());
+    }
+    Ok(events)
+}
+
+fn lzss_compress(input: &[u8]) -> Result<Vec<u8>, DomainError> {
+    if input.len() > MAX_REPLAY_PACK_BYTES {
+        return Err(DomainError(
+            "replay input exceeds the 64 MiB compression limit".to_owned(),
+        ));
+    }
+    let input_length = u64::try_from(input.len())
+        .map_err(|error| DomainError(format!("replay input is too large: {error}")))?;
+    let mut output = Vec::with_capacity(input.len().saturating_add(16));
+    output.extend_from_slice(REPLAY_PACK_MAGIC);
+    output.extend_from_slice(&input_length.to_be_bytes());
+    let mut candidates = HashMap::<[u8; 3], VecDeque<usize>>::new();
+    let mut position = 0;
+    while position < input.len() {
+        let flag_index = output.len();
+        output.push(0);
+        let mut flags = 0_u8;
+        for bit in 0..8 {
+            if position >= input.len() {
+                break;
+            }
+            let mut best_position = 0;
+            let mut best_length = 0;
+            if position + 3 <= input.len() {
+                let key = [input[position], input[position + 1], input[position + 2]];
+                if let Some(matches) = candidates.get_mut(&key) {
+                    while matches.front().is_some_and(|candidate| {
+                        position.saturating_sub(*candidate) > u16::MAX as usize
+                    }) {
+                        matches.pop_front();
+                    }
+                    for candidate in matches.iter().rev().take(MAX_MATCH_CANDIDATES) {
+                        let limit = MAX_MATCH_LENGTH.min(input.len() - position);
+                        let mut length = 0;
+                        while length < limit
+                            && input[*candidate + length] == input[position + length]
+                        {
+                            length += 1;
+                            if *candidate + length >= position {
+                                break;
+                            }
+                        }
+                        if length > best_length {
+                            best_position = *candidate;
+                            best_length = length;
+                        }
+                    }
+                }
+            }
+            let consumed = if best_length >= 4 {
+                let offset = u16::try_from(position - best_position).map_err(|error| {
+                    DomainError(format!("replay match offset is invalid: {error}"))
+                })?;
+                let length = u8::try_from(best_length).map_err(|error| {
+                    DomainError(format!("replay match length is invalid: {error}"))
+                })?;
+                flags |= 1 << bit;
+                output.extend_from_slice(&offset.to_be_bytes());
+                output.push(length);
+                best_length
+            } else {
+                output.push(input[position]);
+                1
+            };
+            let end = position + consumed;
+            for inserted in position..end {
+                if inserted + 3 <= input.len() {
+                    let key = [input[inserted], input[inserted + 1], input[inserted + 2]];
+                    candidates.entry(key).or_default().push_back(inserted);
+                }
+            }
+            position = end;
+        }
+        output[flag_index] = flags;
+    }
+    Ok(output)
+}
+
+fn lzss_decompress(input: &[u8]) -> Result<Vec<u8>, DomainError> {
+    if input.len() < REPLAY_PACK_MAGIC.len() + 8 || !input.starts_with(REPLAY_PACK_MAGIC) {
+        return Err(DomainError("replay pack magic is invalid".to_owned()));
+    }
+    let length_offset = REPLAY_PACK_MAGIC.len();
+    let declared = u64::from_be_bytes(
+        input[length_offset..length_offset + 8]
+            .try_into()
+            .map_err(|_| DomainError("replay pack length is invalid".to_owned()))?,
+    );
+    let expected = usize::try_from(declared)
+        .map_err(|error| DomainError(format!("replay pack length is unsupported: {error}")))?;
+    if expected > MAX_REPLAY_PACK_BYTES {
+        return Err(DomainError(
+            "replay pack exceeds the 64 MiB decompression limit".to_owned(),
+        ));
+    }
+    let mut cursor = length_offset + 8;
+    let mut output = Vec::with_capacity(expected);
+    while output.len() < expected {
+        let flags = *input
+            .get(cursor)
+            .ok_or_else(|| DomainError("replay pack is truncated before flags".to_owned()))?;
+        cursor += 1;
+        for bit in 0..8 {
+            if output.len() >= expected {
+                break;
+            }
+            if flags & (1 << bit) == 0 {
+                let value = *input.get(cursor).ok_or_else(|| {
+                    DomainError("replay pack is truncated before a literal".to_owned())
+                })?;
+                cursor += 1;
+                output.push(value);
+            } else {
+                let token = input.get(cursor..cursor + 3).ok_or_else(|| {
+                    DomainError("replay pack is truncated before a match".to_owned())
+                })?;
+                cursor += 3;
+                let offset = usize::from(u16::from_be_bytes([token[0], token[1]]));
+                let length = usize::from(token[2]);
+                if offset == 0 || offset > output.len() || length < 4 {
+                    return Err(DomainError(
+                        "replay pack contains an invalid match".to_owned(),
+                    ));
+                }
+                if output.len().saturating_add(length) > expected {
+                    return Err(DomainError(
+                        "replay pack expands beyond its declared length".to_owned(),
+                    ));
+                }
+                for _ in 0..length {
+                    let value = output[output.len() - offset];
+                    output.push(value);
+                }
+            }
+        }
+    }
+    if cursor != input.len() {
+        return Err(DomainError(
+            "replay pack contains trailing bytes".to_owned(),
+        ));
+    }
+    Ok(output)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -937,6 +1236,7 @@ fn safe_date(value: &str) -> Result<String, DomainError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use market_radar_domain::{EventDraft, ObservationKind};
 
     fn temporary_directory(label: &str) -> PathBuf {
         std::env::temp_dir().join(format!(
@@ -944,6 +1244,39 @@ mod tests {
             std::process::id(),
             sha256_hex(label.as_bytes())
         ))
+    }
+
+    fn replay_events(count: u64) -> Vec<CanonicalEvent> {
+        let mut fingerprints = Fingerprints::default();
+        fingerprints.insert_sha256("schema", sha256_hex(b"schema"));
+        (0..count)
+            .map(|index| {
+                let second = index % 60;
+                let time = Timestamp::parse(&format!("2026-12-17T14:30:{second:02}Z")).unwrap();
+                CanonicalEvent::from_draft(
+                    EventDraft {
+                        kind: ObservationKind::Trade,
+                        subject_id: "issuer:COMPRESS".to_owned(),
+                        occurred_at_utc: Some(time.clone()),
+                        published_at_utc: None,
+                        source_sequence: index + 1,
+                        source_url: "https://stream.example.invalid/v1/trades".to_owned(),
+                        measure: "last_price_usd".to_owned(),
+                        value: format!("10.{:02}", index % 10),
+                    },
+                    format!(
+                        "sha256:{}",
+                        sha256_hex(format!("artifact-{index}").as_bytes())
+                    ),
+                    format!(
+                        "sha256:{}",
+                        sha256_hex(format!("receipt-{index}").as_bytes())
+                    ),
+                    time,
+                    fingerprints.clone(),
+                )
+            })
+            .collect()
     }
 
     #[test]
@@ -982,5 +1315,59 @@ mod tests {
     fn path_traversal_is_rejected() {
         assert!(validate_relative_path(Path::new("../escape")).is_err());
         assert!(safe_segment("bad/source").is_err());
+    }
+
+    #[test]
+    fn replay_pack_is_lossless_bounded_and_smaller_for_event_data() {
+        let root = temporary_directory("replay-pack");
+        let _ = fs::remove_dir_all(&root);
+        let archive = LocalArchive::new(&root).unwrap();
+        let events = replay_events(40);
+        let pack = archive.write_replay_pack("2026-12-17", &events).unwrap();
+        assert_eq!(pack.object.record_count, events.len());
+        assert!(pack.object.byte_length < pack.uncompressed_byte_length);
+        assert!(pack.saved_bytes() > 0);
+        let restored = archive.read_latest_replay_pack().unwrap().unwrap();
+        assert_eq!(restored.events, events);
+        assert_eq!(restored.content_sha256, pack.content_sha256);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn latest_replay_pack_prefers_newest_utc_partition_before_record_count() {
+        let root = temporary_directory("replay-pack-partition");
+        let _ = fs::remove_dir_all(&root);
+        let archive = LocalArchive::new(&root).unwrap();
+        archive
+            .write_replay_pack("2026-12-16", &replay_events(40))
+            .unwrap();
+        archive
+            .write_replay_pack("2026-12-17", &replay_events(3))
+            .unwrap();
+
+        let latest = archive.read_latest_replay_pack().unwrap().unwrap();
+        assert_eq!(latest.events.len(), 3);
+        assert!(
+            latest
+                .object
+                .relative_path
+                .to_string_lossy()
+                .contains("knowledge_date=2026-12-17")
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn replay_decompressor_rejects_truncation_trailing_bytes_and_bombs() {
+        let mut packed = lzss_compress(b"repeated repeated repeated repeated").unwrap();
+        let last = packed.pop().unwrap();
+        assert!(lzss_decompress(&packed).is_err());
+        packed.push(last);
+        packed.push(0);
+        assert!(lzss_decompress(&packed).is_err());
+
+        let mut bomb = REPLAY_PACK_MAGIC.to_vec();
+        bomb.extend_from_slice(&((MAX_REPLAY_PACK_BYTES as u64) + 1).to_be_bytes());
+        assert!(lzss_decompress(&bomb).is_err());
     }
 }

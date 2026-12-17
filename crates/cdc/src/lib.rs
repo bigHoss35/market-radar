@@ -143,9 +143,9 @@ impl CdcConfig {
         }
         let storage_format = value("storage_format")?.to_owned();
         let compression = value("compression")?.to_owned();
-        if storage_format != "mrcdc-v1" || compression != "none" {
+        if storage_format != "mrcdc-v1" || compression != "mrlzss-v1" {
             return Err(DomainError(
-                "this dependency-free milestone supports only mrcdc-v1 with no compression"
+                "this dependency-free milestone requires mrcdc-v1 with mrlzss-v1 replay packs"
                     .to_owned(),
             ));
         }
@@ -329,7 +329,7 @@ impl CdcSupervisor {
                 "\"hot\":{{\"role\":\"current read projection\",\"objects\":{},\"retention_days\":{}}},",
                 "\"warm\":{{\"role\":\"canonical replay source\",\"objects\":{},\"retention_days\":{}}},",
                 "\"cold\":{{\"role\":\"immutable archive target\",\"objects\":{},\"after_days\":{}}},",
-                "\"checkpoint_history\":{}}},",
+                "\"checkpoint_history\":{},\"replay_packs\":{}}},",
                 "\"configuration_fingerprint\":\"{}\"}}\n"
             ),
             self.config.enabled,
@@ -361,6 +361,7 @@ impl CdcSupervisor {
             tiers.cold_objects,
             self.config.cold_after_days,
             tiers.checkpoint_history,
+            tiers.replay_packs,
             self.config.configuration_fingerprint
         ))
     }
@@ -493,6 +494,27 @@ impl CdcSupervisor {
                 ));
             }
             last_envelope = Some(envelope);
+        }
+
+        // The compressed pack is a rebuildable warm projection. It is written
+        // before the source checkpoint so a crash can never advance the cursor
+        // beyond the replay material needed by the UI.
+        if accepted_changes > 0 {
+            let mut by_date = BTreeMap::<String, Vec<_>>::new();
+            for event in self
+                .archive
+                .read_intake_events()?
+                .into_iter()
+                .filter(|event| event.source_url == self.config.source_url)
+            {
+                by_date
+                    .entry(event.first_seen_at_utc.date().to_owned())
+                    .or_default()
+                    .push(event);
+            }
+            for (date, events) in by_date {
+                self.archive.write_replay_pack(&date, &events)?;
+            }
         }
 
         let mut committed_cursor = starting_cursor;
@@ -697,7 +719,7 @@ mod tests {
         fs::write(
             root.join("config/v2-ingestion.conf"),
             concat!(
-                "ingestion_version=1.0.0\n",
+                "ingestion_version=1.1.0\n",
                 "fictional.enabled=true\n",
                 "connector_id=test-stream\n",
                 "source_id=test-stream\n",
@@ -709,7 +731,7 @@ mod tests {
                 "warm_retention_days=365\n",
                 "cold_after_days=365\n",
                 "storage_format=mrcdc-v1\n",
-                "compression=none\n"
+                "compression=mrlzss-v1\n"
             ),
         )?;
         fs::write(
@@ -764,6 +786,7 @@ mod tests {
         assert_eq!(checkpoint.source_cursor, 3);
         let counts = supervisor.archive.storage_tier_counts().unwrap();
         assert_eq!((counts.hot_objects, counts.warm_objects), (3, 3));
+        assert_eq!(counts.replay_packs, 2);
 
         let restarted = configured_supervisor(&root, &archive_root).unwrap();
         assert_eq!(restarted.run_cycle().unwrap().accepted_changes, 0);

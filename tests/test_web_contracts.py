@@ -44,10 +44,22 @@ class WebContractTests(unittest.TestCase):
             "/v1/manifest",
             "/v1/config",
             "/v1/intake",
+            "/v1/market-dashboard",
+            "/v1/market-replay",
         ):
             self.assertIn(route, api)
         for forbidden in ("/orders", "/broker", "/credentials", "api_key", "secret_key"):
             self.assertNotIn(forbidden, api.lower())
+
+    def test_spoofed_market_view_is_labeled_and_replayable(self):
+        dashboard = (WEB / "src" / "components" / "MarketDashboard.tsx").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Spoofed live feed", dashboard)
+        self.assertIn("Replay playhead", dashboard)
+        self.assertIn("Jump to live edge", dashboard)
+        self.assertIn("not exchange data", dashboard)
+        self.assertNotIn("Connected feed", dashboard)
 
     def test_runtime_editor_has_review_and_optimistic_concurrency(self):
         panel = (WEB / "src" / "components" / "SettingsPanel.tsx").read_text(

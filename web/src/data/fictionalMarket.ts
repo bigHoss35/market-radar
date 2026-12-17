@@ -1,4 +1,4 @@
-import type { MarketDashboardSnapshot } from "../types";
+import type { MarketDashboardSnapshot, MarketReplayResponse } from "../types";
 
 let sequence = 0;
 
@@ -14,30 +14,6 @@ const instruments = [
     base: 12.34,
     change: 1.48,
     state: "Evidence changed" as const
-  },
-  {
-    issuer_id: "issuer:HELIO",
-    security_id: "security:HELIO-COMMON",
-    listing_id: "listing:FICTIONAL-HLOF",
-    symbol: "HLOF",
-    company_name: "Helio Systems",
-    security_name: "Fictional common stock",
-    venue: "Fictional Exchange",
-    base: 38.72,
-    change: -0.42,
-    state: "Market observed" as const
-  },
-  {
-    issuer_id: "issuer:NORTHSTAR",
-    security_id: "security:NORTHSTAR-COMMON",
-    listing_id: "listing:FICTIONAL-NSRF",
-    symbol: "NSRF",
-    company_name: "Northstar Fabrication",
-    security_name: "Fictional common stock",
-    venue: "Fictional Exchange",
-    base: 7.91,
-    change: 0.18,
-    state: "Source disagreement" as const
   }
 ];
 
@@ -46,6 +22,7 @@ export function fictionalMarketSnapshot(): MarketDashboardSnapshot {
   const now = new Date().toISOString();
   return {
     mode: "fictional-preview",
+    fictional: true,
     generated_at_utc: now,
     sequence,
     instruments: instruments.map((instrument, instrumentIndex) => {
@@ -82,6 +59,55 @@ export function fictionalMarketSnapshot(): MarketDashboardSnapshot {
         )
       };
     })
+  };
+}
+
+export function fictionalMarketReplay(): MarketReplayResponse {
+  const end = Date.now();
+  const points = Array.from({ length: 48 }, (_, index) => {
+    const timestamp = new Date(end - (47 - index) * 4_000).toISOString();
+    const price = round(12.34 + Math.sin(index / 3.2) * 0.08 + index * 0.003);
+    return {
+      knowledge_time_utc: timestamp,
+      source_event_time_utc: timestamp,
+      received_at_utc: timestamp,
+      sequence: index + 1,
+      price,
+      event_id: `fictional-preview-event-${index + 1}`,
+      receipt_id: `fictional-preview-receipt-${index + 1}`,
+      source_url: "https://stream.example.invalid/v1/trades"
+    };
+  });
+  return {
+    mode: "fictional-preview",
+    fictional: true,
+    subject_id: "issuer:ASTER",
+    symbol: "XYZF",
+    company_name: "Aster Industries",
+    security_name: "Fictional common stock",
+    venue: "Fictional Exchange",
+    available_start_utc: points.at(0)?.knowledge_time_utc ?? new Date(end).toISOString(),
+    available_end_utc: points.at(-1)?.knowledge_time_utc ?? new Date(end).toISOString(),
+    source: {
+      name: "Spoofed live feed",
+      coverage: "Local fictional session; not exchange data",
+      external: false
+    },
+    storage: {
+      tier: "browser-preview",
+      format: "preview-series-v1",
+      compression: "none",
+      compressed_bytes: 0,
+      uncompressed_bytes: 0,
+      saved_bytes: 0,
+      content_fingerprint: "browser-preview"
+    },
+    projection: {
+      total_points: points.length,
+      returned_points: points.length,
+      downsampled: false
+    },
+    points
   };
 }
 

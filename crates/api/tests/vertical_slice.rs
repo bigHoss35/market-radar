@@ -366,6 +366,31 @@ fn automated_cdc_advances_durable_cursor_and_reports_storage_health() {
     assert!(health.body.contains("\"accepted_changes\":5"));
     assert!(health.body.contains("\"warm\""));
     assert!(health.body.contains("\"objects\":5"));
+    assert!(health.body.contains("\"compression\":\"mrlzss-v1\""));
+    assert!(
+        health.body.contains("\"replay_packs\":3"),
+        "{}",
+        health.body
+    );
+
+    let replay = editable.route("GET", "/v1/market-replay?entity=issuer%3AASTER&limit=100");
+    assert_eq!(replay.status, 200, "{}", replay.body);
+    assert!(replay.body.contains("\"mode\":\"archive-replay\""));
+    assert!(replay.body.contains("\"compression\":\"mrlzss-v1\""));
+    assert!(replay.body.contains("\"total_points\":5"));
+    assert_eq!(replay.body.matches("\"event_id\"").count(), 5);
+    assert_eq!(
+        editable
+            .route("GET", "/v1/market-replay?entity=issuer%3AUNKNOWN")
+            .status,
+        404
+    );
+
+    let dashboard = editable.route("GET", "/v1/market-dashboard");
+    assert_eq!(dashboard.status, 200, "{}", dashboard.body);
+    assert!(dashboard.body.contains("\"mode\":\"spoofed-live\""));
+    assert!(dashboard.body.contains("\"symbol\":\"XYZF\""));
+    assert!(dashboard.body.contains("\"bid_price\":null"));
     assert!(
         archive
             .join("runtime/checkpoints/fictional-market-stream.mrcheckpoint")

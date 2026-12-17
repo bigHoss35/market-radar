@@ -37,8 +37,10 @@ rendering complexity.
 - REST/JSON for entities, configs, manifests, query plans and snapshots.
 - Server-Sent Events first for one-way replay progress and live intake health;
   WebSocket only if later bidirectional control proves necessary.
-- The first dashboard polls a bounded read endpoint every 1.5 seconds and falls
-  back to an explicitly fictional preview. A connected feed will move to SSE
+- The first dashboard polls bounded dashboard and replay endpoints every 1.5
+  seconds, follows newly archived points at the live edge, and provides
+  play/pause/step/scrub controls over the stored session. It falls back to an
+  explicitly fictional browser preview. A connected feed will move to SSE
   after sequence recovery, backpressure, heartbeat, and browser-resume tests.
 - Bulk day projections are immutable compressed assets keyed by fingerprints.
 - Generate TypeScript types from a versioned API schema and contract-test them

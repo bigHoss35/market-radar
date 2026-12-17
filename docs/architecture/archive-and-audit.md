@@ -63,6 +63,12 @@ such as Parquet with Zstandard once the v2 dependency policy is approved. UI
 projections use browser-friendly Brotli or gzip. Projection compression never
 dictates canonical storage.
 
+For the dependency-free local slice, the warm replay projection is temporarily
+stored as a canonical `mrtape-v1` byte stream wrapped by the bounded internal
+`mrlzss-v1` codec. The object path includes the uncompressed content fingerprint,
+the compressed object has its own SHA-256 sidecar, and decompression is capped at
+64 MiB. This does not replace the Parquet/Zstandard or browser-compression target.
+
 ## Required manifest fields
 
 Every batch, partition, checkpoint, projection, model dataset, and audit bundle

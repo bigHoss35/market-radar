@@ -16,10 +16,13 @@ The side-by-side v2 implementation now includes a dependency-free Rust
 receipt-first intake/replay/simulation API, a supervised fictional CDC stream,
 checkpoint-last crash recovery, explicit hot/warm/cold storage layouts,
 OWL/SHACL change-capture contracts, and a polished React/TypeScript experience
-with a showcase welcome page. The UI can inspect automated source health and
+with a showcase welcome page. A bounded spoofed-live source now feeds immutable
+CDC observations into content-addressed, losslessly compressed replay packs; the
+market UI can play, pause, step, scrub, and follow the live edge while exposing
+source and receipt times. The UI can also inspect automated source health and
 store a reviewed observation, while raw bytes, receipts, change envelopes,
-checkpoints, quality reports, semantic reports, quarantine markers and canonical
-inbox records remain auditable. The public server is read-only. A dedicated
+checkpoints, quality reports, semantic reports, quarantine markers, replay packs,
+and canonical inbox records remain auditable. The public server is read-only. A dedicated
 Rust secret boundary resolves projected files, redacts formatting and clears
 memory; the committed Alpaca SIP connector config is disabled and contains
 references only. No v2 broker or order execution capability exists.

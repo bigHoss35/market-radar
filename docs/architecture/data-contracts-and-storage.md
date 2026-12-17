@@ -103,6 +103,13 @@ with their own manifests rather than ad hoc joins over mutable tables.
 Compression is a physical choice recorded in a manifest. It is never part of
 the semantic identity of the decompressed content.
 
+The dependency-free local milestone writes warm `mrtape-v1` UI replay packs with
+the internal `mrlzss-v1` lossless codec. Packs are content addressed by the
+uncompressed tape hash, have a SHA-256 sidecar, and reject decompression beyond
+64 MiB. This is a bounded local bridge—not a browser wire format or the approved
+columnar archive. Parquet/Zstandard and Brotli/gzip remain the target formats
+after their dependencies and compatibility contracts are reviewed.
+
 ## Access boundaries
 
 - Object storage is the durable system of record for bulk artifacts.

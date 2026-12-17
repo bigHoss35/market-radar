@@ -5,12 +5,18 @@ test("shows an updating stock dashboard with progressive identity context", asyn
   await page.goto("/");
   await page.getByRole("button", { name: /Explore the market/ }).click();
   await expect(page.getByRole("heading", { name: "Market now" })).toBeVisible();
-  await expect(page.getByText("Fictional demo stream")).toBeVisible();
+  await expect(page.getByText(/Spoofed live feed|Fictional preview/)).toBeVisible();
+  const playhead = page.getByRole("slider", { name: "Replay playhead" });
+  await expect(playhead).toBeVisible();
+  await page.getByRole("button", { name: "Go to first observation" }).click();
+  await expect(playhead).toHaveValue("0");
+  await page.getByRole("button", { name: "Play replay" }).click();
+  await expect(playhead).not.toHaveValue("0");
   await page.getByRole("button", { name: "Explore this stock" }).click();
   await expect(
     page.getByRole("heading", { name: "A company, a security, and a listing" })
   ).toBeVisible();
-  await expect(page.getByText("Single fictional venue")).toBeVisible();
+  await expect(page.getByText("Local fictional session; not exchange data")).toBeVisible();
 });
 
 test("walks from a simple answer to a verifiable audit", async ({ page }) => {
@@ -38,7 +44,13 @@ test("reviews a runtime policy before activating it", async ({ page }) => {
   await page.getByRole("button", { name: /Enter the replay/ }).click();
   await page.getByRole("button", { name: "Settings" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel(/Radio mention first/).check();
+  const radioFirst = dialog.getByLabel(/Radio mention first/);
+  const useRadioFirst = !(await radioFirst.isChecked());
+  if (useRadioFirst) {
+    await radioFirst.check();
+  } else {
+    await dialog.getByLabel(/Company filing first/).check();
+  }
   await dialog.getByRole("button", { name: "Review changes" }).click();
   await expect(dialog.getByText("Passed")).toHaveCount(2);
   await expect(
@@ -51,10 +63,17 @@ test("reviews a runtime policy before activating it", async ({ page }) => {
   await dialog.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Show me why" }).click();
   await page.getByRole("button", { name: "How were sources combined?" }).click();
+  const selectedValue = useRadioFirst ? "Rumored pause" : "Operating";
   await expect(
-    page.locator(".fusion-answer").getByText("Rumored pause", { exact: true })
+    page.locator(".fusion-answer").getByText(selectedValue, { exact: true })
   ).toBeVisible();
-  await expect(page.getByText(/considered the radio mention first/)).toBeVisible();
+  await expect(
+    page.getByText(
+      useRadioFirst
+        ? /considered the radio mention first/
+        : /considered the company filing first/
+    )
+  ).toBeVisible();
 });
 
 test("stores a reviewed fictional observation without changing sealed replay", async ({ page }) => {

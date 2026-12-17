@@ -17,9 +17,10 @@ import type {
   IngestionHealth,
   ManifestResponse,
   MarketDashboardSnapshot,
+  MarketReplayResponse,
   RuntimeConfigResponse
 } from "./types";
-import { fictionalMarketSnapshot } from "./data/fictionalMarket";
+import { fictionalMarketReplay, fictionalMarketSnapshot } from "./data/fictionalMarket";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const forceDemo = import.meta.env.VITE_FORCE_DEMO === "true";
@@ -219,12 +220,13 @@ export async function loadIngestionHealth(
       },
       storage: {
         format: "mrcdc-v1",
-        compression: "none",
+        compression: "mrlzss-v1",
         partition_clock: "server-received-utc",
         hot: { role: "current read projection", objects: 5, retention_days: 7 },
         warm: { role: "canonical replay source", objects: 5, retention_days: 365 },
         cold: { role: "immutable archive target", objects: 0, after_days: 365 },
-        checkpoint_history: 3
+        checkpoint_history: 3,
+        replay_packs: 3
       },
       configuration_fingerprint:
         "sha256:1919191919191919191919191919191919191919191919191919191919191919"
@@ -241,6 +243,19 @@ export async function loadMarketDashboard(
     return await fetchJson<MarketDashboardSnapshot>("/v1/market-dashboard");
   } catch {
     return fictionalMarketSnapshot();
+  }
+}
+
+export async function loadMarketReplay(
+  mode: DemoBundle["mode"],
+  entity = "issuer:ASTER"
+): Promise<MarketReplayResponse> {
+  if (forceDemo || mode === "snapshot") return fictionalMarketReplay();
+  try {
+    const query = new URLSearchParams({ entity, limit: "2000" });
+    return await fetchJson<MarketReplayResponse>(`/v1/market-replay?${query}`);
+  } catch {
+    return fictionalMarketReplay();
   }
 }
 

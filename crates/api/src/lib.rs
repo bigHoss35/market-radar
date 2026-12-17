@@ -11,7 +11,7 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use market_radar_archive::{
-    AuditBundle, DayManifest, LocalArchive, copy_tree, verify_audit_bundle,
+    AuditBundle, DayManifest, LocalArchive, ReplayPack, copy_tree, verify_audit_bundle,
 };
 use market_radar_cdc::{CdcConfig, CdcSupervisor, CycleReport};
 use market_radar_domain::{
@@ -648,6 +648,8 @@ const MAX_CONFIG_BYTES: usize = 16_384;
 const MAX_CONFIG_AUDIT_ENTRIES: usize = 256;
 const MAX_INTAKE_BYTES: usize = 1_048_576;
 const MAX_RECENT_INTAKES: usize = 20;
+const DEFAULT_REPLAY_POINTS: usize = 2_000;
+const MAX_REPLAY_POINTS: usize = 10_000;
 static INTAKE_REQUEST_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -790,10 +792,17 @@ impl ConfigValidation {
 }
 
 #[derive(Debug, Clone)]
+struct ArchivePriceSeries {
+    prices: Vec<(CanonicalEvent, f64)>,
+    pack: Option<ReplayPack>,
+}
+
+#[derive(Debug, Clone)]
 pub struct ApiState {
     events: Vec<CanonicalEvent>,
     fingerprints: Fingerprints,
     manifest_json: String,
+    archive: LocalArchive,
     runtime: Arc<RwLock<RuntimeConfiguration>>,
     intake: FixtureIntake,
     intake_activity: Arc<RwLock<IntakeActivity>>,
@@ -924,6 +933,7 @@ impl ApiState {
             events,
             fingerprints,
             manifest_json: fs::read_to_string(archive.find_unique("day-manifest.json")?)?,
+            archive,
             runtime: Arc::new(RwLock::new(RuntimeConfiguration {
                 machine,
                 machine_text,
@@ -999,6 +1009,8 @@ impl ApiState {
                 },
             ),
             "/v1/manifest" => HttpResponse::json(200, &self.manifest_json),
+            "/v1/market-dashboard" => self.route_market_dashboard(),
+            "/v1/market-replay" => self.route_market_replay(query),
             "/v1/state" | "/v1/explanation" | "/v1/fusion" => self.route_temporal(path, query),
             _ => HttpResponse::json(404, "{\"error\":\"not found\"}\n"),
         }
@@ -1351,6 +1363,203 @@ impl ApiState {
             .ok_or_else(|| DomainError("event tape is empty".to_owned()))
     }
 
+    fn archive_price_events(&self, entity: &str) -> Result<ArchivePriceSeries, DomainError> {
+        let pack = self.archive.read_latest_replay_pack()?;
+        let events = if let Some(value) = &pack {
+            value.events.clone()
+        } else {
+            let intake = self.archive.read_intake_events()?;
+            if intake.is_empty() {
+                self.events.clone()
+            } else {
+                intake
+            }
+        };
+        let mut prices = events
+            .into_iter()
+            .filter(|event| {
+                event.subject_id == entity
+                    && event.kind == market_radar_domain::ObservationKind::Trade
+                    && event.measure == "last_price_usd"
+            })
+            .filter_map(|event| {
+                let value = event.value.parse::<f64>().ok()?;
+                value.is_finite().then_some((event, value))
+            })
+            .collect::<Vec<_>>();
+        prices.sort_by(|(left, _), (right, _)| left.ordering_key().cmp(&right.ordering_key()));
+        Ok(ArchivePriceSeries { prices, pack })
+    }
+
+    fn route_market_replay(&self, query: &str) -> HttpResponse {
+        let parameters = match parse_query(query) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(400, &error.0),
+        };
+        let Some(entity) = parameters.get("entity") else {
+            return HttpResponse::error(400, "entity is required");
+        };
+        if entity.is_empty()
+            || entity.len() > 128
+            || !entity.bytes().all(|byte| {
+                byte.is_ascii_alphanumeric() || matches!(byte, b':' | b'-' | b'_' | b'.')
+            })
+        {
+            return HttpResponse::error(400, "entity has an invalid identifier");
+        }
+        if entity != "issuer:ASTER" {
+            return HttpResponse::error(404, "entity is not part of the bounded fictional replay");
+        }
+        let limit = match parameters.get("limit") {
+            None => DEFAULT_REPLAY_POINTS,
+            Some(value) => match value.parse::<usize>() {
+                Ok(value) if (1..=MAX_REPLAY_POINTS).contains(&value) => value,
+                _ => return HttpResponse::error(400, "limit must be between 1 and 10000"),
+            },
+        };
+        let series = match self.archive_price_events(entity) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        let prices = series.prices;
+        let pack = series.pack;
+        if prices.is_empty() {
+            return HttpResponse::error(404, "entity has no archived price observations");
+        }
+        let indices = projection_indices(prices.len(), limit);
+        let points = indices
+            .iter()
+            .map(|index| {
+                let (event, value) = &prices[*index];
+                let receipt_id = event.receipt_ids.iter().next().map_or("", String::as_str);
+                format!(
+                    concat!(
+                        "{{\"knowledge_time_utc\":\"{}\",\"source_event_time_utc\":{},",
+                        "\"received_at_utc\":\"{}\",\"sequence\":{},\"price\":{:.8},",
+                        "\"event_id\":\"{}\",\"receipt_id\":\"{}\",",
+                        "\"source_url\":\"{}\"}}"
+                    ),
+                    event.first_seen_at_utc,
+                    optional_timestamp_json(event.occurred_at_utc.as_ref()),
+                    event.received_at_utc,
+                    event.source_sequence,
+                    value,
+                    event.event_id,
+                    receipt_id,
+                    json_escape(&event.source_url)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        let (compression, compressed_bytes, uncompressed_bytes, saved_bytes, content_sha256) =
+            pack.as_ref().map_or_else(
+                || ("none", 0, 0, 0, String::new()),
+                |value| {
+                    (
+                        "mrlzss-v1",
+                        value.object.byte_length,
+                        value.uncompressed_byte_length,
+                        value.saved_bytes(),
+                        format!("sha256:{}", value.content_sha256),
+                    )
+                },
+            );
+        let first = &prices[0].0.first_seen_at_utc;
+        let last = &prices[prices.len() - 1].0.first_seen_at_utc;
+        HttpResponse::json(
+            200,
+            &format!(
+                concat!(
+                    "{{\"mode\":\"archive-replay\",\"fictional\":true,",
+                    "\"subject_id\":\"{}\",\"symbol\":\"XYZF\",",
+                    "\"company_name\":\"Aster Industries\",",
+                    "\"security_name\":\"Fictional common stock\",",
+                    "\"venue\":\"Fictional Exchange\",",
+                    "\"available_start_utc\":\"{}\",\"available_end_utc\":\"{}\",",
+                    "\"source\":{{\"name\":\"Spoofed live feed\",",
+                    "\"coverage\":\"Local fictional session; not exchange data\",",
+                    "\"external\":false}},",
+                    "\"storage\":{{\"tier\":\"warm\",\"format\":\"mrtape-v1\",",
+                    "\"compression\":\"{}\",\"compressed_bytes\":{},",
+                    "\"uncompressed_bytes\":{},\"saved_bytes\":{},",
+                    "\"content_fingerprint\":\"{}\"}},",
+                    "\"projection\":{{\"total_points\":{},\"returned_points\":{},",
+                    "\"downsampled\":{}}},\"points\":[{}]}}\n"
+                ),
+                json_escape(entity),
+                first,
+                last,
+                compression,
+                compressed_bytes,
+                uncompressed_bytes,
+                saved_bytes,
+                content_sha256,
+                prices.len(),
+                indices.len(),
+                indices.len() < prices.len(),
+                points
+            ),
+        )
+    }
+
+    fn route_market_dashboard(&self) -> HttpResponse {
+        let prices = match self.archive_price_events("issuer:ASTER") {
+            Ok(value) => value.prices,
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        let Some((latest, latest_price)) = prices.last() else {
+            return HttpResponse::error(404, "no archive-backed market observations are available");
+        };
+        let first_price = prices.first().map_or(*latest_price, |(_, value)| *value);
+        let change_percent = if first_price == 0.0 {
+            0.0
+        } else {
+            ((*latest_price - first_price) / first_price) * 100.0
+        };
+        let sparkline = prices
+            .iter()
+            .rev()
+            .take(120)
+            .map(|(_, value)| format!("{value:.8}"))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>()
+            .join(",");
+        let generated_at = match Timestamp::now_utc() {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        HttpResponse::json(
+            200,
+            &format!(
+                concat!(
+                    "{{\"mode\":\"spoofed-live\",\"fictional\":true,",
+                    "\"generated_at_utc\":\"{}\",\"sequence\":{},\"instruments\":[{{",
+                    "\"issuer_id\":\"issuer:ASTER\",\"security_id\":\"security:ASTER-COMMON\",",
+                    "\"listing_id\":\"listing:FICTIONAL-XYZF\",\"symbol\":\"XYZF\",",
+                    "\"company_name\":\"Aster Industries\",",
+                    "\"security_name\":\"Fictional common stock\",",
+                    "\"venue\":\"Fictional Exchange\",\"currency\":\"USD\",",
+                    "\"last_price\":{:.8},\"bid_price\":null,\"ask_price\":null,",
+                    "\"change_percent\":{:.8},\"change_basis\":\"archive-window\",",
+                    "\"exchange_time_utc\":{},\"received_at_utc\":\"{}\",",
+                    "\"freshness_ms\":null,\"feed_name\":\"Spoofed live feed\",",
+                    "\"coverage_label\":\"Local fictional session; not exchange data\",",
+                    "\"market_state\":\"unknown\",\"semantic_state\":\"Market observed\",",
+                    "\"sparkline\":[{}]}}]}}\n"
+                ),
+                generated_at,
+                latest.source_sequence,
+                latest_price,
+                change_percent,
+                optional_timestamp_json(latest.occurred_at_utc.as_ref()),
+                latest.received_at_utc,
+                sparkline
+            ),
+        )
+    }
+
     fn route_temporal(&self, path: &str, query: &str) -> HttpResponse {
         let parameters = match parse_query(query) {
             Ok(parameters) => parameters,
@@ -1421,6 +1630,22 @@ impl ApiState {
             },
         )
     }
+}
+
+fn projection_indices(total: usize, limit: usize) -> Vec<usize> {
+    if total <= limit {
+        return (0..total).collect();
+    }
+    if limit == 1 {
+        return vec![total - 1];
+    }
+    (0..limit)
+        .map(|position| position * (total - 1) / (limit - 1))
+        .collect()
+}
+
+fn optional_timestamp_json(value: Option<&Timestamp>) -> String {
+    value.map_or_else(|| "null".to_owned(), |value| format!("\"{value}\""))
 }
 
 fn required_safe_identifier<'a>(

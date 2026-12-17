@@ -9,7 +9,8 @@ describe("human-friendly progressive disclosure", () => {
     fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
 
     expect(await screen.findByRole("heading", { name: "Market now" })).toBeInTheDocument();
-    expect(screen.getByText("Fictional demo stream")).toBeInTheDocument();
+    expect(await screen.findByText("Fictional preview")).toBeInTheDocument();
+    expect(await screen.findByRole("slider", { name: "Replay playhead" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /XYZF/ })).toHaveAttribute(
       "aria-pressed",
       "true"
@@ -20,8 +21,8 @@ describe("human-friendly progressive disclosure", () => {
     expect(
       screen.getByRole("heading", { name: "A company, a security, and a listing" })
     ).toBeInTheDocument();
-    expect(screen.getByText("Single fictional venue")).toBeInTheDocument();
-    expect(screen.getByText(/not a claim that this is the complete market/i)).toBeInTheDocument();
+    expect(screen.getByText("Local fictional session; not exchange data")).toBeInTheDocument();
+    expect(screen.getByText(/not a claim that it is the complete market/i)).toBeInTheDocument();
   });
 
   it("starts with a plain answer and reveals one deeper layer at a time", async () => {

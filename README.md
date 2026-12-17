@@ -10,8 +10,9 @@ system. The repository contains two deliberately separate implementations:
   storage layouts, data-quality quarantine, semantic event deduplication,
   policy-driven field fusion, validated state transitions, replay, simulation,
   explanations, restore, and audit bundles, with a React/TypeScript guided UI.
-The current UI also includes a minimal updating fictional stock dashboard with
-progressive company/security/listing and feed-context drill-down.
+The current UI also includes a minimal spoofed-live stock dashboard with a
+play/pause/step/scrub playhead, compressed archive-backed replay, and progressive
+company/security/listing and feed-context drill-down.
 
 All committed demonstrations are fictional. Research priority, fused fields,
 semantic states, and simulations are derived research artifacts—not verified
@@ -32,7 +33,8 @@ scripts/v2.sh serve
 Generated immutable objects go under ignored `archives/generated/`; audit
 bundles go under ignored `audits/generated/`. The read-only API defaults to
 `http://127.0.0.1:8787` and exposes health, manifest, state, explanation,
-field-fusion, and active-config metadata over fictional data.
+field-fusion, market replay, dashboard, and active-config metadata over
+fictional data.
 
 ## Open the guided v2 UI
 
@@ -49,11 +51,12 @@ scripts/web.sh dev
 ```
 
 Open `http://127.0.0.1:4173`. A styled welcome page introduces the system before
-the interface first shows a calm updating stock view, then reveals one layer at
-a time: company/security/listing identity, feed context, replay summary, evidence, source
-arbitration, then fingerprints and audit details. **Data flow** shows automated
+the interface first shows a calm updating stock view with an in-place replay
+playhead, then reveals one layer at a time: company/security/listing identity,
+feed context, replay summary, evidence, source arbitration, then fingerprints
+and audit details. **Data flow** shows automated
 source progress and explains storage tiers progressively. If the Rust API is
-unavailable, the UI uses a clearly labeled committed fictional snapshot.
+unavailable, the UI uses a clearly labeled fictional browser preview.
 
 The **Bring in data** flow exercises the actual receipt-first Rust intake path
 without terminal work. It currently accepts only clearly labeled fictional
@@ -91,9 +94,12 @@ bytes and receipts before parsing, emits stable semantic change envelopes, and
 commits its durable source checkpoint last. Warm objects are the canonical
 replay source, hot objects are current read projections, and cold is an
 immutable archive target governed by explicit age thresholds in
-`config/v2-ingestion.conf`. The current dependency-free format is `mrcdc-v1`
-without compression; it does not claim Parquet, Zstandard, S3, or a real market
-connection yet.
+`config/v2-ingestion.conf`. Change envelopes use `mrcdc-v1`; the warm UI replay
+projection is a content-addressed event tape compressed with the bounded,
+dependency-free `mrlzss-v1` milestone codec and verified by SHA-256 sidecars.
+This internal pack format does not claim Parquet, Zstandard, browser-native
+compression, S3, or a real market connection. The dashboard labels the source
+as a spoofed fictional feed until an Alpaca paper market-data adapter is enabled.
 
 The Rust simulation crate now has a separate deterministic fake-cash engine for
 config-driven automatic strategy evaluation. It uses integer money, explicit

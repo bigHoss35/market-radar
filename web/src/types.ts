@@ -210,6 +210,7 @@ export interface IngestionHealth {
     warm: { role: string; objects: number; retention_days: number };
     cold: { role: string; objects: number; after_days: number };
     checkpoint_history: number;
+    replay_packs: number;
   };
   configuration_fingerprint: string;
 }
@@ -224,22 +225,67 @@ export interface MarketDashboardInstrument {
   venue: string;
   currency: "USD";
   last_price: number;
-  bid_price: number;
-  ask_price: number;
+  bid_price: number | null;
+  ask_price: number | null;
   change_percent: number;
-  exchange_time_utc: string;
+  change_basis?: "archive-window";
+  exchange_time_utc: string | null;
   received_at_utc: string;
-  freshness_ms: number;
+  freshness_ms: number | null;
   feed_name: string;
   coverage_label: string;
-  market_state: "regular" | "closed" | "halted";
+  market_state: "regular" | "closed" | "halted" | "unknown";
   semantic_state: string;
   sparkline: number[];
 }
 
 export interface MarketDashboardSnapshot {
-  mode: "connected" | "fictional-preview";
+  mode: "spoofed-live" | "archive-replay" | "fictional-preview";
+  fictional: true;
   generated_at_utc: string;
   sequence: number;
   instruments: MarketDashboardInstrument[];
+}
+
+export interface MarketReplayPoint {
+  knowledge_time_utc: string;
+  source_event_time_utc: string | null;
+  received_at_utc: string;
+  sequence: number;
+  price: number;
+  event_id: string;
+  receipt_id: string;
+  source_url: string;
+}
+
+export interface MarketReplayResponse {
+  mode: "archive-replay" | "fictional-preview";
+  fictional: true;
+  subject_id: string;
+  symbol: string;
+  company_name: string;
+  security_name: string;
+  venue: string;
+  available_start_utc: string;
+  available_end_utc: string;
+  source: {
+    name: string;
+    coverage: string;
+    external: false;
+  };
+  storage: {
+    tier: "warm" | "browser-preview";
+    format: string;
+    compression: string;
+    compressed_bytes: number;
+    uncompressed_bytes: number;
+    saved_bytes: number;
+    content_fingerprint: string;
+  };
+  projection: {
+    total_points: number;
+    returned_points: number;
+    downsampled: boolean;
+  };
+  points: MarketReplayPoint[];
 }
