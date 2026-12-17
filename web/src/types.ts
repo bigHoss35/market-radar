@@ -223,6 +223,8 @@ export interface MarketDashboardInstrument {
   company_name: string;
   security_name: string;
   venue: string;
+  sector: string;
+  industry: string;
   currency: "USD";
   last_price: number;
   bid_price: number | null;
@@ -235,7 +237,9 @@ export interface MarketDashboardInstrument {
   feed_name: string;
   coverage_label: string;
   market_state: "regular" | "closed" | "halted" | "unknown";
+  session_state: string;
   semantic_state: string;
+  state_policy_fingerprint: string;
   sparkline: number[];
 }
 
@@ -253,6 +257,28 @@ export interface MarketReplayPoint {
   received_at_utc: string;
   sequence: number;
   price: number;
+  bid_price: number | null;
+  ask_price: number | null;
+  volume: number | null;
+  market_status: "regular" | "halted" | "unknown";
+  session_state: string;
+  semantic_state: string;
+  conditions: string[];
+  transition: {
+    status: "initial" | "self" | "valid" | "rejected";
+    previous_state: string | null;
+    candidate_state: string;
+  };
+  state_reason: string;
+  metrics: {
+    trend_basis_points: number;
+    volatility_basis_points: number;
+    spread_basis_points: number | null;
+  };
+  state_lineage: {
+    policy_fingerprint: string;
+    evidence_event_ids: string[];
+  };
   event_id: string;
   receipt_id: string;
   source_url: string;
@@ -266,6 +292,8 @@ export interface MarketReplayResponse {
   company_name: string;
   security_name: string;
   venue: string;
+  sector: string;
+  industry: string;
   available_start_utc: string;
   available_end_utc: string;
   source: {
@@ -288,4 +316,56 @@ export interface MarketReplayResponse {
     downsampled: boolean;
   };
   points: MarketReplayPoint[];
+}
+
+export interface PaperLabAction {
+  action_id: string;
+  known_at_utc: string;
+  listing_id: string;
+  side: "buy" | "sell";
+  quantity: number;
+  strategy_id: string;
+  rationale: string;
+  source_event_id: string;
+  accepted: boolean;
+  decision_reason: string;
+  fill: null | {
+    fill_id: string;
+    price_micros: number;
+    notional_micros: number;
+    transaction_cost_micros: number;
+  };
+}
+
+export interface PaperLabResponse {
+  mode: "simulation-only";
+  fictional: true;
+  broker_routing: false;
+  recommendation: false;
+  account_currency: "USD";
+  starting_cash_micros: number;
+  ending_cash_micros: number;
+  ending_net_liquidation_micros: number;
+  net_profit_loss_micros: number;
+  return_basis_points: number;
+  maximum_drawdown_basis_points: number;
+  accepted_actions: number;
+  rejected_actions: number;
+  fill_count: number;
+  algorithms: Array<{
+    id: string;
+    objective: string;
+    role: "proposal" | "guardrail" | "baseline";
+  }>;
+  actions: PaperLabAction[];
+  ending_positions: Record<string, number>;
+  end_of_day: { summary: string; limitations: string[] };
+  lineage: {
+    strategy_fingerprint: string;
+    policy_fingerprint: string;
+    report_fingerprint: string;
+    event_tape_fingerprint: string;
+    code_fingerprint: string;
+    configuration_fingerprint: string;
+  };
 }

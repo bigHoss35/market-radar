@@ -2,10 +2,14 @@
 
 This React/TypeScript/Vite client is the human-friendly presentation layer for
 the fictional Rust vertical slice. A showcase welcome page leads into a minimal
-updating stock dashboard. The dashboard can follow the spoofed feed's live edge
-or play, pause, step, and scrub the exact stored replay. Selecting a stock
-reveals its company, security, listing, quote, feed coverage, and source/receipt
-timestamps one layer at a time. The guided
+updating four-stock dashboard. The dashboard can follow the spoofed full-day
+feed's live edge or play, pause, step, and scrub the exact stored replay.
+Selecting a stock reveals its company, security, listing, sector/industry,
+quote, volume, session segment, semantic state, boundary explanation, evidence
+window, feed coverage, and source/receipt timestamps one layer at a time. A
+simulation-only strategy card starts with four calm summary numbers and reveals
+algorithm roles, risk decisions, rationales and end-of-day lineage on request.
+The guided
 replay then provides progressive disclosure: summary, evidence, source
 arbitration, and audit internals. The Data flow view explains CDC progress and
 hot/warm/cold storage one layer at a time. Presentation labels,
@@ -32,8 +36,8 @@ npm run dev
 
 Vite proxies `/v1` and `/health` to the loopback Rust service. If it is not
 available, the UI falls back to a clearly labeled committed fictional snapshot.
-The dashboard reads `/v1/market-dashboard` and `/v1/market-replay` when the Rust
-service is available. It uses a clearly labeled browser preview only as a
+The dashboard reads `/v1/market-dashboard`, `/v1/market-replay` and
+`/v1/paper-lab` when the Rust service is available. It uses a clearly labeled browser preview only as a
 fallback and never labels spoofed prices as real or consolidated market coverage.
 
 Runtime configuration editing is disabled by default on the Rust service. The

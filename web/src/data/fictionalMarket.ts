@@ -1,4 +1,8 @@
-import type { MarketDashboardSnapshot, MarketReplayResponse } from "../types";
+import type {
+  MarketDashboardSnapshot,
+  MarketReplayResponse,
+  PaperLabResponse
+} from "../types";
 
 let sequence = 0;
 
@@ -11,6 +15,8 @@ const instruments = [
     company_name: "Aster Industries",
     security_name: "Fictional common stock",
     venue: "Fictional Exchange",
+    sector: "Industrials",
+    industry: "Automation equipment",
     base: 12.34,
     change: 1.48,
     state: "Evidence changed" as const
@@ -38,6 +44,8 @@ export function fictionalMarketSnapshot(): MarketDashboardSnapshot {
         company_name: instrument.company_name,
         security_name: instrument.security_name,
         venue: instrument.venue,
+        sector: instrument.sector,
+        industry: instrument.industry,
         currency: "USD",
         last_price: last,
         bid_price: round(last - spread / 2),
@@ -49,7 +57,9 @@ export function fictionalMarketSnapshot(): MarketDashboardSnapshot {
         feed_name: "Fictional market stream",
         coverage_label: "Single fictional venue",
         market_state: "regular",
+        session_state: "Opening hour",
         semantic_state: instrument.state,
+        state_policy_fingerprint: "browser-preview-policy",
         sparkline: Array.from({ length: 24 }, (_, point) =>
           round(
             instrument.base +
@@ -73,6 +83,28 @@ export function fictionalMarketReplay(): MarketReplayResponse {
       received_at_utc: timestamp,
       sequence: index + 1,
       price,
+      bid_price: round(price - 0.01),
+      ask_price: round(price + 0.01),
+      volume: 100_000 + index * 137,
+      market_status: "regular" as const,
+      session_state: "Opening hour",
+      semantic_state: index > 30 ? "Rising trend" : "Range-bound",
+      conditions: [],
+      transition: {
+        status: index === 0 ? "initial" as const : index === 31 ? "valid" as const : "self" as const,
+        previous_state: index === 0 ? null : index === 31 ? "Range-bound" : index > 31 ? "Rising trend" : "Range-bound",
+        candidate_state: index > 30 ? "Rising trend" : "Range-bound"
+      },
+      state_reason: "Browser preview state derived from the local fictional series.",
+      metrics: {
+        trend_basis_points: 0,
+        volatility_basis_points: 0,
+        spread_basis_points: 8
+      },
+      state_lineage: {
+        policy_fingerprint: "browser-preview-policy",
+        evidence_event_ids: [`fictional-preview-event-${index + 1}`]
+      },
       event_id: `fictional-preview-event-${index + 1}`,
       receipt_id: `fictional-preview-receipt-${index + 1}`,
       source_url: "https://stream.example.invalid/v1/trades"
@@ -86,6 +118,8 @@ export function fictionalMarketReplay(): MarketReplayResponse {
     company_name: "Aster Industries",
     security_name: "Fictional common stock",
     venue: "Fictional Exchange",
+    sector: "Industrials",
+    industry: "Automation equipment",
     available_start_utc: points.at(0)?.knowledge_time_utc ?? new Date(end).toISOString(),
     available_end_utc: points.at(-1)?.knowledge_time_utc ?? new Date(end).toISOString(),
     source: {
@@ -108,6 +142,45 @@ export function fictionalMarketReplay(): MarketReplayResponse {
       downsampled: false
     },
     points
+  };
+}
+
+export function fictionalPaperLab(): PaperLabResponse {
+  return {
+    mode: "simulation-only",
+    fictional: true,
+    broker_routing: false,
+    recommendation: false,
+    account_currency: "USD",
+    starting_cash_micros: 100_000_000_000,
+    ending_cash_micros: 100_000_000_000,
+    ending_net_liquidation_micros: 100_000_000_000,
+    net_profit_loss_micros: 0,
+    return_basis_points: 0,
+    maximum_drawdown_basis_points: 0,
+    accepted_actions: 0,
+    rejected_actions: 0,
+    fill_count: 0,
+    algorithms: [
+      { id: "momentum", objective: "participate in a sustained move", role: "proposal" },
+      { id: "mean-reversion", objective: "inspect deviations from a rolling mean", role: "proposal" },
+      { id: "volatility-avoidance", objective: "veto entries above a movement cap", role: "guardrail" },
+      { id: "do-nothing", objective: "zero-action comparison", role: "baseline" }
+    ],
+    actions: [],
+    ending_positions: {},
+    end_of_day: {
+      summary: "The browser preview has not run a persisted simulation.",
+      limitations: ["Fictional preview only; no broker connection exists."]
+    },
+    lineage: {
+      strategy_fingerprint: "browser-preview",
+      policy_fingerprint: "browser-preview",
+      report_fingerprint: "browser-preview",
+      event_tape_fingerprint: "browser-preview",
+      code_fingerprint: "browser-preview",
+      configuration_fingerprint: "browser-preview"
+    }
   };
 }
 

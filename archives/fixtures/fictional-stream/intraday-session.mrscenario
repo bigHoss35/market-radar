@@ -1,0 +1,17 @@
+MARKET-RADAR-FICTIONAL-SESSION/1
+# A complete 09:30-16:00 ET winter session represented in UTC. This is a
+# deterministic, non-market scenario: changing the seed or an instrument line
+# creates a different event tape and fingerprints without changing code.
+source_url=https://stream.example.invalid/v1/trades
+fictional=true
+session_date=2026-12-16
+start_time_utc=14:30:00
+points=27
+interval_seconds=900
+seed=20261217
+
+# issuer|security|listing|symbol|company|security name|venue|sector|industry|base micros|drift bps/step|volatility bps|spread bps|base volume|halt start|halt end
+instrument=issuer:ASTER|security:ASTER-COMMON|listing:FICTIONAL-XYZF|XYZF|Aster Industries|Fictional common stock|Fictional Exchange|Industrials|Automation equipment|12250000|4|18|8|150000|none|none
+instrument=issuer:NIMBUS|security:NIMBUS-COMMON|listing:FICTIONAL-NMBF|NMBF|Nimbus Cloudworks|Fictional common stock|Fictional Exchange|Information Technology|Cloud software|48750000|7|34|12|220000|none|none
+instrument=issuer:HARBOR|security:HARBOR-COMMON|listing:FICTIONAL-HBRF|HBRF|Harbor Consumer Group|Fictional common stock|Fictional Exchange|Consumer Staples|Household products|28100000|-3|16|10|110000|none|none
+instrument=issuer:QUANTA|security:QUANTA-COMMON|listing:FICTIONAL-QNTF|QNTF|Quanta Grid Labs|Fictional common stock|Fictional Exchange|Utilities|Grid technology|73400000|1|62|24|90000|12|13

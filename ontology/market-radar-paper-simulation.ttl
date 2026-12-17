@@ -34,6 +34,32 @@ ps:StrategyDefinition a owl:Class ;
     rdfs:label "strategy definition"@en ;
     skos:definition "A versioned algorithm that proposes simulated actions. A proposal is not a recommendation or an executable broker instruction."@en .
 
+ps:ProposalStrategyDefinition a owl:Class ;
+    rdfs:subClassOf ps:StrategyDefinition ;
+    rdfs:label "proposal strategy definition"@en .
+
+ps:MomentumStrategyDefinition a owl:Class ;
+    rdfs:subClassOf ps:ProposalStrategyDefinition ;
+    rdfs:label "momentum teaching strategy definition"@en .
+
+ps:MeanReversionStrategyDefinition a owl:Class ;
+    rdfs:subClassOf ps:ProposalStrategyDefinition ;
+    rdfs:label "mean-reversion teaching strategy definition"@en .
+
+ps:GuardStrategyDefinition a owl:Class ;
+    rdfs:subClassOf ps:StrategyDefinition ;
+    rdfs:label "guard strategy definition"@en ;
+    skos:definition "A strategy role that may abstain from or veto a simulated proposal but cannot route an order."@en .
+
+ps:VolatilityAvoidanceStrategyDefinition a owl:Class ;
+    rdfs:subClassOf ps:GuardStrategyDefinition ;
+    rdfs:label "volatility-avoidance strategy definition"@en .
+
+ps:CoordinatedStrategyDefinition a owl:Class ;
+    rdfs:subClassOf ps:StrategyDefinition ;
+    rdfs:label "coordinated strategy definition"@en ;
+    skos:definition "A fingerprinted policy that arbitrates proposal strategies, guard strategies and a comparison baseline before the simulation risk policy evaluates an action."@en .
+
 ps:RiskPolicy a owl:Class ;
     rdfs:subClassOf mr:Policy, mr:FingerprintedArtifact ;
     rdfs:label "simulation risk policy"@en .
@@ -45,6 +71,21 @@ ps:FillModel a owl:Class ;
 ps:DoNothingBenchmark a owl:Class ;
     rdfs:subClassOf ps:StrategyDefinition ;
     rdfs:label "do-nothing benchmark"@en .
+
+ps:coordinatesProposalStrategy a owl:ObjectProperty ;
+    rdfs:domain ps:CoordinatedStrategyDefinition ;
+    rdfs:range ps:ProposalStrategyDefinition ;
+    rdfs:label "coordinates proposal strategy"@en .
+
+ps:appliesGuardStrategy a owl:ObjectProperty ;
+    rdfs:domain ps:CoordinatedStrategyDefinition ;
+    rdfs:range ps:GuardStrategyDefinition ;
+    rdfs:label "applies guard strategy"@en .
+
+ps:usesComparisonBenchmark a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ps:CoordinatedStrategyDefinition ;
+    rdfs:range ps:DoNothingBenchmark ;
+    rdfs:label "uses comparison benchmark"@en .
 
 ps:usesSimulatedAccount a owl:ObjectProperty, owl:FunctionalProperty ;
     rdfs:domain ps:LocalPaperSimulation ;

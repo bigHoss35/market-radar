@@ -11,3 +11,8 @@ scope; it does not prove that a source statement or prediction is true.
 
 - `policies/` defines required controls and promotion gates.
 - `baselines/` contains small deterministic expected results.
+
+The full-day fictional simulator is governed by
+`policies/intraday-lab-controls.md`; its controls cover deterministic generation,
+time semantics, halt transitions, partitioned replay, state lineage, strategy
+arbitration, broker isolation and browser accessibility.

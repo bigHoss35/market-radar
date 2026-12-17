@@ -34,6 +34,21 @@ class RustWorkspaceContractTests(unittest.TestCase):
             self.assertTrue(urls, fixture.name)
             self.assertTrue(all(".example.invalid/" in url for url in urls), fixture.name)
 
+    def test_full_day_lab_is_seeded_bounded_and_fictional(self):
+        scenario = (ROOT / "archives" / "fixtures" / "fictional-stream" / "intraday-session.mrscenario").read_text(encoding="utf-8")
+        state_config = (ROOT / "config" / "v2-market-states.conf").read_text(encoding="utf-8")
+        strategy_config = (ROOT / "config" / "v2-strategy-lab.conf").read_text(encoding="utf-8")
+        self.assertIn("MARKET-RADAR-FICTIONAL-SESSION/1", scenario)
+        self.assertIn("fictional=true", scenario)
+        self.assertIn(".example.invalid/", scenario)
+        self.assertIn("points=27", scenario)
+        self.assertRegex(scenario, r"seed=\d+")
+        self.assertEqual(scenario.count("\ninstrument="), 4)
+        for boundary in ("bull_return_basis_points", "bear_return_basis_points", "downward_slide_steps", "allowed_transitions"):
+            self.assertIn(boundary, state_config)
+        for role in ("momentum_entry_basis_points", "mean_reversion_entry_basis_points", "volatility_veto_basis_points"):
+            self.assertIn(role, strategy_config)
+
     def test_v2_has_no_broker_or_order_execution_capability(self):
         source = "\n".join(
             path.read_text(encoding="utf-8")

@@ -9,13 +9,44 @@ use std::time::Duration;
 
 use market_radar_archive::LocalArchive;
 use market_radar_domain::{
-    ChangeEnvelope, ChangeOperation, DomainError, Fingerprints, ObservationKind, SourceCheckpoint,
-    Timestamp, json_escape, sha256_hex,
+    CanonicalEvent, ChangeEnvelope, ChangeOperation, DomainError, Fingerprints, ObservationKind,
+    SourceCheckpoint, Timestamp, json_escape, sha256_hex,
 };
 use market_radar_intake::{FixtureIntake, IntakeRequest};
 
 const STREAM_MAGIC: &str = "MARKET-RADAR-CDC-FICTIONAL/1";
+const SESSION_MAGIC: &str = "MARKET-RADAR-FICTIONAL-SESSION/1";
 static REQUEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FictionalInstrument {
+    pub issuer_id: String,
+    pub security_id: String,
+    pub listing_id: String,
+    pub symbol: String,
+    pub company_name: String,
+    pub security_name: String,
+    pub venue: String,
+    pub sector: String,
+    pub industry: String,
+    pub base_price_micros: u64,
+    pub drift_basis_points: i64,
+    pub volatility_basis_points: u64,
+    pub spread_basis_points: u64,
+    pub base_volume: u64,
+    pub halt_start_step: Option<usize>,
+    pub halt_end_step: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FictionalMarketSession {
+    pub session_date: String,
+    pub start_time_utc: String,
+    pub points: usize,
+    pub interval_seconds: u64,
+    pub seed: u64,
+    pub instruments: Vec<FictionalInstrument>,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CdcConfig {
@@ -33,6 +64,7 @@ pub struct CdcConfig {
     pub storage_format: String,
     pub compression: String,
     pub configuration_fingerprint: String,
+    pub market_session: Option<FictionalMarketSession>,
 }
 
 impl CdcConfig {
@@ -149,7 +181,8 @@ impl CdcConfig {
                     .to_owned(),
             ));
         }
-        let config = Self {
+        let source_definition_sha256 = sha256_hex(&fs::read(&fixture_path)?);
+        let mut config = Self {
             version: value("ingestion_version")?.to_owned(),
             enabled,
             connector_id,
@@ -163,9 +196,17 @@ impl CdcConfig {
             cold_after_days,
             storage_format,
             compression,
-            configuration_fingerprint: format!("sha256:{}", sha256_hex(text.as_bytes())),
+            configuration_fingerprint: format!(
+                "sha256:{}",
+                sha256_hex(&market_radar_domain::encode_fields(&[
+                    &text,
+                    &source_definition_sha256,
+                ]))
+            ),
+            market_session: None,
         };
-        parse_stream(&config)?;
+        let parsed = parse_stream_document(&config)?;
+        config.market_session = parsed.market_session;
         Ok(config)
     }
 }
@@ -178,6 +219,12 @@ struct StreamRecord {
     subject_id: String,
     field: String,
     value: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ParsedStream {
+    records: Vec<StreamRecord>,
+    market_session: Option<FictionalMarketSession>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -514,6 +561,21 @@ impl CdcSupervisor {
             }
             for (date, events) in by_date {
                 self.archive.write_replay_pack(&date, &events)?;
+                let mut partitions = BTreeMap::<(String, String), Vec<CanonicalEvent>>::new();
+                for event in events {
+                    partitions
+                        .entry((event.subject_id.clone(), "market-observation".to_owned()))
+                        .or_default()
+                        .push(event);
+                }
+                for ((entity_id, data_type), entity_events) in partitions {
+                    self.archive.write_entity_replay_pack(
+                        &date,
+                        &entity_id,
+                        &data_type,
+                        &entity_events,
+                    )?;
+                }
             }
         }
 
@@ -585,6 +647,22 @@ fn validate_checkpoint(
 
 fn parse_stream(config: &CdcConfig) -> Result<Vec<StreamRecord>, DomainError> {
     let text = fs::read_to_string(&config.fixture_path)?;
+    if text.lines().next() == Some(SESSION_MAGIC) {
+        return Ok(parse_fictional_session(&text, &config.source_url)?.records);
+    }
+    Ok(parse_literal_stream(&text, &config.source_url)?.records)
+}
+
+fn parse_stream_document(config: &CdcConfig) -> Result<ParsedStream, DomainError> {
+    let text = fs::read_to_string(&config.fixture_path)?;
+    if text.lines().next() == Some(SESSION_MAGIC) {
+        parse_fictional_session(&text, &config.source_url)
+    } else {
+        parse_literal_stream(&text, &config.source_url)
+    }
+}
+
+fn parse_literal_stream(text: &str, expected_url: &str) -> Result<ParsedStream, DomainError> {
     let mut lines = text.lines();
     if lines.next() != Some(STREAM_MAGIC) {
         return Err(DomainError("automated stream header is invalid".to_owned()));
@@ -593,7 +671,7 @@ fn parse_stream(config: &CdcConfig) -> Result<Vec<StreamRecord>, DomainError> {
         .next()
         .and_then(|line| line.strip_prefix("source_url="))
         .ok_or_else(|| DomainError("automated stream source URL is missing".to_owned()))?;
-    if declared_url != config.source_url
+    if declared_url != expected_url
         || lines.next() != Some("fictional=true")
         || lines.next() != Some("---")
     {
@@ -645,7 +723,306 @@ fn parse_stream(config: &CdcConfig) -> Result<Vec<StreamRecord>, DomainError> {
             )));
         }
     }
+    Ok(ParsedStream {
+        records,
+        market_session: None,
+    })
+}
+
+fn parse_fictional_session(text: &str, expected_url: &str) -> Result<ParsedStream, DomainError> {
+    let mut values = BTreeMap::<String, String>::new();
+    let mut instruments = Vec::new();
+    for (index, raw_line) in text.lines().enumerate().skip(1) {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (key, value) = line.split_once('=').ok_or_else(|| {
+            DomainError(format!("fictional session line {} lacks '='", index + 1))
+        })?;
+        if key == "instrument" {
+            instruments.push(parse_fictional_instrument(value, index + 1)?);
+        } else if values.insert(key.to_owned(), value.to_owned()).is_some() {
+            return Err(DomainError(format!(
+                "duplicate fictional session key: {key}"
+            )));
+        }
+    }
+    let expected = BTreeSet::from([
+        "fictional",
+        "interval_seconds",
+        "points",
+        "seed",
+        "session_date",
+        "source_url",
+        "start_time_utc",
+    ]);
+    let actual = values.keys().map(String::as_str).collect::<BTreeSet<_>>();
+    if actual != expected {
+        return Err(DomainError(format!(
+            "fictional session keys differ from the reviewed contract: expected {expected:?}, found {actual:?}"
+        )));
+    }
+    let required = |key: &str| {
+        values
+            .get(key)
+            .map(String::as_str)
+            .ok_or_else(|| DomainError(format!("missing fictional session key: {key}")))
+    };
+    if required("fictional")? != "true" || required("source_url")? != expected_url {
+        return Err(DomainError(
+            "fictional session differs from its source contract".to_owned(),
+        ));
+    }
+    let points = parse_session_number::<usize>(&values, "points")?;
+    let interval_seconds = parse_session_number::<u64>(&values, "interval_seconds")?;
+    let seed = parse_session_number::<u64>(&values, "seed")?;
+    let session_date = required("session_date")?.to_owned();
+    let start_time_utc = required("start_time_utc")?.to_owned();
+    if !(2..=1_000).contains(&points)
+        || interval_seconds == 0
+        || interval_seconds > 3_600
+        || instruments.is_empty()
+        || instruments.len() > 100
+    {
+        return Err(DomainError(
+            "fictional session dimensions exceed reviewed bounds".to_owned(),
+        ));
+    }
+    let session = FictionalMarketSession {
+        session_date,
+        start_time_utc,
+        points,
+        interval_seconds,
+        seed,
+        instruments,
+    };
+    let records = generate_session_records(&session)?;
+    Ok(ParsedStream {
+        records,
+        market_session: Some(session),
+    })
+}
+
+fn parse_fictional_instrument(
+    value: &str,
+    line_number: usize,
+) -> Result<FictionalInstrument, DomainError> {
+    let fields = value.split('|').collect::<Vec<_>>();
+    if fields.len() != 16
+        || fields
+            .iter()
+            .any(|field| field.is_empty() || field.len() > 128)
+    {
+        return Err(DomainError(format!(
+            "fictional session instrument line {line_number} must contain 16 bounded fields"
+        )));
+    }
+    let halt_start_step = parse_optional_step(fields[14])?;
+    let halt_end_step = parse_optional_step(fields[15])?;
+    if halt_start_step.is_some() != halt_end_step.is_some()
+        || halt_start_step
+            .zip(halt_end_step)
+            .is_some_and(|(start, end)| start > end)
+    {
+        return Err(DomainError(
+            "fictional halt requires an ordered start and end step".to_owned(),
+        ));
+    }
+    let instrument = FictionalInstrument {
+        issuer_id: safe_market_identifier(fields[0], "issuer_id")?,
+        security_id: safe_market_identifier(fields[1], "security_id")?,
+        listing_id: safe_market_identifier(fields[2], "listing_id")?,
+        symbol: safe_market_identifier(fields[3], "symbol")?,
+        company_name: fields[4].to_owned(),
+        security_name: fields[5].to_owned(),
+        venue: fields[6].to_owned(),
+        sector: fields[7].to_owned(),
+        industry: fields[8].to_owned(),
+        base_price_micros: parse_field(fields[9], "base price")?,
+        drift_basis_points: parse_field(fields[10], "drift")?,
+        volatility_basis_points: parse_field(fields[11], "volatility")?,
+        spread_basis_points: parse_field(fields[12], "spread")?,
+        base_volume: parse_field(fields[13], "base volume")?,
+        halt_start_step,
+        halt_end_step,
+    };
+    if instrument.base_price_micros == 0
+        || instrument.volatility_basis_points > 500
+        || instrument.spread_basis_points == 0
+        || instrument.spread_basis_points > 1_000
+        || instrument.base_volume == 0
+        || instrument.drift_basis_points.unsigned_abs() > 100
+    {
+        return Err(DomainError(
+            "fictional instrument parameters exceed reviewed bounds".to_owned(),
+        ));
+    }
+    Ok(instrument)
+}
+
+fn parse_session_number<T>(values: &BTreeMap<String, String>, key: &str) -> Result<T, DomainError>
+where
+    T: std::str::FromStr,
+    T::Err: std::fmt::Display,
+{
+    values
+        .get(key)
+        .ok_or_else(|| DomainError(format!("missing fictional session key: {key}")))?
+        .parse::<T>()
+        .map_err(|error| DomainError(format!("invalid fictional session {key}: {error}")))
+}
+
+fn parse_field<T>(value: &str, label: &str) -> Result<T, DomainError>
+where
+    T: std::str::FromStr,
+    T::Err: std::fmt::Display,
+{
+    value
+        .parse::<T>()
+        .map_err(|error| DomainError(format!("invalid fictional instrument {label}: {error}")))
+}
+
+fn parse_optional_step(value: &str) -> Result<Option<usize>, DomainError> {
+    if value == "none" {
+        Ok(None)
+    } else {
+        value
+            .parse::<usize>()
+            .map(Some)
+            .map_err(|error| DomainError(format!("invalid fictional halt step: {error}")))
+    }
+}
+
+fn generate_session_records(
+    session: &FictionalMarketSession,
+) -> Result<Vec<StreamRecord>, DomainError> {
+    let start_seconds = parse_time_of_day(&session.start_time_utc)?;
+    let mut records = Vec::with_capacity(session.points * session.instruments.len() * 5);
+    let mut cursor = 1_u64;
+    for (instrument_index, instrument) in session.instruments.iter().enumerate() {
+        let mut random = session.seed ^ ((instrument_index as u64 + 1) * 0x9e37_79b9);
+        let mut price = instrument.base_price_micros;
+        for step in 0..session.points {
+            let halted = instrument
+                .halt_start_step
+                .zip(instrument.halt_end_step)
+                .is_some_and(|(start, end)| (start..=end).contains(&step));
+            random = random
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let jitter_scale = i64::try_from(instrument.volatility_basis_points)
+                .map_err(|error| DomainError(format!("volatility is unsupported: {error}")))?;
+            let jitter = (i64::try_from((random >> 32) % 2_001).unwrap_or(1_000) - 1_000)
+                * jitter_scale
+                / 1_000;
+            if step > 0 && !halted {
+                let return_bps = instrument.drift_basis_points + jitter;
+                let updated =
+                    i128::from(price) * (10_000_i128 + i128::from(return_bps)) / 10_000_i128;
+                price = u64::try_from(updated.max(1)).map_err(|error| {
+                    DomainError(format!("generated fictional price is unsupported: {error}"))
+                })?;
+            }
+            let half_spread =
+                (u128::from(price) * u128::from(instrument.spread_basis_points)).div_ceil(20_000);
+            let half_spread = u64::try_from(half_spread)
+                .map_err(|error| DomainError(format!("fictional spread is unsupported: {error}")))?
+                .max(1);
+            let bid = price.saturating_sub(half_spread).max(1);
+            let ask = price.saturating_add(half_spread);
+            let volume_noise = (random >> 16) % instrument.base_volume.max(2);
+            let volume = if halted {
+                0
+            } else {
+                instrument.base_volume / 2 + volume_noise
+            };
+            let offset = session
+                .interval_seconds
+                .checked_mul(step as u64)
+                .and_then(|value| start_seconds.checked_add(value))
+                .ok_or_else(|| DomainError("fictional session time overflow".to_owned()))?;
+            let timestamp = timestamp_for_session(&session.session_date, offset)?;
+            for (field, value) in [
+                ("last_price_usd", format_money(price)),
+                ("bid_price_usd", format_money(bid)),
+                ("ask_price_usd", format_money(ask)),
+                ("volume_shares", volume.to_string()),
+                (
+                    "market_status",
+                    if halted { "halted" } else { "regular" }.to_owned(),
+                ),
+            ] {
+                records.push(StreamRecord {
+                    cursor,
+                    source_event_at_utc: timestamp.clone(),
+                    kind: ObservationKind::Trade,
+                    subject_id: instrument.issuer_id.clone(),
+                    field: field.to_owned(),
+                    value,
+                });
+                cursor += 1;
+            }
+        }
+    }
+    records.sort_by(|left, right| {
+        (&left.source_event_at_utc, &left.subject_id, &left.field).cmp(&(
+            &right.source_event_at_utc,
+            &right.subject_id,
+            &right.field,
+        ))
+    });
+    for (index, record) in records.iter_mut().enumerate() {
+        record.cursor = index as u64 + 1;
+    }
     Ok(records)
+}
+
+fn parse_time_of_day(value: &str) -> Result<u64, DomainError> {
+    let fields = value.split(':').collect::<Vec<_>>();
+    if fields.len() != 3 {
+        return Err(DomainError("start_time_utc must be HH:MM:SS".to_owned()));
+    }
+    let hour = parse_field::<u64>(fields[0], "start hour")?;
+    let minute = parse_field::<u64>(fields[1], "start minute")?;
+    let second = parse_field::<u64>(fields[2], "start second")?;
+    if hour > 23 || minute > 59 || second > 59 {
+        return Err(DomainError(
+            "start_time_utc is outside valid bounds".to_owned(),
+        ));
+    }
+    Ok(hour * 3_600 + minute * 60 + second)
+}
+
+fn timestamp_for_session(date: &str, seconds: u64) -> Result<Timestamp, DomainError> {
+    if seconds >= 86_400 {
+        return Err(DomainError(
+            "fictional session cannot cross a UTC date boundary".to_owned(),
+        ));
+    }
+    Timestamp::parse(&format!(
+        "{}T{:02}:{:02}:{:02}Z",
+        date,
+        seconds / 3_600,
+        (seconds % 3_600) / 60,
+        seconds % 60
+    ))
+}
+
+fn format_money(micros: u64) -> String {
+    format!("{}.{:06}", micros / 1_000_000, micros % 1_000_000)
+}
+
+fn safe_market_identifier(value: &str, label: &str) -> Result<String, DomainError> {
+    if value.is_empty()
+        || value.len() > 128
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b':' | b'-' | b'_' | b'.'))
+    {
+        return Err(DomainError(format!("unsafe fictional {label}: {value}")));
+    }
+    Ok(value.to_owned())
 }
 
 fn fixture_payload(config: &CdcConfig, record: &StreamRecord) -> Vec<u8> {
@@ -786,11 +1163,46 @@ mod tests {
         assert_eq!(checkpoint.source_cursor, 3);
         let counts = supervisor.archive.storage_tier_counts().unwrap();
         assert_eq!((counts.hot_objects, counts.warm_objects), (3, 3));
-        assert_eq!(counts.replay_packs, 2);
+        assert_eq!(counts.replay_packs, 4);
 
         let restarted = configured_supervisor(&root, &archive_root).unwrap();
         assert_eq!(restarted.run_cycle().unwrap().accepted_changes, 0);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn fictional_session_generation_is_deterministic_bounded_and_halt_aware() {
+        let scenario = concat!(
+            "MARKET-RADAR-FICTIONAL-SESSION/1\n",
+            "source_url=https://test.example.invalid/stream\n",
+            "fictional=true\n",
+            "session_date=2026-12-17\n",
+            "start_time_utc=14:30:00\n",
+            "points=3\n",
+            "interval_seconds=900\n",
+            "seed=42\n",
+            "instrument=issuer:TEST|security:TEST|listing:TEST|TSTF|Test Company|Fictional common stock|Fictional Exchange|Industrials|Testing|10000000|2|10|8|1000|1|1\n"
+        );
+        let first =
+            parse_fictional_session(scenario, "https://test.example.invalid/stream").unwrap();
+        let second =
+            parse_fictional_session(scenario, "https://test.example.invalid/stream").unwrap();
+        assert_eq!(first, second);
+        assert_eq!(first.records.len(), 15);
+        assert_eq!(first.records[0].cursor, 1);
+        assert_eq!(first.records[14].cursor, 15);
+        assert!(
+            first
+                .records
+                .iter()
+                .any(|record| { record.field == "market_status" && record.value == "halted" })
+        );
+        assert!(
+            first
+                .records
+                .iter()
+                .any(|record| { record.field == "volume_shares" && record.value == "0" })
+        );
     }
 
     #[test]

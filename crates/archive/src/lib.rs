@@ -397,6 +397,33 @@ impl LocalArchive {
         knowledge_date: &str,
         events: &[CanonicalEvent],
     ) -> Result<ReplayPack, DomainError> {
+        self.write_replay_pack_at(PathBuf::from("warm/replay"), knowledge_date, events)
+    }
+
+    /// Store a UI/ML-ready replay projection partitioned by knowledge date,
+    /// entity, and observation type. The global pack remains available for
+    /// whole-session restore; these packs avoid scanning unrelated entities.
+    pub fn write_entity_replay_pack(
+        &self,
+        knowledge_date: &str,
+        entity_id: &str,
+        data_type: &str,
+        events: &[CanonicalEvent],
+    ) -> Result<ReplayPack, DomainError> {
+        let root = PathBuf::from(format!(
+            "warm/replay/entity={}/data_type={}",
+            partition_segment(entity_id)?,
+            safe_segment(data_type)?
+        ));
+        self.write_replay_pack_at(root, knowledge_date, events)
+    }
+
+    fn write_replay_pack_at(
+        &self,
+        root: PathBuf,
+        knowledge_date: &str,
+        events: &[CanonicalEvent],
+    ) -> Result<ReplayPack, DomainError> {
         if events.is_empty() {
             return Err(DomainError(
                 "replay pack cannot describe an empty event set".to_owned(),
@@ -412,8 +439,8 @@ impl LocalArchive {
         }
         let content_sha256 = sha256_hex(&tape);
         let packed = lzss_compress(&tape)?;
-        let relative_path = PathBuf::from(format!(
-            "warm/replay/knowledge_date={}/content={}/events.mrtape.mrlz",
+        let relative_path = root.join(format!(
+            "knowledge_date={}/content={}/events.mrtape.mrlz",
             safe_date(knowledge_date)?,
             content_sha256
         ));
@@ -433,7 +460,27 @@ impl LocalArchive {
     }
 
     pub fn read_latest_replay_pack(&self) -> Result<Option<ReplayPack>, DomainError> {
-        let root = self.root.join("warm/replay");
+        self.read_latest_replay_pack_at(self.root.join("warm/replay"), true)
+    }
+
+    pub fn read_latest_entity_replay_pack(
+        &self,
+        entity_id: &str,
+        data_type: &str,
+    ) -> Result<Option<ReplayPack>, DomainError> {
+        let root = self.root.join(format!(
+            "warm/replay/entity={}/data_type={}",
+            partition_segment(entity_id)?,
+            safe_segment(data_type)?
+        ));
+        self.read_latest_replay_pack_at(root, false)
+    }
+
+    fn read_latest_replay_pack_at(
+        &self,
+        root: PathBuf,
+        exclude_entity_partitions: bool,
+    ) -> Result<Option<ReplayPack>, DomainError> {
         if !root.exists() {
             return Ok(None);
         }
@@ -442,6 +489,13 @@ impl LocalArchive {
         paths.sort();
         let mut selected: Option<ReplayPack> = None;
         for path in paths {
+            if exclude_entity_partitions
+                && path.components().any(|component| {
+                    matches!(component, Component::Normal(value) if value.to_string_lossy().starts_with("entity="))
+                })
+            {
+                continue;
+            }
             self.verify_sidecar(&path)?;
             let packed = fs::read(&path)?;
             let tape = lzss_decompress(&packed)?;
@@ -1217,6 +1271,18 @@ fn safe_segment(value: &str) -> Result<String, DomainError> {
     Ok(value.to_owned())
 }
 
+fn partition_segment(value: &str) -> Result<String, DomainError> {
+    if value.is_empty()
+        || value.len() > 128
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b':' | b'-' | b'_' | b'.'))
+    {
+        return Err(DomainError(format!("unsafe partition value: {value}")));
+    }
+    safe_segment(&value.replace(':', "_"))
+}
+
 fn safe_date(value: &str) -> Result<String, DomainError> {
     if value.len() == 10
         && value.as_bytes()[4] == b'-'
@@ -1353,6 +1419,39 @@ mod tests {
                 .relative_path
                 .to_string_lossy()
                 .contains("knowledge_date=2026-12-17")
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn entity_replay_pack_is_selective_and_does_not_replace_global_restore() {
+        let root = temporary_directory("entity-replay-pack");
+        let _ = fs::remove_dir_all(&root);
+        let archive = LocalArchive::new(&root).unwrap();
+        let events = replay_events(8);
+        archive.write_replay_pack("2026-12-17", &events).unwrap();
+        archive
+            .write_entity_replay_pack(
+                "2026-12-17",
+                "issuer:COMPRESS",
+                "market-observation",
+                &events[..3],
+            )
+            .unwrap();
+
+        let global = archive.read_latest_replay_pack().unwrap().unwrap();
+        let entity = archive
+            .read_latest_entity_replay_pack("issuer:COMPRESS", "market-observation")
+            .unwrap()
+            .unwrap();
+        assert_eq!(global.events.len(), 8);
+        assert_eq!(entity.events.len(), 3);
+        assert!(
+            entity
+                .object
+                .relative_path
+                .to_string_lossy()
+                .contains("entity=issuer_COMPRESS/data_type=market-observation")
         );
         fs::remove_dir_all(root).unwrap();
     }

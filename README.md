@@ -8,11 +8,14 @@ system. The repository contains two deliberately separate implementations:
 - **v2 vertical slice:** a dependency-free Rust workspace that proves fictional
   automated CDC, receipt-first intake, durable source checkpoints, hot/warm/cold
   storage layouts, data-quality quarantine, semantic event deduplication,
-  policy-driven field fusion, validated state transitions, replay, simulation,
+  policy-driven field fusion, config-validated state transitions with retained
+  rejected candidates, replay, simulation,
   explanations, restore, and audit bundles, with a React/TypeScript guided UI.
-The current UI also includes a minimal spoofed-live stock dashboard with a
-play/pause/step/scrub playhead, compressed archive-backed replay, and progressive
-company/security/listing and feed-context drill-down.
+The current UI also includes a deterministic full-day fictional market lab for
+four ontology-linked companies. Its play/pause/step/scrub playhead reads
+compressed archive-backed price, quote, volume and halt observations, derives
+config-driven intraday semantic states with lineage, and presents a cash-only
+strategy simulation and end-of-day review through progressive drill-down.
 
 All committed demonstrations are fictional. Research priority, fused fields,
 semantic states, and simulations are derived research artifacts—not verified
@@ -33,7 +36,7 @@ scripts/v2.sh serve
 Generated immutable objects go under ignored `archives/generated/`; audit
 bundles go under ignored `audits/generated/`. The read-only API defaults to
 `http://127.0.0.1:8787` and exposes health, manifest, state, explanation,
-field-fusion, market replay, dashboard, and active-config metadata over
+field-fusion, market replay, dashboard, simulation-only paper lab, and active-config metadata over
 fictional data.
 
 ## Open the guided v2 UI
@@ -89,7 +92,11 @@ private deployment, entitlement, gap-recovery tests, and projected secrets
 exist. This does not add broker or order-execution capability.
 
 The first automated connector is intentionally a local, non-resolving fictional
-stream. It polls under a bounded supervisor, rejects cursor gaps, stores raw
+stream. `archives/fixtures/fictional-stream/intraday-session.mrscenario` defines
+a seeded 09:30–16:00 ET winter session in UTC for four fictional instruments.
+The generator emits 540 price, bid, ask, interval-volume and source-status
+observations, including a configured two-window halt. It polls under a bounded
+supervisor, rejects cursor gaps, stores raw
 bytes and receipts before parsing, emits stable semantic change envelopes, and
 commits its durable source checkpoint last. Warm objects are the canonical
 replay source, hot objects are current read projections, and cold is an
@@ -97,17 +104,31 @@ immutable archive target governed by explicit age thresholds in
 `config/v2-ingestion.conf`. Change envelopes use `mrcdc-v1`; the warm UI replay
 projection is a content-addressed event tape compressed with the bounded,
 dependency-free `mrlzss-v1` milestone codec and verified by SHA-256 sidecars.
+Replay projections are additionally partitioned by UTC knowledge date, entity
+and data type, while a global pack remains available for whole-session restore.
 This internal pack format does not claim Parquet, Zstandard, browser-native
 compression, S3, or a real market connection. The dashboard labels the source
 as a spoofed fictional feed until an Alpaca paper market-data adapter is enabled.
 
 The Rust simulation crate now has a separate deterministic fake-cash engine for
-config-driven automatic strategy evaluation. It uses integer money, explicit
+config-driven automatic strategy evaluation. `config/v2-strategy-lab.conf`
+coordinates transparent momentum and mean-reversion proposals, a volatility
+veto and a do-nothing baseline. It uses integer money, explicit
 order/position/action caps, modeled quote-touch fills and transaction costs,
 records accepted and rejected proposals, closes positions under policy, and
 produces end-of-day profit/loss, return, drawdown, and do-nothing comparison.
 `config/v2-paper-simulation.conf` cannot enable margin, shorting, options, or
 broker routing. The engine is local simulation only and has no broker adapter.
+
+`config/v2-market-states.conf` defines the lookback and boundaries for rising,
+falling, downward-slide, volatile-range, range-bound and halt states, plus
+abnormal-volume and thin-liquidity conditions. Its directed transition graph is
+also config data: self-transitions are implicit, listed cross-state changes are
+accepted, and an unlisted candidate is retained for audit while the last valid
+state remains active. Every replay point returns the previous, candidate and
+accepted state, transition outcome, input event IDs, measured basis points,
+explanation and policy fingerprint. These labels describe the fictional
+evidence window; they are not market truth, a forecast or a recommendation.
 
 Validation:
 

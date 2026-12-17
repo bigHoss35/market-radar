@@ -10,13 +10,29 @@ test("shows an updating stock dashboard with progressive identity context", asyn
   await expect(playhead).toBeVisible();
   await page.getByRole("button", { name: "Go to first observation" }).click();
   await expect(playhead).toHaveValue("0");
+  await expect(page.getByText("Initial state", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Explore this stock" }).click();
+  await expect(page.getByText(/Initialized as Range-bound/)).toBeVisible();
   await page.getByRole("button", { name: "Play replay" }).click();
   await expect(playhead).not.toHaveValue("0");
-  await page.getByRole("button", { name: "Explore this stock" }).click();
   await expect(
     page.getByRole("heading", { name: "A company, a security, and a listing" })
   ).toBeVisible();
   await expect(page.getByText("Local fictional session; not exchange data")).toBeVisible();
+});
+
+test("keeps the strategy lab simulation-only and reveals its roles gently", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Explore the market/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Fictional $100,000 strategy lab" })
+  ).toBeVisible();
+  await expect(page.getByText("No broker", { exact: true })).toBeVisible();
+  await expect(page.getByText("Momentum", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Review the day" }).click();
+  await expect(page.getByText("Momentum", { exact: true })).toBeVisible();
+  await expect(page.getByText("Volatility Avoidance", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "End-of-day review" })).toBeVisible();
 });
 
 test("walks from a simple answer to a verifiable audit", async ({ page }) => {
@@ -110,9 +126,9 @@ test("reveals automated intake health and tier details progressively", async ({ 
   await page.getByRole("button", { name: "See how data arrives" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Every available change is safely stored")).toBeVisible();
-  await expect(dialog.getByText("Cursor 5 of 5")).toBeVisible();
+  await expect(dialog.getByText(/Cursor \d+ of \d+/)).toBeVisible();
   await dialog.getByText("Hot", { exact: true }).click();
-  await expect(dialog.getByText(/5 objects · 7 day window/)).toBeVisible();
+  await expect(dialog.getByText(/\d+ objects · 7 day window/)).toBeVisible();
 });
 
 test("has no automated accessibility violations in the rendered overview", async ({

@@ -18,9 +18,14 @@ import type {
   ManifestResponse,
   MarketDashboardSnapshot,
   MarketReplayResponse,
+  PaperLabResponse,
   RuntimeConfigResponse
 } from "./types";
-import { fictionalMarketReplay, fictionalMarketSnapshot } from "./data/fictionalMarket";
+import {
+  fictionalMarketReplay,
+  fictionalMarketSnapshot,
+  fictionalPaperLab
+} from "./data/fictionalMarket";
 
 const apiBase = import.meta.env.VITE_API_BASE ?? "";
 const forceDemo = import.meta.env.VITE_FORCE_DEMO === "true";
@@ -256,6 +261,15 @@ export async function loadMarketReplay(
     return await fetchJson<MarketReplayResponse>(`/v1/market-replay?${query}`);
   } catch {
     return fictionalMarketReplay();
+  }
+}
+
+export async function loadPaperLab(mode: DemoBundle["mode"]): Promise<PaperLabResponse> {
+  if (forceDemo || mode === "snapshot") return fictionalPaperLab();
+  try {
+    return await fetchJson<PaperLabResponse>("/v1/paper-lab");
+  } catch {
+    return fictionalPaperLab();
   }
 }
 

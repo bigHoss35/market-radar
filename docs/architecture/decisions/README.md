@@ -33,3 +33,10 @@ for status and links to superseding records.
 Early ADRs must cover ontology namespace, canonical serialization, object-store
 layout, RDF engine, Parquet schemas, Rust runtime/API, frontend libraries,
 Python/Rust model interface, public hosting and authentication boundaries.
+
+Current accepted milestone decisions:
+
+- `0001-canonical-event-tape.md`
+- `0002-local-immutable-archive.md`
+- `0002-bounded-local-replay-compression.md`
+- `0003-deterministic-intraday-lab.md`

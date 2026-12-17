@@ -1,5 +1,7 @@
 //! End-to-end v2 vertical-slice orchestration and read-only HTTP routing.
 
+mod intraday;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
@@ -13,7 +15,9 @@ use std::time::Duration;
 use market_radar_archive::{
     AuditBundle, DayManifest, LocalArchive, ReplayPack, copy_tree, verify_audit_bundle,
 };
-use market_radar_cdc::{CdcConfig, CdcSupervisor, CycleReport};
+use market_radar_cdc::{
+    CdcConfig, CdcSupervisor, CycleReport, FictionalInstrument, FictionalMarketSession,
+};
 use market_radar_domain::{
     CanonicalEvent, DomainError, Fingerprints, Timestamp, encode_fields, json_escape, sha256_hex,
 };
@@ -23,7 +27,14 @@ use market_radar_intake::{
 };
 use market_radar_replay::{ReplayResult, StateMachine, replay_parallel};
 use market_radar_secrets::ConnectorSecretConfig;
-use market_radar_simulation::{SimulationResult, SimulationScenario, simulate_parallel};
+use market_radar_simulation::{
+    PaperSimulationReport, SimulationResult, SimulationScenario, simulate_parallel,
+};
+
+use crate::intraday::{
+    IntradayPoint, SemanticStatePolicy, fingerprints_with_market_tape, project_intraday_points,
+    run_strategy_lab,
+};
 
 #[derive(Debug, Clone)]
 pub struct SliceConfig {
@@ -488,6 +499,9 @@ pub fn build_fingerprints(repo_root: &Path) -> Result<Fingerprints, DomainError>
         "ontology/market-radar-intraday.ttl",
         "ontology/market-radar-data-products.ttl",
         "ontology/market-radar-paper-simulation.ttl",
+        "ontology/market-radar-regimes.ttl",
+        "ontology/market-radar-objectives.ttl",
+        "ontology/market-radar-ui.ttl",
         "ontology/taxonomies/entity-types.ttl",
         "ontology/taxonomies/event-types.ttl",
         "ontology/taxonomies/industry-naics-2022-sectors.ttl",
@@ -517,6 +531,9 @@ pub fn build_fingerprints(repo_root: &Path) -> Result<Fingerprints, DomainError>
         "config/v2-state-machine.conf",
         "config/v2-fusion-policy.conf",
         "config/v2-paper-simulation.conf",
+        "config/v2-market-states.conf",
+        "config/v2-strategy-lab.conf",
+        "archives/fixtures/fictional-stream/intraday-session.mrscenario",
     ];
     let mut configuration = Vec::new();
     for relative in config_paths {
@@ -793,7 +810,7 @@ impl ConfigValidation {
 
 #[derive(Debug, Clone)]
 struct ArchivePriceSeries {
-    prices: Vec<(CanonicalEvent, f64)>,
+    points: Vec<IntradayPoint>,
     pack: Option<ReplayPack>,
 }
 
@@ -807,6 +824,9 @@ pub struct ApiState {
     intake: FixtureIntake,
     intake_activity: Arc<RwLock<IntakeActivity>>,
     cdc: CdcSupervisor,
+    repo_root: PathBuf,
+    market_session: FictionalMarketSession,
+    semantic_state_policy: SemanticStatePolicy,
     config_edits_enabled: bool,
 }
 
@@ -905,8 +925,15 @@ impl ApiState {
         );
         let machine_version = config_value(&machine_text, "state_machine_version")?;
         let intake = FixtureIntake::new(archive.clone(), config.limits, fingerprints.clone())?;
+        let cdc_config = CdcConfig::load(repo_root)?;
+        let market_session = cdc_config.market_session.clone().ok_or_else(|| {
+            DomainError(
+                "the configured source does not define a fictional market session".to_owned(),
+            )
+        })?;
+        let semantic_state_policy = SemanticStatePolicy::load(repo_root)?;
         let cdc = CdcSupervisor::new(
-            CdcConfig::load(repo_root)?,
+            cdc_config,
             archive.clone(),
             intake.clone(),
             fingerprints.clone(),
@@ -947,6 +974,9 @@ impl ApiState {
             intake,
             intake_activity: Arc::new(RwLock::new(intake_activity)),
             cdc,
+            repo_root: repo_root.to_path_buf(),
+            market_session,
+            semantic_state_policy,
             config_edits_enabled,
         })
     }
@@ -1011,6 +1041,7 @@ impl ApiState {
             "/v1/manifest" => HttpResponse::json(200, &self.manifest_json),
             "/v1/market-dashboard" => self.route_market_dashboard(),
             "/v1/market-replay" => self.route_market_replay(query),
+            "/v1/paper-lab" => self.route_paper_lab(),
             "/v1/state" | "/v1/explanation" | "/v1/fusion" => self.route_temporal(path, query),
             _ => HttpResponse::json(404, "{\"error\":\"not found\"}\n"),
         }
@@ -1364,7 +1395,9 @@ impl ApiState {
     }
 
     fn archive_price_events(&self, entity: &str) -> Result<ArchivePriceSeries, DomainError> {
-        let pack = self.archive.read_latest_replay_pack()?;
+        let pack = self
+            .archive
+            .read_latest_entity_replay_pack(entity, "market-observation")?;
         let events = if let Some(value) = &pack {
             value.events.clone()
         } else {
@@ -1375,20 +1408,8 @@ impl ApiState {
                 intake
             }
         };
-        let mut prices = events
-            .into_iter()
-            .filter(|event| {
-                event.subject_id == entity
-                    && event.kind == market_radar_domain::ObservationKind::Trade
-                    && event.measure == "last_price_usd"
-            })
-            .filter_map(|event| {
-                let value = event.value.parse::<f64>().ok()?;
-                value.is_finite().then_some((event, value))
-            })
-            .collect::<Vec<_>>();
-        prices.sort_by(|(left, _), (right, _)| left.ordering_key().cmp(&right.ordering_key()));
-        Ok(ArchivePriceSeries { prices, pack })
+        let points = project_intraday_points(&events, entity, &self.semantic_state_policy);
+        Ok(ArchivePriceSeries { points, pack })
     }
 
     fn route_market_replay(&self, query: &str) -> HttpResponse {
@@ -1407,9 +1428,9 @@ impl ApiState {
         {
             return HttpResponse::error(400, "entity has an invalid identifier");
         }
-        if entity != "issuer:ASTER" {
+        let Some(instrument) = self.instrument_by_entity(entity) else {
             return HttpResponse::error(404, "entity is not part of the bounded fictional replay");
-        }
+        };
         let limit = match parameters.get("limit") {
             None => DEFAULT_REPLAY_POINTS,
             Some(value) => match value.parse::<usize>() {
@@ -1421,7 +1442,7 @@ impl ApiState {
             Ok(value) => value,
             Err(error) => return HttpResponse::error(500, &error.0),
         };
-        let prices = series.prices;
+        let prices = series.points;
         let pack = series.pack;
         if prices.is_empty() {
             return HttpResponse::error(404, "entity has no archived price observations");
@@ -1430,12 +1451,35 @@ impl ApiState {
         let points = indices
             .iter()
             .map(|index| {
-                let (event, value) = &prices[*index];
+                let point = &prices[*index];
+                let event = &point.price_event;
                 let receipt_id = event.receipt_ids.iter().next().map_or("", String::as_str);
+                let conditions = point
+                    .conditions
+                    .iter()
+                    .map(|value| format!("\"{}\"", json_escape(value)))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                let evidence = point
+                    .evidence_event_ids
+                    .iter()
+                    .map(|value| format!("\"{}\"", json_escape(value)))
+                    .collect::<Vec<_>>()
+                    .join(",");
                 format!(
                     concat!(
                         "{{\"knowledge_time_utc\":\"{}\",\"source_event_time_utc\":{},",
-                        "\"received_at_utc\":\"{}\",\"sequence\":{},\"price\":{:.8},",
+                        "\"received_at_utc\":\"{}\",\"sequence\":{},\"price\":{},",
+                        "\"bid_price\":{},\"ask_price\":{},\"volume\":{},",
+                        "\"market_status\":\"{}\",\"session_state\":\"{}\",",
+                        "\"semantic_state\":\"{}\",\"conditions\":[{}],",
+                        "\"transition\":{{\"status\":\"{}\",",
+                        "\"previous_state\":{},\"candidate_state\":\"{}\"}},",
+                        "\"state_reason\":\"{}\",",
+                        "\"metrics\":{{\"trend_basis_points\":{},",
+                        "\"volatility_basis_points\":{},\"spread_basis_points\":{}}},",
+                        "\"state_lineage\":{{\"policy_fingerprint\":\"{}\",",
+                        "\"evidence_event_ids\":[{}]}},",
                         "\"event_id\":\"{}\",\"receipt_id\":\"{}\",",
                         "\"source_url\":\"{}\"}}"
                     ),
@@ -1443,7 +1487,30 @@ impl ApiState {
                     optional_timestamp_json(event.occurred_at_utc.as_ref()),
                     event.received_at_utc,
                     event.source_sequence,
-                    value,
+                    micros_as_decimal(point.price_micros),
+                    optional_money_json(point.bid_micros),
+                    optional_money_json(point.ask_micros),
+                    point
+                        .volume
+                        .map_or_else(|| "null".to_owned(), |value| value.to_string()),
+                    json_escape(&point.market_status),
+                    json_escape(&point.session_state),
+                    json_escape(&point.semantic_state),
+                    conditions,
+                    json_escape(&point.transition_status),
+                    point.previous_semantic_state.as_ref().map_or_else(
+                        || "null".to_owned(),
+                        |value| format!("\"{}\"", json_escape(value)),
+                    ),
+                    json_escape(&point.candidate_semantic_state),
+                    json_escape(&point.reason),
+                    point.trend_basis_points,
+                    point.volatility_basis_points,
+                    point
+                        .spread_basis_points
+                        .map_or_else(|| "null".to_owned(), |value| value.to_string()),
+                    self.semantic_state_policy.fingerprint,
+                    evidence,
                     event.event_id,
                     receipt_id,
                     json_escape(&event.source_url)
@@ -1464,17 +1531,17 @@ impl ApiState {
                     )
                 },
             );
-        let first = &prices[0].0.first_seen_at_utc;
-        let last = &prices[prices.len() - 1].0.first_seen_at_utc;
+        let first = &prices[0].price_event.first_seen_at_utc;
+        let last = &prices[prices.len() - 1].price_event.first_seen_at_utc;
         HttpResponse::json(
             200,
             &format!(
                 concat!(
                     "{{\"mode\":\"archive-replay\",\"fictional\":true,",
-                    "\"subject_id\":\"{}\",\"symbol\":\"XYZF\",",
-                    "\"company_name\":\"Aster Industries\",",
-                    "\"security_name\":\"Fictional common stock\",",
-                    "\"venue\":\"Fictional Exchange\",",
+                    "\"subject_id\":\"{}\",\"symbol\":\"{}\",",
+                    "\"company_name\":\"{}\",",
+                    "\"security_name\":\"{}\",",
+                    "\"venue\":\"{}\",\"sector\":\"{}\",\"industry\":\"{}\",",
                     "\"available_start_utc\":\"{}\",\"available_end_utc\":\"{}\",",
                     "\"source\":{{\"name\":\"Spoofed live feed\",",
                     "\"coverage\":\"Local fictional session; not exchange data\",",
@@ -1487,6 +1554,12 @@ impl ApiState {
                     "\"downsampled\":{}}},\"points\":[{}]}}\n"
                 ),
                 json_escape(entity),
+                json_escape(&instrument.symbol),
+                json_escape(&instrument.company_name),
+                json_escape(&instrument.security_name),
+                json_escape(&instrument.venue),
+                json_escape(&instrument.sector),
+                json_escape(&instrument.industry),
                 first,
                 last,
                 compression,
@@ -1503,29 +1576,76 @@ impl ApiState {
     }
 
     fn route_market_dashboard(&self) -> HttpResponse {
-        let prices = match self.archive_price_events("issuer:ASTER") {
-            Ok(value) => value.prices,
-            Err(error) => return HttpResponse::error(500, &error.0),
-        };
-        let Some((latest, latest_price)) = prices.last() else {
+        let mut instruments_json = Vec::new();
+        let mut sequence = 0_u64;
+        for instrument in &self.market_session.instruments {
+            let points = match self.archive_price_events(&instrument.issuer_id) {
+                Ok(value) => value.points,
+                Err(error) => return HttpResponse::error(500, &error.0),
+            };
+            let Some(latest) = points.last() else {
+                continue;
+            };
+            sequence = sequence.max(latest.price_event.source_sequence);
+            let first_price = points
+                .first()
+                .map_or(latest.price_micros, |point| point.price_micros);
+            let change_percent = if first_price == 0 {
+                0.0
+            } else {
+                (latest.price_micros as f64 - first_price as f64) / first_price as f64 * 100.0
+            };
+            let sparkline = points
+                .iter()
+                .rev()
+                .take(120)
+                .map(|point| micros_as_decimal(point.price_micros))
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join(",");
+            instruments_json.push(format!(
+                concat!(
+                    "{{\"issuer_id\":\"{}\",\"security_id\":\"{}\",",
+                    "\"listing_id\":\"{}\",\"symbol\":\"{}\",",
+                    "\"company_name\":\"{}\",\"security_name\":\"{}\",",
+                    "\"venue\":\"{}\",\"sector\":\"{}\",\"industry\":\"{}\",",
+                    "\"currency\":\"USD\",\"last_price\":{},",
+                    "\"bid_price\":{},\"ask_price\":{},",
+                    "\"change_percent\":{:.8},\"change_basis\":\"archive-window\",",
+                    "\"exchange_time_utc\":{},\"received_at_utc\":\"{}\",",
+                    "\"freshness_ms\":null,\"feed_name\":\"Spoofed full-day session\",",
+                    "\"coverage_label\":\"Deterministic fictional venue; not exchange data\",",
+                    "\"market_state\":\"{}\",\"session_state\":\"{}\",",
+                    "\"semantic_state\":\"{}\",\"state_policy_fingerprint\":\"{}\",",
+                    "\"sparkline\":[{}]}}"
+                ),
+                json_escape(&instrument.issuer_id),
+                json_escape(&instrument.security_id),
+                json_escape(&instrument.listing_id),
+                json_escape(&instrument.symbol),
+                json_escape(&instrument.company_name),
+                json_escape(&instrument.security_name),
+                json_escape(&instrument.venue),
+                json_escape(&instrument.sector),
+                json_escape(&instrument.industry),
+                micros_as_decimal(latest.price_micros),
+                optional_money_json(latest.bid_micros),
+                optional_money_json(latest.ask_micros),
+                change_percent,
+                optional_timestamp_json(latest.price_event.occurred_at_utc.as_ref()),
+                latest.price_event.received_at_utc,
+                json_escape(&latest.market_status),
+                json_escape(&latest.session_state),
+                json_escape(&latest.semantic_state),
+                self.semantic_state_policy.fingerprint,
+                sparkline
+            ));
+        }
+        if instruments_json.is_empty() {
             return HttpResponse::error(404, "no archive-backed market observations are available");
-        };
-        let first_price = prices.first().map_or(*latest_price, |(_, value)| *value);
-        let change_percent = if first_price == 0.0 {
-            0.0
-        } else {
-            ((*latest_price - first_price) / first_price) * 100.0
-        };
-        let sparkline = prices
-            .iter()
-            .rev()
-            .take(120)
-            .map(|(_, value)| format!("{value:.8}"))
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect::<Vec<_>>()
-            .join(",");
+        }
         let generated_at = match Timestamp::now_utc() {
             Ok(value) => value,
             Err(error) => return HttpResponse::error(500, &error.0),
@@ -1535,29 +1655,45 @@ impl ApiState {
             &format!(
                 concat!(
                     "{{\"mode\":\"spoofed-live\",\"fictional\":true,",
-                    "\"generated_at_utc\":\"{}\",\"sequence\":{},\"instruments\":[{{",
-                    "\"issuer_id\":\"issuer:ASTER\",\"security_id\":\"security:ASTER-COMMON\",",
-                    "\"listing_id\":\"listing:FICTIONAL-XYZF\",\"symbol\":\"XYZF\",",
-                    "\"company_name\":\"Aster Industries\",",
-                    "\"security_name\":\"Fictional common stock\",",
-                    "\"venue\":\"Fictional Exchange\",\"currency\":\"USD\",",
-                    "\"last_price\":{:.8},\"bid_price\":null,\"ask_price\":null,",
-                    "\"change_percent\":{:.8},\"change_basis\":\"archive-window\",",
-                    "\"exchange_time_utc\":{},\"received_at_utc\":\"{}\",",
-                    "\"freshness_ms\":null,\"feed_name\":\"Spoofed live feed\",",
-                    "\"coverage_label\":\"Local fictional session; not exchange data\",",
-                    "\"market_state\":\"unknown\",\"semantic_state\":\"Market observed\",",
-                    "\"sparkline\":[{}]}}]}}\n"
+                    "\"generated_at_utc\":\"{}\",\"sequence\":{},",
+                    "\"state_policy_fingerprint\":\"{}\",\"instruments\":[{}]}}\n"
                 ),
                 generated_at,
-                latest.source_sequence,
-                latest_price,
-                change_percent,
-                optional_timestamp_json(latest.occurred_at_utc.as_ref()),
-                latest.received_at_utc,
-                sparkline
+                sequence,
+                self.semantic_state_policy.fingerprint,
+                instruments_json.join(",")
             ),
         )
+    }
+
+    fn instrument_by_entity(&self, entity: &str) -> Option<&FictionalInstrument> {
+        self.market_session
+            .instruments
+            .iter()
+            .find(|instrument| instrument.issuer_id == entity)
+    }
+
+    fn route_paper_lab(&self) -> HttpResponse {
+        let events = match self.archive.read_latest_replay_pack() {
+            Ok(Some(pack)) => pack.events,
+            Ok(None) => match self.archive.read_intake_events() {
+                Ok(events) => events,
+                Err(error) => return HttpResponse::error(500, &error.0),
+            },
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        let listing_by_entity = self
+            .market_session
+            .instruments
+            .iter()
+            .map(|instrument| (instrument.issuer_id.clone(), instrument.listing_id.clone()))
+            .collect::<BTreeMap<_, _>>();
+        let fingerprints = fingerprints_with_market_tape(&self.fingerprints, &events);
+        match run_strategy_lab(&events, &listing_by_entity, &self.repo_root, &fingerprints) {
+            Ok(report) => HttpResponse::json(200, &paper_lab_json(&report)),
+            Err(error) if events.is_empty() => HttpResponse::error(404, &error.0),
+            Err(error) => HttpResponse::error(500, &error.0),
+        }
     }
 
     fn route_temporal(&self, path: &str, query: &str) -> HttpResponse {
@@ -1646,6 +1782,132 @@ fn projection_indices(total: usize, limit: usize) -> Vec<usize> {
 
 fn optional_timestamp_json(value: Option<&Timestamp>) -> String {
     value.map_or_else(|| "null".to_owned(), |value| format!("\"{value}\""))
+}
+
+fn micros_as_decimal(value: u64) -> String {
+    format!("{}.{:06}", value / 1_000_000, value % 1_000_000)
+}
+
+fn optional_money_json(value: Option<u64>) -> String {
+    value.map_or_else(|| "null".to_owned(), micros_as_decimal)
+}
+
+fn paper_lab_json(report: &PaperSimulationReport) -> String {
+    let actions = report
+        .actions
+        .iter()
+        .map(|action| {
+            let decision = report
+                .risk_decisions
+                .iter()
+                .find(|decision| decision.action_id == action.action_id);
+            let fill = report
+                .fills
+                .iter()
+                .find(|fill| fill.action_id == action.action_id);
+            let (accepted, decision_reason) = decision
+                .map_or((false, "decision missing"), |value| {
+                    (value.accepted, value.reason.as_str())
+                });
+            let fill_json = fill.map_or_else(
+                || "null".to_owned(),
+                |value| {
+                    format!(
+                        concat!(
+                            "{{\"fill_id\":\"{}\",\"price_micros\":{},",
+                            "\"notional_micros\":{},\"transaction_cost_micros\":{}}}"
+                        ),
+                        value.fill_id,
+                        value.price_micros,
+                        value.notional_micros,
+                        value.transaction_cost_micros
+                    )
+                },
+            );
+            format!(
+                concat!(
+                    "{{\"action_id\":\"{}\",\"known_at_utc\":\"{}\",",
+                    "\"listing_id\":\"{}\",\"side\":\"{}\",\"quantity\":{},",
+                    "\"strategy_id\":\"{}\",\"rationale\":\"{}\",",
+                    "\"source_event_id\":\"{}\",\"accepted\":{},",
+                    "\"decision_reason\":\"{}\",\"fill\":{}}}"
+                ),
+                action.action_id,
+                action.known_at_utc,
+                json_escape(&action.listing_id),
+                action.side.token(),
+                action.quantity,
+                json_escape(&action.strategy_id),
+                json_escape(&action.rationale),
+                action.source_event_id,
+                accepted,
+                json_escape(decision_reason),
+                fill_json
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let positions = report
+        .ending_positions
+        .iter()
+        .map(|(listing, quantity)| format!("\"{}\":{}", json_escape(listing), quantity))
+        .collect::<Vec<_>>()
+        .join(",");
+    let outcome = match report.net_profit_loss_micros.cmp(&0) {
+        std::cmp::Ordering::Greater => "finished above its fictional starting balance",
+        std::cmp::Ordering::Less => "finished below its fictional starting balance",
+        std::cmp::Ordering::Equal => "finished flat after simulated costs",
+    };
+    format!(
+        concat!(
+            "{{\"mode\":\"simulation-only\",\"fictional\":true,",
+            "\"broker_routing\":false,\"recommendation\":false,",
+            "\"account_currency\":\"{}\",\"starting_cash_micros\":{},",
+            "\"ending_cash_micros\":{},\"ending_net_liquidation_micros\":{},",
+            "\"net_profit_loss_micros\":{},\"return_basis_points\":{},",
+            "\"maximum_drawdown_basis_points\":{},\"accepted_actions\":{},",
+            "\"rejected_actions\":{},\"fill_count\":{},",
+            "\"algorithms\":[",
+            "{{\"id\":\"momentum\",\"objective\":\"participate in a sustained move\",\"role\":\"proposal\"}},",
+            "{{\"id\":\"mean-reversion\",\"objective\":\"inspect deviations from a rolling mean\",\"role\":\"proposal\"}},",
+            "{{\"id\":\"volatility-avoidance\",\"objective\":\"veto entries above its configured movement cap\",\"role\":\"guardrail\"}},",
+            "{{\"id\":\"do-nothing\",\"objective\":\"zero-action comparison\",\"role\":\"baseline\"}}],",
+            "\"actions\":[{}],\"ending_positions\":{{{}}},",
+            "\"end_of_day\":{{\"summary\":\"The coordinated teaching strategy {}. Every accepted proposal was liquidated at the end of the replay.\",",
+            "\"limitations\":[\"Fictional deterministic prices are not evidence of market performance.\",",
+            "\"This result is neither a recommendation nor a forecast.\",",
+            "\"No broker, credentials, margin, shorting, options, or external order route exists in this path.\"]}},",
+            "\"lineage\":{{\"strategy_fingerprint\":\"{}\",",
+            "\"policy_fingerprint\":\"{}\",\"report_fingerprint\":\"{}\",",
+            "\"event_tape_fingerprint\":\"{}\",\"code_fingerprint\":\"{}\",",
+            "\"configuration_fingerprint\":\"{}\"}}}}\n"
+        ),
+        report.account_currency,
+        report.starting_cash_micros,
+        report.ending_cash_micros,
+        report.ending_net_liquidation_micros,
+        report.net_profit_loss_micros,
+        report.return_basis_points,
+        report.maximum_drawdown_basis_points,
+        report.accepted_action_count(),
+        report.rejected_action_count(),
+        report.fills.len(),
+        actions,
+        positions,
+        outcome,
+        report.strategy_fingerprint,
+        report.policy_fingerprint,
+        report.report_fingerprint,
+        report
+            .input_fingerprints
+            .get("event_tape")
+            .unwrap_or("missing"),
+        report.input_fingerprints.get("code").unwrap_or("missing"),
+        report
+            .input_fingerprints
+            .get("configuration")
+            .unwrap_or("missing")
+    )
 }
 
 fn required_safe_identifier<'a>(

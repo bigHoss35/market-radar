@@ -16,10 +16,16 @@ The side-by-side v2 implementation now includes a dependency-free Rust
 receipt-first intake/replay/simulation API, a supervised fictional CDC stream,
 checkpoint-last crash recovery, explicit hot/warm/cold storage layouts,
 OWL/SHACL change-capture contracts, and a polished React/TypeScript experience
-with a showcase welcome page. A bounded spoofed-live source now feeds immutable
-CDC observations into content-addressed, losslessly compressed replay packs; the
-market UI can play, pause, step, scrub, and follow the live edge while exposing
-source and receipt times. The UI can also inspect automated source health and
+with a showcase welcome page. A deterministic full-day source now feeds 540
+fictional price, bid, ask, volume and status observations for four ontology-linked
+companies into content-addressed, losslessly compressed global and per-entity
+replay packs. The market UI can switch entities, play, pause, step, scrub, and
+follow the live edge while exposing source and receipt times, semantic state
+boundaries, config-validated transition outcomes and evidence lineage. Invalid
+cross-state candidates remain visible while the prior accepted state is
+retained. A simulation-only $100,000 strategy lab runs
+momentum and mean-reversion proposals through volatility and cash/position risk
+guards and produces a reproducible end-of-day review. The UI can also inspect automated source health and
 store a reviewed observation, while raw bytes, receipts, change envelopes,
 checkpoints, quality reports, semantic reports, quarantine markers, replay packs,
 and canonical inbox records remain auditable. The public server is read-only. A dedicated
@@ -30,9 +36,11 @@ references only. No v2 broker or order execution capability exists.
 ## Agreed next direction
 
 Preserve version 0.2 as a working reference and continue version 2 side by side.
-The initial ontology and guided interface are now implemented. Keep the next
-work focused on the private ingestion plane, durable config promotion, storage
-adapters and replay/simulation readiness; do not add GraphRAG before the
+The initial ontology, guided interface, full fictional market session, semantic
+intraday state projection and local strategy lab are now implemented. Keep the
+next work focused on the private Alpaca market-data adapter, durable config
+promotion, S3-compatible storage adapter and point-in-time ML dataset export;
+do not add GraphRAG before the
 validated graph and natural-language query allowlist are ready.
 
 Use these layers deliberately:

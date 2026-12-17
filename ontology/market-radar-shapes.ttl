@@ -1563,6 +1563,14 @@ mrs:LocalPaperSimulationShape
         sh:message "A local paper simulation must never permit broker routing."@en
     ] .
 
+mrs:CoordinatedStrategyDefinitionShape
+    a sh:NodeShape ;
+    sh:targetClass ps:CoordinatedStrategyDefinition ;
+    sh:property [ sh:path ps:coordinatesProposalStrategy ; sh:class ps:ProposalStrategyDefinition ; sh:minCount 2 ] ;
+    sh:property [ sh:path ps:appliesGuardStrategy ; sh:class ps:GuardStrategyDefinition ; sh:minCount 1 ] ;
+    sh:property [ sh:path ps:usesComparisonBenchmark ; sh:class ps:DoNothingBenchmark ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
 mrs:SimulatedCashAccountShape
     a sh:NodeShape ;
     sh:targetClass ps:SimulatedCashAccount ;

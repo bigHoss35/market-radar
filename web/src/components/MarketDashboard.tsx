@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { loadMarketDashboard, loadMarketReplay } from "../api";
+import { loadMarketDashboard, loadMarketReplay, loadPaperLab } from "../api";
 import { formatFriendlyTime, formatUtcTime } from "../format";
 import type {
   DemoBundle,
   MarketDashboardSnapshot,
-  MarketReplayResponse
+  MarketReplayPoint,
+  MarketReplayResponse,
+  PaperLabResponse
 } from "../types";
 
 const PLAYBACK_INTERVAL_MS = 650;
@@ -18,6 +20,7 @@ export function MarketDashboard({
 }) {
   const [snapshot, setSnapshot] = useState<MarketDashboardSnapshot | null>(null);
   const [replay, setReplay] = useState<MarketReplayResponse | null>(null);
+  const [paperLab, setPaperLab] = useState<PaperLabResponse | null>(null);
   const [selectedSymbol, setSelectedSymbol] = useState("XYZF");
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [playhead, setPlayhead] = useState(0);
@@ -27,13 +30,18 @@ export function MarketDashboard({
   useEffect(() => {
     let active = true;
     const refresh = async () => {
-      const [nextSnapshot, nextReplay] = await Promise.all([
-        loadMarketDashboard(mode),
-        loadMarketReplay(mode)
+      const nextSnapshot = await loadMarketDashboard(mode);
+      const selectedInstrument =
+        nextSnapshot.instruments.find((instrument) => instrument.symbol === selectedSymbol) ??
+        nextSnapshot.instruments[0];
+      const [nextReplay, nextPaperLab] = await Promise.all([
+        loadMarketReplay(mode, selectedInstrument?.issuer_id),
+        loadPaperLab(mode)
       ]);
       if (!active) return;
       setSnapshot(nextSnapshot);
       setReplay(nextReplay);
+      setPaperLab(nextPaperLab);
       setPlayhead((current) =>
         followingLive
           ? Math.max(0, nextReplay.points.length - 1)
@@ -46,7 +54,7 @@ export function MarketDashboard({
       active = false;
       window.clearInterval(timer);
     };
-  }, [followingLive, mode]);
+  }, [followingLive, mode, selectedSymbol]);
 
   useEffect(() => {
     if (!playing || !replay || replay.points.length < 2) return;
@@ -166,6 +174,20 @@ export function MarketDashboard({
               positive={displayChange >= 0}
             />
 
+            <section className="semantic-moment" aria-labelledby="semantic-state-title">
+              <div>
+                <p className="eyebrow">Derived at this moment</p>
+                <h3 id="semantic-state-title">{currentPoint.semantic_state}</h3>
+                <p>{currentPoint.state_reason}</p>
+              </div>
+              <div className="state-chips" aria-label="Semantic context">
+                <span>{currentPoint.session_state}</span>
+                <span>{currentPoint.market_status === "halted" ? "Source halt" : "Regular source status"}</span>
+                <span>{transitionLabel(currentPoint.transition.status)}</span>
+                {currentPoint.conditions.map((condition) => <span key={condition}>{friendlyToken(condition)}</span>)}
+              </div>
+            </section>
+
             <section className="replay-console" aria-labelledby="replay-title">
               <div className="replay-heading">
                 <div>
@@ -210,10 +232,10 @@ export function MarketDashboard({
             </section>
 
             <div className="quote-row">
-              <div><span>Bid</span><strong>{formatQuote(selected.bid_price)}</strong></div>
-              <div><span>Ask</span><strong>{formatQuote(selected.ask_price)}</strong></div>
-              <div><span>State</span><strong>{selected.semantic_state}</strong></div>
-              <div><span>Selected</span><strong>{formatFriendlyTime(currentPoint.received_at_utc)}</strong></div>
+              <div><span>Bid</span><strong>{formatQuote(currentPoint.bid_price)}</strong></div>
+              <div><span>Ask</span><strong>{formatQuote(currentPoint.ask_price)}</strong></div>
+              <div><span>Volume</span><strong>{currentPoint.volume?.toLocaleString() ?? "Not supplied"}</strong></div>
+              <div><span>Source time</span><strong>{formatFriendlyTime(currentPoint.source_event_time_utc ?? currentPoint.received_at_utc)}</strong></div>
             </div>
 
             <div className="market-actions">
@@ -234,6 +256,7 @@ export function MarketDashboard({
                     <li><span>Company</span><strong>{selected.company_name}</strong><code>{selected.issuer_id}</code></li>
                     <li><span>Security</span><strong>{selected.security_name}</strong><code>{selected.security_id}</code></li>
                     <li><span>Listing</span><strong>{selected.symbol} on {selected.venue}</strong><code>{selected.listing_id}</code></li>
+                    <li><span>Taxonomy</span><strong>{selected.sector} · {selected.industry}</strong><code>config-defined</code></li>
                   </ol>
                 </section>
                 <section>
@@ -244,6 +267,9 @@ export function MarketDashboard({
                     <div><dt>Coverage</dt><dd>{replay.source.coverage}</dd></div>
                     <div><dt>Source event</dt><dd>{formatUtcTime(currentPoint.source_event_time_utc ?? currentPoint.received_at_utc)}</dd></div>
                     <div><dt>Received</dt><dd>{formatUtcTime(currentPoint.received_at_utc)}</dd></div>
+                    <div><dt>State policy</dt><dd><code>{shortFingerprint(currentPoint.state_lineage.policy_fingerprint)}</code></dd></div>
+                    <div><dt>State transition</dt><dd>{transitionExplanation(currentPoint.transition)}</dd></div>
+                    <div><dt>Evidence window</dt><dd>{currentPoint.state_lineage.evidence_event_ids.length} stored price observations</dd></div>
                   </dl>
                   <p className="plain-note">This is a labeled observation, not a claim that it is the complete market or objective truth.</p>
                 </section>
@@ -251,12 +277,73 @@ export function MarketDashboard({
             )}
           </section>
 
+          {paperLab && <PaperLabCard lab={paperLab} />}
+
           <p className="market-disclaimer">
-            Spoofed prices are generated locally for UI and replay development; they are not exchange data. No recommendations, broker credentials, or trading actions are involved.
+            This full-day session, every company, and every dollar are fictional—not exchange data. The portfolio is local simulation only: no recommendation, broker connection, credentials, or order routing exists.
           </p>
         </>
       )}
     </main>
+  );
+}
+
+function PaperLabCard({ lab }: { lab: PaperLabResponse }) {
+  const [open, setOpen] = useState(false);
+  const profit = lab.net_profit_loss_micros / 1_000_000;
+  const recent = lab.actions.slice(-4).reverse();
+  return (
+    <section className="paper-lab" aria-labelledby="paper-lab-title">
+      <header>
+        <div>
+          <p className="eyebrow">Simulation only</p>
+          <h2 id="paper-lab-title">Fictional $100,000 strategy lab</h2>
+          <p>Four transparent roles propose, veto, compare, and close the day—never route an order.</p>
+        </div>
+        <span className="simulation-badge">No broker</span>
+      </header>
+      <div className="paper-summary">
+        <div><span>Ending value</span><strong>{formatMicros(lab.ending_net_liquidation_micros)}</strong></div>
+        <div><span>Fictional P&amp;L</span><strong className={profit >= 0 ? "price-up" : "price-down"}>{profit >= 0 ? "+" : ""}{formatMicros(lab.net_profit_loss_micros)}</strong></div>
+        <div><span>Accepted</span><strong>{lab.accepted_actions}</strong></div>
+        <div><span>Max drawdown</span><strong>{(lab.maximum_drawdown_basis_points / 100).toFixed(2)}%</strong></div>
+      </div>
+      <button className="button button-quiet" type="button" onClick={() => setOpen((value) => !value)}>
+        {open ? "Close day review" : "Review the day"}
+      </button>
+      {open && (
+        <div className="paper-details">
+          <section>
+            <h3>How the algorithms interact</h3>
+            <ul className="algorithm-list">
+              {lab.algorithms.map((algorithm) => (
+                <li key={algorithm.id}><span>{algorithm.role}</span><strong>{friendlyToken(algorithm.id)}</strong><p>{algorithm.objective}</p></li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h3>Latest decisions</h3>
+            {recent.length === 0 ? <p className="plain-note">No proposal crossed its configured boundary in this preview.</p> : (
+              <ol className="decision-list">
+                {recent.map((action) => (
+                  <li key={action.action_id}>
+                    <span className={action.accepted ? "decision-accepted" : "decision-rejected"}>{action.accepted ? "accepted" : "rejected"}</span>
+                    <strong>{action.side.toUpperCase()} {action.quantity} · {action.listing_id.replace("listing:FICTIONAL-", "")}</strong>
+                    <p>{action.rationale}</p>
+                    <small>{action.decision_reason}</small>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+          <section className="eod-review">
+            <h3>End-of-day review</h3>
+            <p>{lab.end_of_day.summary}</p>
+            <p className="plain-note">Reproduce with report <code>{shortFingerprint(lab.lineage.report_fingerprint)}</code></p>
+          </section>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -266,8 +353,36 @@ function feedModeLabel(mode?: MarketDashboardSnapshot["mode"]): string {
   return mode === "fictional-preview" ? "Fictional preview" : "Preparing feed";
 }
 
+function transitionLabel(status: MarketReplayPoint["transition"]["status"]): string {
+  if (status === "initial") return "Initial state";
+  if (status === "self") return "State continued";
+  if (status === "valid") return "Transition accepted";
+  return "Candidate rejected";
+}
+
+function transitionExplanation(transition: MarketReplayPoint["transition"]): string {
+  if (transition.status === "initial") return `Initialized as ${transition.candidate_state}`;
+  if (transition.status === "self") return `${transition.candidate_state} continued`;
+  if (transition.status === "valid") {
+    return `${transition.previous_state ?? "Unknown"} → ${transition.candidate_state} accepted`;
+  }
+  return `${transition.previous_state ?? "Unknown"} retained; ${transition.candidate_state} rejected`;
+}
+
 function formatQuote(value: number | null): string {
   return value === null ? "Not supplied" : `$${value.toFixed(2)}`;
+}
+
+function formatMicros(value: number): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value / 1_000_000);
+}
+
+function friendlyToken(value: string): string {
+  return value.replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function shortFingerprint(value: string): string {
+  return value.length > 20 ? `${value.slice(0, 16)}…` : value;
 }
 
 function storageSummary(replay: MarketReplayResponse): string {

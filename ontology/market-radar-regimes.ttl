@@ -33,6 +33,10 @@ rg:SessionSegmentState a owl:Class ;
     rdfs:subClassOf mr:SemanticState ;
     rdfs:label "session-segment state"@en .
 
+rg:TradingStatusState a owl:Class ;
+    rdfs:subClassOf mr:SemanticState ;
+    rdfs:label "trading-status state"@en .
+
 rg:TrendRegimeState a owl:Class ;
     rdfs:subClassOf mr:SemanticState ;
     rdfs:label "trend-regime state"@en .
@@ -60,6 +64,7 @@ rg:DataSufficiencyState a owl:Class ;
 [] a owl:AllDisjointClasses ;
     owl:members (
         rg:SessionSegmentState
+        rg:TradingStatusState
         rg:TrendRegimeState
         rg:VolatilityRegimeState
         rg:LiquidityRegimeState
@@ -76,6 +81,10 @@ rg:RegimeAssessment a owl:Class ;
 rg:SessionSegmentAssessment a owl:Class ;
     rdfs:subClassOf rg:RegimeAssessment ;
     rdfs:label "session-segment assessment"@en .
+
+rg:TradingStatusAssessment a owl:Class ;
+    rdfs:subClassOf rg:RegimeAssessment ;
+    rdfs:label "trading-status assessment"@en .
 
 rg:TrendRegimeAssessment a owl:Class ;
     rdfs:subClassOf rg:RegimeAssessment ;
@@ -560,6 +569,7 @@ rg:LearnedEmbeddingEncoding a rg:StateFeatureEncoding ; skos:prefLabel "learned 
 #################################################################
 
 rg:SessionSegmentDimension a rg:StateDimension ; skos:prefLabel "session segment"@en .
+rg:TradingStatusDimension a rg:StateDimension ; skos:prefLabel "trading status"@en .
 rg:TrendRegimeDimension a rg:StateDimension ; skos:prefLabel "trend regime"@en .
 rg:VolatilityRegimeDimension a rg:StateDimension ; skos:prefLabel "volatility regime"@en .
 rg:LiquidityRegimeDimension a rg:StateDimension ; skos:prefLabel "liquidity regime"@en .
@@ -577,6 +587,10 @@ rg:AfternoonState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegme
 rg:ClosingHourState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "closing hour"@en .
 rg:ClosingAuctionState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "closing auction"@en .
 rg:AfterHoursState a rg:SessionSegmentState ; rg:stateInDimension rg:SessionSegmentDimension ; skos:prefLabel "after-hours"@en .
+
+rg:TradingStatusUnknownState a rg:TradingStatusState ; rg:stateInDimension rg:TradingStatusDimension ; skos:prefLabel "trading status unknown"@en .
+rg:TradingRegularState a rg:TradingStatusState ; rg:stateInDimension rg:TradingStatusDimension ; skos:prefLabel "trading regular"@en .
+rg:TradingHaltedState a rg:TradingStatusState ; rg:stateInDimension rg:TradingStatusDimension ; skos:prefLabel "trading halted"@en ; skos:definition "The source status says trading is halted for the entity at the stated knowledge time; it is not inferred from an unchanged price alone."@en .
 
 rg:TrendIndeterminateState a rg:TrendRegimeState ; rg:stateInDimension rg:TrendRegimeDimension ; skos:prefLabel "trend indeterminate"@en .
 rg:BullTrendState a rg:TrendRegimeState ; rg:stateInDimension rg:TrendRegimeDimension ; skos:prefLabel "bull trend"@en ; skos:definition "Persistent positive, volatility-scaled movement with configured trend confirmation. It is descriptive, not a buy signal."@en .

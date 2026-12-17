@@ -9,5 +9,7 @@ described by immutable manifests. See
 `docs/architecture/archive-and-audit.md`.
 
 - `manifests/` contains committed schemas and fictional examples.
-- `fixtures/` contains only small, explicitly fictional replay fixtures.
+- `fixtures/` contains only small, explicitly fictional replay fixtures and
+  deterministic scenario definitions. The full-day intraday scenario is a
+  compact config; generated observations remain under ignored `generated/`.
 - `generated/` is ignored and may be used for disposable local output.

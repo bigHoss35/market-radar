@@ -337,48 +337,59 @@ fn automated_cdc_advances_durable_cursor_and_reports_storage_health() {
     assert!(read_only.run_automated_ingestion_cycle().is_err());
 
     let editable = ApiState::load_with_config_edits(&repo, &archive, true).unwrap();
-    assert_eq!(
-        editable
+    let first = editable.run_automated_ingestion_cycle().unwrap();
+    assert_eq!(first.committed_cursor, 100);
+    let available = first.available_records;
+    let mut committed = first.committed_cursor;
+    while committed < available as u64 {
+        committed = editable
             .run_automated_ingestion_cycle()
             .unwrap()
-            .committed_cursor,
-        2
-    );
-    assert_eq!(
-        editable
-            .run_automated_ingestion_cycle()
-            .unwrap()
-            .committed_cursor,
-        4
-    );
-    assert_eq!(
-        editable
-            .run_automated_ingestion_cycle()
-            .unwrap()
-            .committed_cursor,
-        5
-    );
+            .committed_cursor;
+    }
+    assert_eq!(committed, 540);
     let health = editable.route("GET", "/v1/ingestion");
     assert_eq!(health.status, 200);
     assert!(health.body.contains("\"state\":\"caught-up\""));
-    assert!(health.body.contains("\"committed\":5"));
+    assert!(health.body.contains("\"committed\":540"));
     assert!(health.body.contains("\"lag\":0"));
-    assert!(health.body.contains("\"accepted_changes\":5"));
+    assert!(health.body.contains("\"accepted_changes\":540"));
     assert!(health.body.contains("\"warm\""));
-    assert!(health.body.contains("\"objects\":5"));
+    assert!(health.body.contains("\"objects\":540"));
     assert!(health.body.contains("\"compression\":\"mrlzss-v1\""));
-    assert!(
-        health.body.contains("\"replay_packs\":3"),
-        "{}",
-        health.body
-    );
+    assert!(health.body.contains("\"replay_packs\":"), "{}", health.body);
 
     let replay = editable.route("GET", "/v1/market-replay?entity=issuer%3AASTER&limit=100");
     assert_eq!(replay.status, 200, "{}", replay.body);
     assert!(replay.body.contains("\"mode\":\"archive-replay\""));
     assert!(replay.body.contains("\"compression\":\"mrlzss-v1\""));
-    assert!(replay.body.contains("\"total_points\":5"));
-    assert_eq!(replay.body.matches("\"event_id\"").count(), 5);
+    assert!(replay.body.contains("\"total_points\":27"));
+    assert_eq!(replay.body.matches("\"event_id\"").count(), 27);
+    assert!(replay.body.contains("\"semantic_state\""));
+    assert!(replay.body.contains("\"policy_fingerprint\""));
+    assert!(
+        replay
+            .body
+            .contains("\"transition\":{\"status\":\"initial\"")
+    );
+    assert!(replay.body.contains("\"status\":\"valid\""));
+    assert!(replay.body.contains("\"status\":\"rejected\""));
+    assert!(replay.body.contains("\"transition-rejected\""));
+    assert!(replay.body.contains("Retained "));
+    let halted = editable.route("GET", "/v1/market-replay?entity=issuer%3AQUANTA&limit=100");
+    assert_eq!(halted.status, 200, "{}", halted.body);
+    assert!(halted.body.contains("\"market_status\":\"halted\""));
+    assert!(
+        halted
+            .body
+            .contains("\"semantic_state\":\"Trading halted\"")
+    );
+    assert!(
+        halted
+            .body
+            .contains("\"candidate_state\":\"Trading halted\"")
+    );
+    assert!(halted.body.contains("\"thin-liquidity\""));
     assert_eq!(
         editable
             .route("GET", "/v1/market-replay?entity=issuer%3AUNKNOWN")
@@ -390,7 +401,17 @@ fn automated_cdc_advances_durable_cursor_and_reports_storage_health() {
     assert_eq!(dashboard.status, 200, "{}", dashboard.body);
     assert!(dashboard.body.contains("\"mode\":\"spoofed-live\""));
     assert!(dashboard.body.contains("\"symbol\":\"XYZF\""));
-    assert!(dashboard.body.contains("\"bid_price\":null"));
+    assert!(dashboard.body.contains("\"symbol\":\"NMBF\""));
+    assert!(dashboard.body.contains("\"symbol\":\"HBRF\""));
+    assert!(dashboard.body.contains("\"symbol\":\"QNTF\""));
+    assert!(!dashboard.body.contains("\"bid_price\":null"));
+
+    let paper = editable.route("GET", "/v1/paper-lab");
+    assert_eq!(paper.status, 200, "{}", paper.body);
+    assert!(paper.body.contains("\"mode\":\"simulation-only\""));
+    assert!(paper.body.contains("\"broker_routing\":false"));
+    assert!(paper.body.contains("\"id\":\"do-nothing\""));
+    assert!(paper.body.contains("\"end_of_day\""));
     assert!(
         archive
             .join("runtime/checkpoints/fictional-market-stream.mrcheckpoint")

@@ -32,7 +32,10 @@ Branches share immutable inputs and create new manifests; they never rewrite a
 baseline.
 
 The current executable kernel includes a config-driven price-threshold teaching
-strategy, integer-micro currency accounting, quote-touch modeled fills, explicit
+strategy and a coordinated intraday lab. The lab combines momentum and
+mean-reversion proposal roles, a volatility-avoidance veto and a do-nothing
+baseline. All proposals still pass through the same risk coordinator. The
+kernel uses integer-micro currency accounting, quote-touch modeled fills, explicit
 risk acceptance/rejection, transaction costs, end-of-day liquidation, drawdown,
 profit/loss, return, and a do-nothing benchmark. It requires schema, ontology,
 shape, configuration, code, and event-tape fingerprints. Its types contain no
@@ -43,6 +46,12 @@ thresholds, order and position caps, transaction cost, action cap, and closeout
 behavior. Margin, shorting, options, and broker routing must all be exactly
 false; parsing fails if any is enabled. This is retrospective/local simulation,
 not prospective broker paper trading and not evidence of expected profit.
+
+`config/v2-strategy-lab.conf` contains the reviewed lookback, entry, exit,
+volatility and quantity boundaries. `/v1/paper-lab` returns every proposed
+action, risk decision, modeled fill, source-event ID and strategy/policy/config/
+code/event-tape/result fingerprint. End-of-day liquidation is explicit; an open
+position cannot silently cross a session boundary.
 
 ## Market and system realism
 

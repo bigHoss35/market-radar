@@ -110,6 +110,13 @@ uncompressed tape hash, have a SHA-256 sidecar, and reject decompression beyond
 columnar archive. Parquet/Zstandard and Brotli/gzip remain the target formats
 after their dependencies and compatibility contracts are reviewed.
 
+The intraday lab writes a global pack for deterministic whole-day restore and
+selective packs under
+`warm/replay/entity=<entity>/data_type=market-observation/knowledge_date=YYYY-MM-DD/`.
+Both forms are immutable and content addressed. Entity packs are rebuildable
+read projections for UI and later ML extraction; they never replace raw bytes,
+receipts, change envelopes or the global replay contract.
+
 ## Access boundaries
 
 - Object storage is the durable system of record for bulk artifacts.

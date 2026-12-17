@@ -46,6 +46,7 @@ class WebContractTests(unittest.TestCase):
             "/v1/intake",
             "/v1/market-dashboard",
             "/v1/market-replay",
+            "/v1/paper-lab",
         ):
             self.assertIn(route, api)
         for forbidden in ("/orders", "/broker", "/credentials", "api_key", "secret_key"):
@@ -59,6 +60,11 @@ class WebContractTests(unittest.TestCase):
         self.assertIn("Replay playhead", dashboard)
         self.assertIn("Jump to live edge", dashboard)
         self.assertIn("not exchange data", dashboard)
+        self.assertIn("Simulation only", dashboard)
+        self.assertIn("Review the day", dashboard)
+        self.assertIn("State transition", dashboard)
+        self.assertIn("Candidate rejected", dashboard)
+        self.assertIn("broker connection", dashboard)
         self.assertNotIn("Connected feed", dashboard)
 
     def test_runtime_editor_has_review_and_optimistic_concurrency(self):
