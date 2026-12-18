@@ -10,10 +10,25 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 const MAX_SECRET_BYTES: u64 = 8_192;
 const ALPACA_KEYCHAIN_SERVICE: &str = "com.market-radar.alpaca-market-data";
 const ALPACA_KEYCHAIN_ACCOUNT: &str = "alpaca-market-data";
+const KEYCHAIN_WRITE_TIMEOUT: Duration = Duration::from_secs(12);
+const KEYCHAIN_EXPECT_SCRIPT: &str = r#"
+log_user 0
+set timeout 10
+if {[gets stdin credential] < 0} { exit 64 }
+spawn /usr/bin/security add-generic-password -a alpaca-market-data -s com.market-radar.alpaca-market-data -l {Market Radar Alpaca market data} -U -w
+expect -exact {password data for new item: }
+send -- "$credential\r"
+expect -exact {retype password for new item: }
+send -- "$credential\r"
+expect eof
+set result [wait]
+exit [lindex $result 3]
+"#;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectorSecretConfig {
@@ -301,16 +316,7 @@ fn valid_alpaca_token(value: &[u8]) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
-fn write_keychain_password_confirmation<W: Write>(
-    input: &mut W,
-    encoded: &[u8],
-) -> std::io::Result<()> {
-    // `security add-generic-password -w` reads the value from stdin and asks
-    // for it a second time when it creates a new item. Supplying both lines
-    // also works for updates: any unread confirmation line remains confined to
-    // the private child-process pipe and disappears when the process exits.
-    input.write_all(encoded)?;
-    input.write_all(b"\n")?;
+fn write_keychain_password_input<W: Write>(input: &mut W, encoded: &[u8]) -> std::io::Result<()> {
     input.write_all(encoded)?;
     input.write_all(b"\n")
 }
@@ -355,18 +361,12 @@ impl MacOsKeychainVault {
         }
         let mut encoded = pair.encoded_for_keychain();
         let result = (|| {
-            let mut child = Command::new("/usr/bin/security")
-                .args([
-                    "add-generic-password",
-                    "-a",
-                    ALPACA_KEYCHAIN_ACCOUNT,
-                    "-s",
-                    ALPACA_KEYCHAIN_SERVICE,
-                    "-l",
-                    "Market Radar Alpaca market data",
-                    "-U",
-                    "-w",
-                ])
+            // `security -w` deliberately reads from a terminal instead of an
+            // ordinary pipe. macOS-bundled `expect` waits for each prompt and
+            // supplies the value through a private pseudo-terminal. The value
+            // remains absent from process arguments, files, logs, and archives.
+            let mut child = Command::new("/usr/bin/expect")
+                .args(["-c", KEYCHAIN_EXPECT_SCRIPT])
                 .stdin(Stdio::piped())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
@@ -376,12 +376,30 @@ impl MacOsKeychainVault {
                 .stdin
                 .take()
                 .ok_or_else(|| SecretError("macOS Keychain input is unavailable".to_owned()))?;
-            write_keychain_password_confirmation(&mut input, &encoded)
+            write_keychain_password_input(&mut input, &encoded)
                 .map_err(|_| SecretError("macOS Keychain write failed".to_owned()))?;
             drop(input);
-            let status = child
-                .wait()
-                .map_err(|_| SecretError("macOS Keychain write did not finish".to_owned()))?;
+            let started = Instant::now();
+            let status = loop {
+                match child.try_wait() {
+                    Ok(Some(status)) => break status,
+                    Ok(None) if started.elapsed() < KEYCHAIN_WRITE_TIMEOUT => {
+                        std::thread::sleep(Duration::from_millis(25));
+                    }
+                    Ok(None) => {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return Err(SecretError(
+                            "macOS Keychain write timed out without storing credentials".to_owned(),
+                        ));
+                    }
+                    Err(_) => {
+                        return Err(SecretError(
+                            "macOS Keychain write did not finish".to_owned(),
+                        ));
+                    }
+                }
+            };
             if !status.success() {
                 return Err(SecretError(
                     "macOS Keychain rejected the credential update".to_owned(),
@@ -693,10 +711,12 @@ mod tests {
     }
 
     #[test]
-    fn keychain_prompt_receives_a_confirmation_without_exposing_arguments() {
+    fn keychain_prompt_receives_private_input_without_exposing_arguments() {
         let mut input = Vec::new();
-        write_keychain_password_confirmation(&mut input, b"opaque-pair").unwrap();
-        assert_eq!(input, b"opaque-pair\nopaque-pair\n");
+        write_keychain_password_input(&mut input, b"opaque-pair").unwrap();
+        assert_eq!(input, b"opaque-pair\n");
+        assert!(!KEYCHAIN_EXPECT_SCRIPT.contains("opaque-pair"));
+        assert!(KEYCHAIN_EXPECT_SCRIPT.contains("set timeout 10"));
     }
 
     #[cfg(unix)]
