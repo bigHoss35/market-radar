@@ -59,6 +59,11 @@ pub trait ObjectStore: Send + Sync {
 
     fn get_object(&self, key: &Path) -> Result<Option<Vec<u8>>, DomainError>;
 
+    /// Atomically replace a small mutable catalog/index object. Immutable
+    /// evidence and snapshots must continue to use `put_immutable_object`;
+    /// this method exists only for pointers to the current immutable object.
+    fn replace_index(&self, key: &Path, bytes: &[u8]) -> Result<(), DomainError>;
+
     fn verify_stored_object(&self, object: &StoredObject) -> Result<(), DomainError>;
 }
 
@@ -270,6 +275,23 @@ impl LocalArchive {
         extension: &str,
         bytes: &[u8],
     ) -> Result<StoredObject, DomainError> {
+        self.store_raw_with_media_type(
+            received_at,
+            source_id,
+            extension,
+            "application/vnd.market-radar.fictional-source-v1",
+            bytes,
+        )
+    }
+
+    pub fn store_raw_with_media_type(
+        &self,
+        received_at: &Timestamp,
+        source_id: &str,
+        extension: &str,
+        media_type: &str,
+        bytes: &[u8],
+    ) -> Result<StoredObject, DomainError> {
         let source_id = safe_segment(source_id)?;
         let extension = safe_segment(extension)?;
         let digest = sha256_hex(bytes);
@@ -284,7 +306,7 @@ impl LocalArchive {
         self.write_immutable(&relative_path, bytes)?;
         Ok(StoredObject {
             relative_path,
-            media_type: "application/vnd.market-radar.fictional-source-v1".to_owned(),
+            media_type: media_type.to_owned(),
             byte_length: bytes.len() as u64,
             sha256: digest,
             record_count: 1,
@@ -1166,6 +1188,10 @@ impl ObjectStore for LocalArchive {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error.into()),
         }
+    }
+
+    fn replace_index(&self, key: &Path, bytes: &[u8]) -> Result<(), DomainError> {
+        self.write_replace_atomic(key, bytes)
     }
 
     fn verify_stored_object(&self, object: &StoredObject) -> Result<(), DomainError> {

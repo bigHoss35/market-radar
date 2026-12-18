@@ -133,6 +133,21 @@ test("reveals automated intake health and tier details progressively", async ({ 
   await expect(dialog.getByText(/\d+ objects · 7 day window/)).toBeVisible();
 });
 
+test("keeps the ticker universe claim-based and progressively disclosed", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Explore the market/ }).click();
+  await page.getByRole("button", { name: "Universe" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("heading", { name: "Explore what each ticker refers to" })
+  ).toBeVisible();
+  await expect(dialog.getByText(/provider claims loaded|Fictional seed universe/)).toBeVisible();
+  const firstCompany = dialog.locator(".universe-entry").first();
+  await firstCompany.locator("summary").click();
+  await expect(firstCompany.getByText("Projected security")).toBeVisible();
+  await expect(firstCompany.getByText(/not been promoted to canonical truth/i)).toBeVisible();
+});
+
 test("has no automated accessibility violations in the rendered overview", async ({
   page
 }) => {

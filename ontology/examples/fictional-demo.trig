@@ -702,6 +702,8 @@ ex:truth-surface {
         mr:providedBy ex:FictionalMarketSource ;
         mr:sourceRecordId "fictional-provider-asset-xyzf" ;
         mr:sourceUrl "https://markets.example.invalid/assets/XYZF"^^xsd:anyURI ;
+        mr:contentHash "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" ;
+        mr:receivedAt "2026-12-16T14:32:01Z"^^xsd:dateTimeStamp ;
         sm:providerAssetIdentifier "provider-fictional-xyzf" ;
         mr:isFictional true .
 

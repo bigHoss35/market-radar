@@ -45,13 +45,26 @@ for a later S3-compatible adapter. The React client polls only the data that can
 actually change and surfaces live failures instead of silently replacing them
 with fictional fallback data.
 
+The next real-data foundation is now present. `crates/connectors` contains a
+provider-neutral security-master adapter and market-message adapter. The local
+admin UI's **Universe** panel can refresh the reviewed SEC
+`company_tickers_exchange.json` destination, using a transient operator contact
+for the SEC User-Agent, then archive raw bytes and receipt before parsing. The
+result is an immutable, fingerprinted snapshot of unverified issuer/name,
+ticker and exchange claims; it is searchable and survives restart. The public
+service cannot refresh it. The Alpaca market-data adapter decodes and validates
+official trade, quote and trading-status frames with separate provider and
+receipt times, but has no network transport, credential resolution in this
+path, broker API, or order capability.
+
 ## Agreed next direction
 
 Preserve version 0.2 as a working reference and continue version 2 side by side.
 The initial ontology, guided interface, full fictional market session, semantic
 intraday state projection and local strategy lab are now implemented. Keep the
-next work focused on the private Alpaca market-data adapter, authenticated
-GitOps config promotion, an S3-compatible `ObjectStore` adapter, remaining
+next work focused on the private Alpaca WebSocket transport and supervised
+gap/reconnect path behind the completed adapter, authenticated GitOps config
+promotion, an S3-compatible `ObjectStore` adapter, remaining
 manifest/event/projection store interfaces and point-in-time ML dataset export;
 do not add GraphRAG before the
 validated graph and natural-language query allowlist are ready.

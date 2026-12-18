@@ -40,3 +40,4 @@ Current accepted milestone decisions:
 - `0002-local-immutable-archive.md`
 - `0002-bounded-local-replay-compression.md`
 - `0003-deterministic-intraday-lab.md`
+- `0004-provider-claim-adapters.md`

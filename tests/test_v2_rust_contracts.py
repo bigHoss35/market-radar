@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class RustWorkspaceContractTests(unittest.TestCase):
     def test_workspace_contains_expected_dependency_free_crates(self):
         cargo = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
-        for crate in ("domain", "ontology", "archive", "cdc", "intake", "fusion", "replay", "secrets", "simulation", "api"):
+        for crate in ("domain", "ontology", "archive", "cdc", "config", "connectors", "intake", "fusion", "replay", "secrets", "simulation", "api"):
             self.assertIn(f'"crates/{crate}"', cargo)
         lock = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
         self.assertNotIn("source =", lock)
@@ -65,6 +65,27 @@ class RustWorkspaceContractTests(unittest.TestCase):
             self.assertIn(control, intake)
         for control in ("MR-SEM-STATE-001", "MR-SEM-STATE-007"):
             self.assertIn(control, ontology)
+
+    def test_provider_adapters_preserve_claim_and_time_boundaries(self):
+        connectors = (ROOT / "crates" / "connectors" / "src" / "lib.rs").read_text(
+            encoding="utf-8"
+        )
+        for contract in (
+            "trait SecurityMasterAdapter",
+            "unverified-provider-claim",
+            "provider_timestamp_raw",
+            "received_at_utc",
+            "raw_frame_sha256",
+            "orders_permitted",
+        ):
+            self.assertIn(contract, connectors if contract != "orders_permitted" else (ROOT / "crates" / "api" / "src" / "lib.rs").read_text(encoding="utf-8"))
+        config = (ROOT / "config" / "v2-security-master.conf").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "sec.source_url=https://www.sec.gov/files/company_tickers_exchange.json",
+            config,
+        )
 
     def test_fusion_policy_is_field_specific_and_auditable(self):
         policy = (ROOT / "config" / "v2-fusion-policy.conf").read_text(encoding="utf-8")

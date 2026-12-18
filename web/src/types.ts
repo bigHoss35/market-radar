@@ -275,6 +275,59 @@ export interface MarketDashboardSnapshot {
   instruments: MarketDashboardInstrument[];
 }
 
+export interface SecurityMasterEntry {
+  claim_id: string;
+  issuer_id: string;
+  security_id: string;
+  listing_id: string;
+  symbol_assignment_id: string;
+  cik: string | null;
+  company_name: string;
+  symbol: string;
+  exchange: string;
+  truth_status: "unverified-provider-claim";
+  provider_record_id: string;
+}
+
+export interface SecurityMasterSnapshot {
+  mode: "fictional-seed" | "external-provider-claims";
+  fictional: boolean;
+  snapshot_id: string;
+  provider_id: string;
+  source_url: string;
+  source_published_at_utc: null;
+  received_at_utc: string;
+  computed_at_utc: string;
+  raw_artifact_id: string;
+  receipt_id: string;
+  truth_status: "provider-claims-not-canonical-truth";
+  counts: {
+    entries: number;
+    issuers: number;
+    exchanges: number;
+    semantic_duplicates: number;
+    returned: number;
+  };
+  entries: SecurityMasterEntry[];
+}
+
+export interface ConnectorStatus {
+  market_data: {
+    provider_id: "alpaca-market-data";
+    enabled: boolean;
+    feed: "sip" | "iex" | "delayed_sip" | "test";
+    transport_state: "disabled" | "configured-not-started";
+    channels: Array<"trade" | "quote" | "trading-status">;
+    orders_permitted: false;
+  };
+  security_master: {
+    provider_id: "sec-edgar-company-tickers-exchange";
+    enabled: boolean;
+    source_url: string;
+    refresh_interval_hours: number;
+  };
+}
+
 export interface MarketReplayPoint {
   knowledge_time_utc: string;
   source_event_time_utc: string | null;

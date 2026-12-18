@@ -1268,6 +1268,65 @@ mrs:RetentionPolicyShape
 # Security master, truth surface, intraday observations, and data products
 #################################################################
 
+mrs:ProviderAssetRecordShape
+    a sh:NodeShape ;
+    sh:targetClass sm:ProviderAssetRecord ;
+    sh:property [
+        sh:path sm:providerAssetIdentifier ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:contentHash ;
+        sh:datatype xsd:string ;
+        sh:pattern "^sha256:[0-9a-f]{64}$" ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:receivedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:SecurityMasterEntryShape
+    a sh:NodeShape ;
+    sh:targetClass sm:SecurityMasterEntry ;
+    sh:property [
+        sh:path sm:describesSecurity ;
+        sh:class mr:Security ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:class sm:ProviderAssetRecord ;
+        sh:minCount 1
+    ] .
+
+mrs:SecurityMasterSnapshotShape
+    a sh:NodeShape ;
+    sh:targetClass sm:SecurityMasterSnapshot ;
+    sh:property [
+        sh:path sm:hasMasterEntry ;
+        sh:class sm:SecurityMasterEntry ;
+        sh:minCount 1
+    ] ;
+    sh:property [
+        sh:path mr:computedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:wasDerivedFrom ;
+        sh:class sm:ProviderAssetRecord ;
+        sh:minCount 1
+    ] .
+
 mrs:SymbolAssignmentShape
     a sh:NodeShape ;
     sh:targetClass sm:SymbolAssignment ;

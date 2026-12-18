@@ -4,6 +4,7 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { IntakePanel } from "./components/IntakePanel";
 import { IngestionPanel } from "./components/IngestionPanel";
 import { MarketDashboard } from "./components/MarketDashboard";
+import { SecurityMasterPanel } from "./components/SecurityMasterPanel";
 import presentation from "./config/presentation.json";
 import {
   compactFingerprint,
@@ -40,6 +41,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [flowOpen, setFlowOpen] = useState(false);
+  const [universeOpen, setUniverseOpen] = useState(false);
   const [timeline, setTimeline] = useState<EvidenceItem[]>([]);
 
   useEffect(() => {
@@ -171,6 +173,13 @@ export default function App() {
               Replay
             </button>
           </div>
+          <button
+            className="button button-quiet"
+            type="button"
+            onClick={() => setUniverseOpen(true)}
+          >
+            Universe
+          </button>
           <button
             className="button button-quiet"
             type="button"
@@ -395,6 +404,13 @@ export default function App() {
       )}
       {flowOpen && (
         <IngestionPanel mode={bundle.mode} onClose={() => setFlowOpen(false)} />
+      )}
+      {universeOpen && (
+        <SecurityMasterPanel
+          mode={bundle.mode}
+          editable={bundle.runtimeConfig.editable}
+          onClose={() => setUniverseOpen(false)}
+        />
       )}
     </div>
   );

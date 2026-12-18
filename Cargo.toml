@@ -4,6 +4,7 @@ members = [
     "crates/archive",
     "crates/cdc",
     "crates/config",
+    "crates/connectors",
     "crates/domain",
     "crates/fusion",
     "crates/intake",

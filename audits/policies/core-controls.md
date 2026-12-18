@@ -16,3 +16,11 @@
 10. Current execution paths and examples are paper-only.
 11. Public-demo artifacts are fictional or redistribution-safe.
 12. Restore-and-replay drills reproduce declared closing fingerprints.
+13. Security-master provider rows remain claims; a ticker is never treated as a
+    permanent company or security identity.
+14. External security-master refresh stores raw bytes and a receipt before
+    parsing, uses only the reviewed fixed destination, and quarantines failures.
+15. Provider event time and server receipt time remain distinct on every live
+    market observation; original timestamp precision remains available.
+16. Market-data adapters expose no broker or order route and cannot activate
+    themselves from public UI input.

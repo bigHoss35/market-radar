@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import axe from "axe-core";
 import { describe, expect, it } from "vitest";
 import App from "./App";
@@ -140,5 +140,26 @@ describe("human-friendly progressive disclosure", () => {
     expect(screen.queryByText(/5 objects · 7 day window/)).not.toBeVisible();
     fireEvent.click(screen.getByText("Hot"));
     expect(screen.getByText(/5 objects · 7 day window/)).toBeVisible();
+  });
+
+  it("explores company, security, listing, and ticker as separate identities", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
+    await screen.findByRole("heading", { name: "Market now" });
+    fireEvent.click(screen.getByRole("button", { name: "Universe" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Explore what each ticker refers to" })
+    ).toBeInTheDocument();
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("Fictional seed universe")).toBeInTheDocument();
+    expect(dialog.getByText("associations").closest("span")).toHaveTextContent("4 associations");
+    const firstEntry = dialog.getByText("Aster Industries").closest("details");
+    expect(firstEntry).not.toBeNull();
+    fireEvent.click(dialog.getByText("Aster Industries"));
+    const entry = within(firstEntry!);
+    expect(entry.getByText("Company claim")).toBeInTheDocument();
+    expect(entry.getByText("Projected security")).toBeInTheDocument();
+    expect(entry.getByText(/not been promoted to canonical truth/i)).toBeInTheDocument();
   });
 });

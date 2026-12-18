@@ -10,6 +10,7 @@ rust-version.workspace = true
 market-radar-archive = { path = "../archive" }
 market-radar-cdc = { path = "../cdc" }
 market-radar-config = { path = "../config" }
+market-radar-connectors = { path = "../connectors" }
 market-radar-domain = { path = "../domain" }
 market-radar-fusion = { path = "../fusion" }
 market-radar-intake = { path = "../intake" }

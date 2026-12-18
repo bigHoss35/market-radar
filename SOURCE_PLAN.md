@@ -21,6 +21,24 @@ infrastructure and recovery logic. Connector credentials are resolved only
 through projected secret references; `config/v2-connectors.conf` keeps the
 connector disabled until the private deployment is ready.
 
+The provider-neutral frame adapter is implemented in `crates/connectors`. It
+currently accepts the documented Alpaca stock `t`, `q`, and `s` payloads and
+preserves feed, exchange/tape context, raw provider timestamp, normalized UTC
+time, receipt time, provider identity and raw-frame fingerprint. It deliberately
+does not open a WebSocket or resolve credentials yet. The remaining transport
+milestone is one supervised private connection with bounded subscription,
+reconnect, backfill/gap evidence and entitlement tests; it must feed the same
+receipt-first CDC path and must not introduce a broker endpoint.
+
+The first external security-master source is also implemented. The local admin
+UI can retrieve the SEC company/ticker/exchange association file from the fixed
+official URL. Raw bytes and receipt are stored before parsing, malformed input
+is quarantined, and the active fingerprinted snapshot survives restart. These
+rows are source claims only: SEC states that it does not guarantee their
+accuracy or scope, and the file is not a complete security master. Later Alpaca
+asset and licensed reference-data claims can be fused per field without erasing
+the SEC evidence.
+
 The always-on control path is now exercised end to end with a generated,
 non-resolving fictional stream. The Rust CDC supervisor uses a durable source
 cursor, rejects gaps, retries safely after a pre-checkpoint crash, preserves

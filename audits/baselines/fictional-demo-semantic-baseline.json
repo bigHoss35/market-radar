@@ -1,6 +1,6 @@
 {
-  "baseline_version": "1.4.0",
-  "created_at_utc": "2026-12-17T00:00:00Z",
+  "baseline_version": "1.5.0",
+  "created_at_utc": "2026-12-18T00:00:00Z",
   "fictional": true,
   "validator": {
     "rdflib": "7.6.0",
@@ -10,7 +10,7 @@
   },
   "artifact_sha256": {
     "ontology/market-radar-core.ttl": "95e5ca3422c57213133fbe4a619004c3865b3c44f2ef99fe9ac3285d8d18f672",
-    "ontology/market-radar-shapes.ttl": "392e6ae5365b5423ac65f4f157384f89a1792a244f5858d99fc29a4798f1e24d",
+    "ontology/market-radar-shapes.ttl": "1873ad1c565498ffacb4cc9d75e369198088479a3ed1925533cebd6516fd6a7b",
     "ontology/market-radar-ui.ttl": "9891219c52cb0f38074746809f281810a49983527b3f134bb4c351840516dc85",
     "ontology/market-radar-security-master.ttl": "f2d1671f391a5a056bf4829387e51b16b789093cf2adf09f3b45ffe90f392756",
     "ontology/market-radar-truth-surface.ttl": "11801b7a52bf15a576b8c04fe6562f4bf536a204165e599e010023d69216bdb1",
@@ -26,11 +26,11 @@
     "ontology/taxonomies/market-metadata.ttl": "1935b5acfe4bd8f849ccc53d6d3d8eebfa15ac665e12acde05db88e26a412c8c",
     "ontology/taxonomies/relationship-types.ttl": "d9a10735fd54d8af55f275d91bb642f31d71bf7ac546685c8980e6b1bd616ca1",
     "ontology/taxonomies/uncertainty-and-evidence.ttl": "17b27d220cfa97cd97baded2681efa30ef7b65175a55339dbabe78ecd4c2de62",
-    "ontology/examples/fictional-demo.trig": "7bcb052cfcc5585a302300749729d3686a22352c3447d6991a381223c9b6a928"
+    "ontology/examples/fictional-demo.trig": "29102470f17f6874d5e230d34a3eaf54bee1dea4bea56927908b3c1dd6ab6bb1"
   },
   "graph_counts": {
     "core_triples": 1620,
-    "shape_triples": 2137,
+    "shape_triples": 2182,
     "ui_triples": 257,
     "security_master_triples": 226,
     "truth_surface_triples": 120,
@@ -40,7 +40,7 @@
     "regime_triples": 712,
     "objective_triples": 347,
     "taxonomy_triples": 473,
-    "fictional_data_quads": 1868
+    "fictional_data_quads": 1870
   },
   "shacl_conforms": true,
   "query_row_counts": {

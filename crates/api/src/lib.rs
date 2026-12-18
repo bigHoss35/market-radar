@@ -7,7 +7,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, RwLock};
@@ -21,6 +21,11 @@ use market_radar_cdc::{
 };
 use market_radar_config::{
     ConfigKind, ConfigRegistry, ConfigSnapshot, fingerprint as config_fingerprint,
+};
+use market_radar_connectors::{
+    AlpacaMarketDataAdapter, MarketDataAdapter, SecCompanyTickerExchangeAdapter,
+    SecurityMasterClaim, SecurityMasterIngestion, SecurityMasterRepository, SecurityMasterSnapshot,
+    SecurityMasterSnapshotMetadata, SecurityMasterSourceConfig,
 };
 use market_radar_domain::{
     CanonicalEvent, DomainError, Fingerprints, Timestamp, encode_fields, json_escape, sha256_hex,
@@ -175,6 +180,9 @@ pub fn run_pipeline(
 ) -> Result<PipelineResult, DomainError> {
     ConnectorSecretConfig::load(&repo_root.join("config/v2-connectors.conf"))
         .map_err(|error| DomainError(error.to_string()))?;
+    SecurityMasterSourceConfig::parse(&fs::read_to_string(
+        repo_root.join("config/v2-security-master.conf"),
+    )?)?;
     let config = SliceConfig::load(repo_root)?;
     let state_machine_text = fs::read_to_string(repo_root.join("config/v2-state-machine.conf"))?;
     let fusion_policy_text = fs::read_to_string(repo_root.join("config/v2-fusion-policy.conf"))?;
@@ -533,6 +541,7 @@ pub fn build_fingerprints(repo_root: &Path) -> Result<Fingerprints, DomainError>
         "config/v2-connectors.conf",
         "config/v2-fictional-slice.conf",
         "config/v2-ingestion.conf",
+        "config/v2-security-master.conf",
         "config/v2-state-machine.conf",
         "config/v2-fusion-policy.conf",
         "config/v2-paper-simulation.conf",
@@ -899,8 +908,18 @@ pub struct ApiState {
     intake_activity: Arc<RwLock<IntakeActivity>>,
     cdc: CdcSupervisor,
     market_session: FictionalMarketSession,
+    connector_config: ConnectorSecretConfig,
+    security_master_source: SecurityMasterSourceConfig,
+    security_master_ingestion: SecurityMasterIngestion,
+    security_master: Arc<RwLock<SecurityMasterRuntime>>,
     repo_root: PathBuf,
     config_edits_enabled: bool,
+}
+
+#[derive(Debug, Clone)]
+struct SecurityMasterRuntime {
+    snapshot: SecurityMasterSnapshot,
+    fictional: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -945,6 +964,104 @@ struct IntakeActivity {
     recent: Vec<IntakeRecord>,
 }
 
+fn fictional_security_master(
+    session: &FictionalMarketSession,
+    source_url: &str,
+) -> Result<SecurityMasterSnapshot, DomainError> {
+    let timestamp = Timestamp::parse(&format!(
+        "{}T{}Z",
+        session.session_date, session.start_time_utc
+    ))?;
+    let entries = session
+        .instruments
+        .iter()
+        .map(|instrument| {
+            SecurityMasterClaim::fictional(
+                instrument.issuer_id.clone(),
+                instrument.security_id.clone(),
+                instrument.listing_id.clone(),
+                instrument.company_name.clone(),
+                instrument.symbol.clone(),
+                instrument.venue.clone(),
+                source_url.to_owned(),
+            )
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    SecurityMasterSnapshot::new(
+        SecurityMasterSnapshotMetadata {
+            provider_id: "fictional-market-session".to_owned(),
+            source_url: source_url.to_owned(),
+            received_at_utc: timestamp.clone(),
+            computed_at_utc: timestamp,
+            raw_artifact_id: format!("sha256:{}", sha256_hex(source_url.as_bytes())),
+            receipt_id: format!("sha256:{}", sha256_hex(session.session_date.as_bytes())),
+            duplicate_claim_count: 0,
+        },
+        entries,
+    )
+}
+
+fn valid_contact_email(value: &str) -> bool {
+    value.len() <= 254
+        && value.is_ascii()
+        && !value.chars().any(char::is_whitespace)
+        && value.split_once('@').is_some_and(|(local, domain)| {
+            !local.is_empty()
+                && domain.contains('.')
+                && !domain.starts_with('.')
+                && !domain.ends_with('.')
+        })
+}
+
+fn fetch_sec_security_master(
+    repo_root: &Path,
+    config: &SecurityMasterSourceConfig,
+    contact: &str,
+) -> Result<Vec<u8>, DomainError> {
+    let script = repo_root.join("scripts/fetch-sec-security-master.py");
+    if !script.is_file() {
+        return Err(DomainError(
+            "the bounded SEC fetch helper is unavailable".to_owned(),
+        ));
+    }
+    let mut child = Command::new("python3")
+        .arg(script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| DomainError("the SEC refresh helper could not start".to_owned()))?;
+    let request = format!(
+        concat!(
+            "{{\"source_url\":\"{}\",\"contact\":\"{}\",",
+            "\"timeout_seconds\":{},\"max_bytes\":{}}}"
+        ),
+        json_escape(&config.sec_source_url),
+        json_escape(contact),
+        config.timeout_seconds,
+        config.max_bytes,
+    );
+    child
+        .stdin
+        .take()
+        .ok_or_else(|| DomainError("the SEC refresh helper has no input pipe".to_owned()))?
+        .write_all(request.as_bytes())?;
+    let output = child
+        .wait_with_output()
+        .map_err(|_| DomainError("the SEC refresh helper did not complete".to_owned()))?;
+    if !output.status.success() {
+        return Err(DomainError(
+            "SEC refresh failed; no provider claims were activated".to_owned(),
+        ));
+    }
+    if output.stdout.is_empty() || output.stdout.len() > config.max_bytes {
+        return Err(DomainError(
+            "SEC refresh returned an invalid payload size".to_owned(),
+        ));
+    }
+    Ok(output.stdout)
+}
+
 impl IntakeActivity {
     fn summary_json(&self, enabled: bool, sealed_replay_events: usize) -> String {
         let recent = self
@@ -981,8 +1098,12 @@ impl ApiState {
         archive_root: &Path,
         config_edits_enabled: bool,
     ) -> Result<Self, DomainError> {
-        ConnectorSecretConfig::load(&repo_root.join("config/v2-connectors.conf"))
-            .map_err(|error| DomainError(error.to_string()))?;
+        let connector_config =
+            ConnectorSecretConfig::load(&repo_root.join("config/v2-connectors.conf"))
+                .map_err(|error| DomainError(error.to_string()))?;
+        let security_master_source = SecurityMasterSourceConfig::parse(&fs::read_to_string(
+            repo_root.join("config/v2-security-master.conf"),
+        )?)?;
         let config = SliceConfig::load(repo_root)?;
         let archive = LocalArchive::new(archive_root)?;
         let config_registry = ConfigRegistry::new(archive.root().join("runtime/config-registry"))?;
@@ -1056,6 +1177,18 @@ impl ApiState {
                 "the configured source does not define a fictional market session".to_owned(),
             )
         })?;
+        let security_master_repository = SecurityMasterRepository::new(archive.clone());
+        let security_master_runtime = match security_master_repository.load_active()? {
+            Some(snapshot) => SecurityMasterRuntime {
+                snapshot,
+                fictional: false,
+            },
+            None => SecurityMasterRuntime {
+                snapshot: fictional_security_master(&market_session, &cdc_config.source_url)?,
+                fictional: true,
+            },
+        };
+        let security_master_ingestion = SecurityMasterIngestion::new(archive.clone());
         let cdc = CdcSupervisor::new(
             cdc_config,
             archive.clone(),
@@ -1107,6 +1240,10 @@ impl ApiState {
             intake_activity: Arc::new(RwLock::new(intake_activity)),
             cdc,
             market_session,
+            connector_config,
+            security_master_source,
+            security_master_ingestion,
+            security_master: Arc::new(RwLock::new(security_master_runtime)),
             repo_root: repo_root.to_path_buf(),
             config_edits_enabled,
         })
@@ -1148,6 +1285,12 @@ impl ApiState {
         if path == "/v1/intake" {
             return self.route_intake(method, query, body);
         }
+        if path == "/v1/security-master" {
+            return self.route_security_master(method, query);
+        }
+        if path == "/v1/security-master/refresh" {
+            return self.route_security_master_refresh(method, body);
+        }
         if path == "/v1/ingestion" {
             if method != "GET" {
                 return HttpResponse::error(405, "GET is required for ingestion health");
@@ -1170,12 +1313,119 @@ impl ApiState {
                 },
             ),
             "/v1/manifest" => HttpResponse::json(200, &self.manifest_json),
+            "/v1/connectors" => self.route_connectors(),
             "/v1/market-dashboard" => self.route_market_dashboard(),
             "/v1/market-replay" => self.route_market_replay(query),
             "/v1/paper-lab" => self.route_paper_lab(),
             "/v1/state" | "/v1/explanation" | "/v1/fusion" => self.route_temporal(path, query),
             _ => HttpResponse::json(404, "{\"error\":\"not found\"}\n"),
         }
+    }
+
+    fn route_security_master(&self, method: &str, query: &str) -> HttpResponse {
+        if method != "GET" {
+            return HttpResponse::error(405, "GET is required for the security master");
+        }
+        let parameters = match parse_query(query) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(400, &error.0),
+        };
+        let search = parameters.get("q").map_or("", String::as_str);
+        if search.len() > 128 || search.chars().any(char::is_control) {
+            return HttpResponse::error(400, "security-master search is invalid");
+        }
+        let limit = match parameters.get("limit") {
+            None => 25,
+            Some(value) => match value.parse::<usize>() {
+                Ok(value) if (1..=250).contains(&value) => value,
+                _ => return HttpResponse::error(400, "limit must be between 1 and 250"),
+            },
+        };
+        match self.security_master.read() {
+            Ok(runtime) => HttpResponse::json(
+                200,
+                &runtime.snapshot.to_json(runtime.fictional, search, limit),
+            ),
+            Err(_) => HttpResponse::error(500, "security-master runtime lock is poisoned"),
+        }
+    }
+
+    fn route_security_master_refresh(&self, method: &str, body: &str) -> HttpResponse {
+        if method != "POST" {
+            return HttpResponse::error(405, "POST is required for a security-master refresh");
+        }
+        if !self.config_edits_enabled {
+            return HttpResponse::error(
+                403,
+                "security-master refresh is disabled on the public read-only service",
+            );
+        }
+        if !self.security_master_source.sec_enabled {
+            return HttpResponse::error(403, "the SEC security-master source is disabled");
+        }
+        let contact = body.trim();
+        if !valid_contact_email(contact) {
+            return HttpResponse::error(400, "a valid SEC fair-access contact email is required");
+        }
+        let bytes =
+            match fetch_sec_security_master(&self.repo_root, &self.security_master_source, contact)
+            {
+                Ok(value) => value,
+                Err(error) => return HttpResponse::error(503, &error.0),
+            };
+        let received_at_utc = match Timestamp::now_utc() {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        let outcome = match self.security_master_ingestion.ingest(
+            &SecCompanyTickerExchangeAdapter,
+            &bytes,
+            received_at_utc,
+        ) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(422, &error.0),
+        };
+        let response = outcome.snapshot.to_json(false, "", 25);
+        match self.security_master.write() {
+            Ok(mut runtime) => {
+                runtime.snapshot = outcome.snapshot;
+                runtime.fictional = false;
+            }
+            Err(_) => return HttpResponse::error(500, "security-master runtime lock is poisoned"),
+        }
+        HttpResponse::json(201, &response)
+    }
+
+    fn route_connectors(&self) -> HttpResponse {
+        let alpaca = match AlpacaMarketDataAdapter::new(&self.connector_config.alpaca_feed) {
+            Ok(value) => value.descriptor(),
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        HttpResponse::json(
+            200,
+            &format!(
+                concat!(
+                    "{{\"market_data\":{{\"provider_id\":\"{}\",",
+                    "\"enabled\":{},\"feed\":\"{}\",\"transport_state\":\"{}\",",
+                    "\"channels\":[\"trade\",\"quote\",\"trading-status\"],",
+                    "\"orders_permitted\":false}},",
+                    "\"security_master\":{{\"provider_id\":",
+                    "\"sec-edgar-company-tickers-exchange\",\"enabled\":{},",
+                    "\"source_url\":\"{}\",\"refresh_interval_hours\":{}}}}}\n"
+                ),
+                alpaca.provider_id,
+                self.connector_config.alpaca_enabled,
+                json_escape(&self.connector_config.alpaca_feed),
+                if self.connector_config.alpaca_enabled {
+                    "configured-not-started"
+                } else {
+                    "disabled"
+                },
+                self.security_master_source.sec_enabled,
+                json_escape(&self.security_master_source.sec_source_url),
+                self.security_master_source.refresh_interval_hours,
+            ),
+        )
     }
 
     fn route_intake(&self, method: &str, query: &str, body: &str) -> HttpResponse {

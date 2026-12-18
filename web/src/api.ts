@@ -20,7 +20,9 @@ import type {
   MarketDashboardSnapshot,
   MarketReplayResponse,
   PaperLabResponse,
-  RuntimeConfigResponse
+  RuntimeConfigResponse,
+  SecurityMasterSnapshot,
+  ConnectorStatus
 } from "./types";
 import {
   fictionalMarketReplay,
@@ -290,6 +292,130 @@ export async function loadPaperLab(
 ): Promise<PaperLabResponse> {
   if (forceDemo || mode === "snapshot") return fictionalPaperLab();
   return fetchJson<PaperLabResponse>("/v1/paper-lab", { signal });
+}
+
+export async function loadSecurityMaster(
+  mode: DemoBundle["mode"],
+  query = ""
+): Promise<SecurityMasterSnapshot> {
+  if (forceDemo || mode === "snapshot") return fictionalSecurityMaster(query);
+  const parameters = new URLSearchParams({ limit: "50" });
+  if (query.trim()) parameters.set("q", query.trim());
+  return fetchJson<SecurityMasterSnapshot>(`/v1/security-master?${parameters}`);
+}
+
+export async function loadConnectorStatus(
+  mode: DemoBundle["mode"]
+): Promise<ConnectorStatus> {
+  if (forceDemo || mode === "snapshot") {
+    return {
+      market_data: {
+        provider_id: "alpaca-market-data",
+        enabled: false,
+        feed: "sip",
+        transport_state: "disabled",
+        channels: ["trade", "quote", "trading-status"],
+        orders_permitted: false
+      },
+      security_master: {
+        provider_id: "sec-edgar-company-tickers-exchange",
+        enabled: true,
+        source_url: "https://www.sec.gov/files/company_tickers_exchange.json",
+        refresh_interval_hours: 24
+      }
+    };
+  }
+  return fetchJson<ConnectorStatus>("/v1/connectors");
+}
+
+export async function refreshSecurityMaster(
+  mode: DemoBundle["mode"],
+  contact: string
+): Promise<SecurityMasterSnapshot> {
+  if (forceDemo || mode === "snapshot") {
+    throw new Error("A live local API is required to refresh external provider claims.");
+  }
+  return fetchJson<SecurityMasterSnapshot>("/v1/security-master/refresh", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    body: contact
+  });
+}
+
+function fictionalSecurityMaster(query: string): SecurityMasterSnapshot {
+  const snapshot = fictionalMarketSnapshot();
+  const normalized = query.trim().toLowerCase();
+  const universe = [
+    ...snapshot.instruments,
+    {
+      ...snapshot.instruments[0]!,
+      issuer_id: "issuer:NIMBUS",
+      security_id: "security:NIMBUS-COMMON",
+      listing_id: "listing:FICTIONAL-NMBF",
+      symbol: "NMBF",
+      company_name: "Nimbus Cloudworks"
+    },
+    {
+      ...snapshot.instruments[0]!,
+      issuer_id: "issuer:HARBOR",
+      security_id: "security:HARBOR-COMMON",
+      listing_id: "listing:FICTIONAL-HBRF",
+      symbol: "HBRF",
+      company_name: "Harbor Consumer Group"
+    },
+    {
+      ...snapshot.instruments[0]!,
+      issuer_id: "issuer:QUANTA",
+      security_id: "security:QUANTA-COMMON",
+      listing_id: "listing:FICTIONAL-QNTF",
+      symbol: "QNTF",
+      company_name: "Quanta Grid Labs"
+    }
+  ];
+  const entries = universe
+    .filter(
+      (instrument) =>
+        !normalized ||
+        instrument.symbol.toLowerCase().includes(normalized) ||
+        instrument.company_name.toLowerCase().includes(normalized)
+    )
+    .map((instrument, index) => ({
+      claim_id: `sha256:${String(index + 41).repeat(64).slice(0, 64)}`,
+      issuer_id: instrument.issuer_id,
+      security_id: instrument.security_id,
+      listing_id: instrument.listing_id,
+      symbol_assignment_id: `symbol-assignment:fictional:${instrument.symbol}`,
+      cik: null,
+      company_name: instrument.company_name,
+      symbol: instrument.symbol,
+      exchange: instrument.venue,
+      truth_status: "unverified-provider-claim" as const,
+      provider_record_id: `provider-record:fictional:${instrument.symbol}`
+    }));
+  return {
+    mode: "fictional-seed",
+    fictional: true,
+    snapshot_id:
+      "sha256:2121212121212121212121212121212121212121212121212121212121212121",
+    provider_id: "fictional-market-session",
+    source_url: "https://stream.example.invalid/v1/trades",
+    source_published_at_utc: null,
+    received_at_utc: snapshot.generated_at_utc,
+    computed_at_utc: snapshot.generated_at_utc,
+    raw_artifact_id:
+      "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    receipt_id:
+      "sha256:2323232323232323232323232323232323232323232323232323232323232323",
+    truth_status: "provider-claims-not-canonical-truth",
+    counts: {
+      entries: universe.length,
+      issuers: universe.length,
+      exchanges: 1,
+      semantic_duplicates: 0,
+      returned: entries.length
+    },
+    entries
+  };
 }
 
 export async function storeFictionalObservation(

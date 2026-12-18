@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use market_radar_api::{ApiState, restore_and_verify, run_pipeline, serve};
 use market_radar_config::fingerprint as config_fingerprint;
+use market_radar_connectors::{SecCompanyTickerExchangeAdapter, SecurityMasterIngestion};
+use market_radar_domain::Timestamp;
 use market_radar_fusion::FusionPolicy;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -498,6 +500,62 @@ fn automated_cdc_advances_durable_cursor_and_reports_storage_health() {
             .accepted_changes,
         0
     );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn security_master_starts_fictional_then_loads_durable_provider_claims() {
+    let root = temporary_root("security-master-api");
+    let archive = root.join("archive");
+    let audit = root.join("audit");
+    let repo = repo_root();
+    run_pipeline(&repo, &archive, &audit).unwrap();
+
+    let initial = ApiState::load_with_config_edits(&repo, &archive, true).unwrap();
+    let universe = initial.route("GET", "/v1/security-master?limit=10");
+    assert_eq!(universe.status, 200, "{}", universe.body);
+    assert!(universe.body.contains("\"mode\":\"fictional-seed\""));
+    assert!(universe.body.contains("\"entries\":4"));
+    assert!(universe.body.contains("\"symbol\":\"XYZF\""));
+    let connectors = initial.route("GET", "/v1/connectors");
+    assert_eq!(connectors.status, 200);
+    assert!(
+        connectors
+            .body
+            .contains("\"provider_id\":\"alpaca-market-data\"")
+    );
+    assert!(connectors.body.contains("\"orders_permitted\":false"));
+    assert_eq!(
+        ApiState::load(&repo, &archive)
+            .unwrap()
+            .route_with_body("POST", "/v1/security-master/refresh", "owner@example.com")
+            .status,
+        403
+    );
+
+    let local_archive = market_radar_archive::LocalArchive::new(&archive).unwrap();
+    SecurityMasterIngestion::new(local_archive)
+        .ingest(
+            &SecCompanyTickerExchangeAdapter,
+            br#"{"data":[[320193,"Apple Inc.","AAPL","Nasdaq"],[789019,"MICROSOFT CORP","MSFT","Nasdaq"]]}"#,
+            Timestamp::parse("2026-12-18T16:00:00Z").unwrap(),
+        )
+        .unwrap();
+    let reloaded = ApiState::load_with_config_edits(&repo, &archive, true).unwrap();
+    let provider = reloaded.route("GET", "/v1/security-master?q=AAPL&limit=10");
+    assert_eq!(provider.status, 200, "{}", provider.body);
+    assert!(
+        provider
+            .body
+            .contains("\"mode\":\"external-provider-claims\"")
+    );
+    assert!(provider.body.contains("\"company_name\":\"Apple Inc.\""));
+    assert!(
+        provider
+            .body
+            .contains("\"truth_status\":\"unverified-provider-claim\"")
+    );
+    assert!(!provider.body.contains("MICROSOFT"));
     fs::remove_dir_all(root).unwrap();
 }
 

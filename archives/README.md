@@ -13,3 +13,9 @@ described by immutable manifests. See
   deterministic scenario definitions. The full-day intraday scenario is a
   compact config; generated observations remain under ignored `generated/`.
 - `generated/` is ignored and may be used for disposable local output.
+
+The local security-master path writes raw provider bytes under receipt-time
+partitions, immutable receipts and quality reports, fingerprinted snapshots
+under `security-master/`, and only a small replaceable current-snapshot index
+under `runtime/security-master/`. Provider data remains ignored operational
+state and is never committed as a demonstration fixture.

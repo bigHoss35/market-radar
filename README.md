@@ -17,6 +17,17 @@ compressed archive-backed price, quote, volume and halt observations, derives
 config-driven intraday semantic states with lineage, and presents a cash-only
 strategy simulation and end-of-day review through progressive drill-down.
 
+The **Universe** explorer operationalizes the security-master ontology. It
+keeps legal entity, security, listing and time-bounded symbol assignment as
+separate identities. A local editable service can fetch the SEC's public
+company/ticker/exchange association file from one fixed destination after the
+operator supplies the fair-access contact requested by SEC. The contact is used
+for that request only and is not stored. Raw response bytes and a receipt are
+durable before strict parsing; invalid payloads are quarantined; exact semantic
+duplicates collapse into a fingerprinted snapshot. SEC explicitly does not
+guarantee that file's accuracy or scope, so every row remains an unverified
+provider claim rather than becoming canonical truth.
+
 All committed demonstrations are fictional. Research priority, fused fields,
 semantic states, and simulations are derived research artifacts—not verified
 facts, profit forecasts, recommendations, or authorization to trade. The v2
@@ -99,6 +110,15 @@ never returned by the API, committed, logged, or stored in the archive. See
 first planned real-time market-data connector, but remains disabled until a
 private deployment, entitlement, gap-recovery tests, and projected secrets
 exist. This does not add broker or order-execution capability.
+
+`crates/connectors` also defines the provider-neutral live-market adapter
+boundary. Its Alpaca implementation currently validates the documented stock
+trade, quote and trading-status WebSocket messages, preserving the original
+nanosecond provider timestamp, normalized millisecond time, server receipt
+time, feed, exchange/tape context, provider message identity and raw-frame
+fingerprint. Network transport and authentication remain disabled; the adapter
+cannot submit orders and is exposed by `/v1/connectors` only as readiness
+metadata until the private deployment and projected secrets are ready.
 
 The first automated connector is intentionally a local, non-resolving fictional
 stream. `archives/fixtures/fictional-stream/intraday-session.mrscenario` defines
