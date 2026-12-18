@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use market_radar_api::{ApiState, restore_and_verify, run_pipeline, serve};
 use market_radar_config::fingerprint as config_fingerprint;
 use market_radar_connectors::{SecCompanyTickerExchangeAdapter, SecurityMasterIngestion};
-use market_radar_domain::Timestamp;
+use market_radar_domain::{CanonicalEvent, EventDraft, Fingerprints, ObservationKind, Timestamp};
 use market_radar_fusion::FusionPolicy;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -540,6 +540,20 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
             .body
             .contains("\"credentials_configured\":false")
     );
+    assert!(live_health.body.contains("\"gap_backfill_attempts\":0"));
+    assert!(live_health.body.contains("\"sealed_replay_events\":0"));
+    assert_eq!(
+        public
+            .route_with_body("POST", "/v1/live-market/replay/publish", "")
+            .status,
+        403
+    );
+    assert_eq!(
+        public
+            .route("GET", "/v1/live-market/replay?symbol=AAPL")
+            .status,
+        403
+    );
     assert_eq!(
         public
             .route_with_body(
@@ -572,14 +586,56 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
     );
 
     let local_archive = market_radar_archive::LocalArchive::new(&archive).unwrap();
-    SecurityMasterIngestion::new(local_archive)
+    SecurityMasterIngestion::new(local_archive.clone())
         .ingest(
             &SecCompanyTickerExchangeAdapter,
             br#"{"data":[[320193,"Apple Inc.","AAPL","Nasdaq"],[789019,"MICROSOFT CORP","MSFT","Nasdaq"]]}"#,
             Timestamp::parse("2026-12-18T16:00:00Z").unwrap(),
         )
         .unwrap();
+    let external_events = [
+        ("last_price_usd", "126.550000", 8_u64),
+        ("trade_size_shares", "2", 9_u64),
+    ]
+    .into_iter()
+    .map(|(measure, value, source_sequence)| {
+        CanonicalEvent::from_draft(
+            EventDraft {
+                kind: ObservationKind::Trade,
+                subject_id: "listing:provider-projection:alpaca:AAPL".to_owned(),
+                occurred_at_utc: Some(Timestamp::parse("2026-12-18T15:51:44.208Z").unwrap()),
+                published_at_utc: None,
+                source_sequence,
+                source_url: "https://data.alpaca.markets/v2/stocks/AAPL/trades".to_owned(),
+                measure: measure.to_owned(),
+                value: value.to_owned(),
+            },
+            format!("sha256:{}", "a".repeat(64)),
+            format!("sha256:{}", "b".repeat(64)),
+            Timestamp::parse("2026-12-18T15:51:46Z").unwrap(),
+            Fingerprints::default(),
+        )
+    })
+    .collect::<Vec<_>>();
+    local_archive
+        .write_external_entity_replay_pack(
+            "alpaca-market-data",
+            "listing:provider-projection:alpaca:AAPL",
+            "market-observation",
+            "2026-12-18",
+            &external_events,
+        )
+        .unwrap();
     let reloaded = ApiState::load_with_config_edits(&repo, &archive, true).unwrap();
+    let external_replay = reloaded.route("GET", "/v1/live-market/replay?symbol=AAPL&limit=100");
+    assert_eq!(external_replay.status, 200, "{}", external_replay.body);
+    assert!(
+        external_replay
+            .body
+            .contains("\"mode\":\"sealed-external-replay\"")
+    );
+    assert!(external_replay.body.contains("\"last_price\":126.550000"));
+    assert!(external_replay.body.contains("\"orders_permitted\":false"));
     let provider = reloaded.route("GET", "/v1/security-master?q=AAPL&limit=10");
     assert_eq!(provider.status, 200, "{}", provider.body);
     assert!(

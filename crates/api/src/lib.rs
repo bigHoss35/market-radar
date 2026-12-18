@@ -1221,6 +1221,7 @@ impl ApiState {
         let live_market = LiveMarketSupervisor::new(
             archive.clone(),
             repo_root.join("scripts/stream-alpaca-market-data.py"),
+            repo_root.join("scripts/fetch-alpaca-market-history.py"),
             fingerprints.clone(),
         );
         Ok(Self {
@@ -1312,6 +1313,12 @@ impl ApiState {
         }
         if path == "/v1/live-market/stop" {
             return self.route_live_market_stop(method);
+        }
+        if path == "/v1/live-market/replay/publish" {
+            return self.route_live_market_replay_publish(method);
+        }
+        if path == "/v1/live-market/replay" {
+            return self.route_live_market_replay(method, query);
         }
         if path == "/v1/ingestion" {
             if method != "GET" {
@@ -1580,6 +1587,183 @@ impl ApiState {
             Ok(response) => HttpResponse::json(200, &response),
             Err(error) => HttpResponse::error(500, &error.0),
         }
+    }
+
+    fn route_live_market_replay_publish(&self, method: &str) -> HttpResponse {
+        if method != "POST" {
+            return HttpResponse::error(405, "POST is required to seal an external replay");
+        }
+        if !self.config_edits_enabled {
+            return HttpResponse::error(
+                403,
+                "external replay publication is disabled on the public read-only service",
+            );
+        }
+        match self.live_market.publish_external_replay() {
+            Ok(publication) => HttpResponse::json(201, &publication.to_json()),
+            Err(error) if error.0.contains("stop the observer") => {
+                HttpResponse::error(409, &error.0)
+            }
+            Err(error) if error.0.contains("no accepted") || error.0.contains("no observed") => {
+                HttpResponse::error(422, &error.0)
+            }
+            Err(error) => HttpResponse::error(500, &error.0),
+        }
+    }
+
+    fn route_live_market_replay(&self, method: &str, query: &str) -> HttpResponse {
+        if method != "GET" {
+            return HttpResponse::error(405, "GET is required for external market replay");
+        }
+        if !self.config_edits_enabled {
+            return HttpResponse::error(
+                403,
+                "external market replay is private until redistribution policy is approved",
+            );
+        }
+        let parameters = match parse_query(query) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(400, &error.0),
+        };
+        let Some(symbol) = parameters.get("symbol") else {
+            return HttpResponse::error(400, "symbol is required");
+        };
+        if symbol.is_empty()
+            || symbol.len() > 15
+            || !symbol.bytes().all(|byte| {
+                byte.is_ascii_uppercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'-')
+            })
+        {
+            return HttpResponse::error(400, "symbol has an invalid identifier");
+        }
+        let limit = match parameters.get("limit") {
+            None => 2_000,
+            Some(value) => match value.parse::<usize>() {
+                Ok(value) if (1..=10_000).contains(&value) => value,
+                _ => return HttpResponse::error(400, "limit must be between 1 and 10000"),
+            },
+        };
+        let subject = format!("listing:provider-projection:alpaca:{symbol}");
+        let pack = match self.archive.read_latest_external_entity_replay_pack(
+            "alpaca-market-data",
+            &subject,
+            "market-observation",
+        ) {
+            Ok(Some(value)) => value,
+            Ok(None) => return HttpResponse::error(404, "no sealed replay exists for this symbol"),
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        let mut grouped = BTreeMap::<(Timestamp, u64), Vec<&CanonicalEvent>>::new();
+        for event in &pack.events {
+            let at = event
+                .occurred_at_utc
+                .clone()
+                .unwrap_or_else(|| event.first_seen_at_utc.clone());
+            grouped
+                .entry((at, event.source_sequence / 8))
+                .or_default()
+                .push(event);
+        }
+        let mut last_price = None::<String>;
+        let mut bid_price = None::<String>;
+        let mut ask_price = None::<String>;
+        let mut trade_size = None::<String>;
+        let mut bid_size = None::<String>;
+        let mut ask_size = None::<String>;
+        let mut market_status = None::<String>;
+        let mut points = Vec::new();
+        for ((event_time, sequence), events) in grouped {
+            for event in &events {
+                match event.measure.as_str() {
+                    "last_price_usd" => last_price = Some(event.value.clone()),
+                    "bid_price_usd" => bid_price = Some(event.value.clone()),
+                    "ask_price_usd" => ask_price = Some(event.value.clone()),
+                    "trade_size_shares" => trade_size = Some(event.value.clone()),
+                    "bid_size_round_lots" => bid_size = Some(event.value.clone()),
+                    "ask_size_round_lots" => ask_size = Some(event.value.clone()),
+                    "market_status" => market_status = Some(event.value.clone()),
+                    _ => {}
+                }
+            }
+            let knowledge_time = events
+                .iter()
+                .map(|event| &event.first_seen_at_utc)
+                .max()
+                .unwrap_or(&event_time);
+            let received_at = events
+                .iter()
+                .map(|event| &event.received_at_utc)
+                .max()
+                .unwrap_or(&event_time);
+            let source_url = events.first().map_or("", |event| event.source_url.as_str());
+            let receipt_id = events
+                .iter()
+                .flat_map(|event| event.receipt_ids.iter())
+                .next()
+                .map_or("", String::as_str);
+            let event_ids = events
+                .iter()
+                .map(|event| format!("\"{}\"", event.event_id))
+                .collect::<Vec<_>>()
+                .join(",");
+            points.push(format!(
+                concat!(
+                    "{{\"event_time_utc\":\"{}\",\"knowledge_time_utc\":\"{}\",",
+                    "\"received_at_utc\":\"{}\",\"sequence\":{},",
+                    "\"last_price\":{},\"bid_price\":{},\"ask_price\":{},",
+                    "\"trade_size\":{},\"bid_size\":{},\"ask_size\":{},",
+                    "\"market_status\":{},\"source_url\":\"{}\",",
+                    "\"receipt_id\":\"{}\",\"event_ids\":[{}],",
+                    "\"semantic_state\":\"unclassified-source-observation\",",
+                    "\"truth_status\":\"external-source-observation\"}}"
+                ),
+                event_time,
+                knowledge_time,
+                received_at,
+                sequence,
+                json_numeric_option(last_price.as_deref()),
+                json_numeric_option(bid_price.as_deref()),
+                json_numeric_option(ask_price.as_deref()),
+                json_numeric_option(trade_size.as_deref()),
+                json_numeric_option(bid_size.as_deref()),
+                json_numeric_option(ask_size.as_deref()),
+                market_status.as_ref().map_or_else(
+                    || "null".to_owned(),
+                    |value| format!("\"{}\"", json_escape(value))
+                ),
+                json_escape(source_url),
+                receipt_id,
+                event_ids,
+            ));
+        }
+        let total_points = points.len();
+        let points = projection_indices(points.len(), limit)
+            .into_iter()
+            .map(|index| points[index].clone())
+            .collect::<Vec<_>>()
+            .join(",");
+        HttpResponse::json(
+            200,
+            &format!(
+                concat!(
+                    "{{\"mode\":\"sealed-external-replay\",\"fictional\":false,",
+                    "\"provider_id\":\"alpaca-market-data\",\"symbol\":\"{}\",",
+                    "\"subject_id\":\"{}\",\"total_points\":{},\"points\":[{}],",
+                    "\"storage\":{{\"compression\":\"mrlzss-v1\",",
+                    "\"compressed_bytes\":{},\"uncompressed_bytes\":{},",
+                    "\"content_fingerprint\":\"sha256:{}\"}},",
+                    "\"truth_status\":\"sealed-external-source-observations-not-canonical-truth\",",
+                    "\"orders_permitted\":false}}\n"
+                ),
+                symbol,
+                subject,
+                total_points,
+                points,
+                pack.object.byte_length,
+                pack.uncompressed_byte_length,
+                pack.content_sha256,
+            ),
+        )
     }
 
     fn route_intake(&self, method: &str, query: &str, body: &str) -> HttpResponse {
@@ -2528,6 +2712,16 @@ fn micros_as_decimal(value: u64) -> String {
 
 fn optional_money_json(value: Option<u64>) -> String {
     value.map_or_else(|| "null".to_owned(), micros_as_decimal)
+}
+
+fn json_numeric_option(value: Option<&str>) -> String {
+    value.map_or_else(
+        || "null".to_owned(),
+        |number| match number.parse::<f64>() {
+            Ok(parsed) if parsed.is_finite() => number.to_owned(),
+            _ => "null".to_owned(),
+        },
+    )
 }
 
 fn paper_lab_json(report: &PaperSimulationReport) -> String {

@@ -61,17 +61,21 @@ stores an atomic credential pair in macOS Keychain, launches a fixed-host
 standard-library WebSocket helper over private pipes, supervises a bounded
 watchlist, writes raw bytes and receipts before parsing, quarantines invalid
 frames, emits nonfictional hot/warm CDC, and preserves every reconnect as a gap
-marker. The public service cannot configure or start it. No broker API or order
-capability exists.
+marker. Reconnects now trigger capped fixed-host historical trade/quote
+recovery; every page and provider denial is receipted before Rust adapter interpretation.
+Once stopped, a human can explicitly publish the accepted observations to a
+separate compressed external replay and inspect it with a playhead. No external
+replay is canonical truth, and the public service cannot configure, start, or
+publish it. No broker API or order capability exists.
 
 ## Agreed next direction
 
 Preserve version 0.2 as a working reference and continue version 2 side by side.
 The initial ontology, guided interface, full fictional market session, semantic
 intraday state projection and local strategy lab are now implemented. Keep the
-next work focused on entitlement-aware historical gap reconciliation, mapping
-provider symbols to reviewed security-master listings, sealed compressed
-external replay-pack publication, authenticated GitOps config promotion, an
+next work focused on exercising entitlement-aware recovery with the owner's
+account, mapping provider symbols to reviewed security-master listings,
+scheduled reviewed replay publication, authenticated GitOps config promotion, an
 S3-compatible `ObjectStore` adapter, remaining
 manifest/event/projection store interfaces and point-in-time ML dataset export;
 do not add GraphRAG before the

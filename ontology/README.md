@@ -20,7 +20,8 @@ trade. The current operational model contains paper execution only.
 - `market-radar-truth-surface.ttl` — provisional field projections, candidate
   claims, arbitration decisions, disagreement, and immutable snapshots.
 - `market-radar-intraday.ttl` — feeds, sessions, quote context, sequences,
-  corrections, halts, freshness, spread, liquidity, and volatility states.
+  corrections, halts, bounded gap-recovery activities, sealed external replay
+  publications, freshness, spread, liquidity, and volatility states.
 - `market-radar-data-products.ttl` — rebuildable raw, canonical, UI, ML, and
   replay products with target encoding, compression, and UTC partition profiles.
 - `market-radar-paper-simulation.ttl` — broker-isolated fake-cash accounts,

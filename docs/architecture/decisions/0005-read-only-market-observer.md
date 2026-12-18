@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-18
 - Owners: Market Radar
-- Supersedes / superseded by: none
+- Supersedes / superseded by: gap handling extended by ADR-0006
 - Affected fingerprints: connector source, transport helper, live configuration, raw frame, receipt, quality report, CDC envelope
 
 ## Context and forces

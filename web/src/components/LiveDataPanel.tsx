@@ -1,13 +1,20 @@
 import { FormEvent, useEffect, useState } from "react";
 import {
   forgetAlpacaMarketCredentials,
+  loadExternalMarketReplay,
   loadLiveMarket,
+  publishLiveMarketReplay,
   startLiveMarket,
   stopLiveMarket,
   storeAlpacaMarketCredentials
 } from "../api";
 import { compactFingerprint, formatUtcTime } from "../format";
-import type { DemoBundle, LiveMarketHealth, LiveMarketObservation } from "../types";
+import type {
+  DemoBundle,
+  ExternalMarketReplay,
+  LiveMarketHealth,
+  LiveMarketObservation
+} from "../types";
 
 interface LiveDataPanelProps {
   mode: DemoBundle["mode"];
@@ -25,6 +32,10 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
   const [symbols, setSymbols] = useState("AAPL, MSFT, SPY");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [replay, setReplay] = useState<ExternalMarketReplay | null>(null);
+  const [playhead, setPlayhead] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [replaySymbol, setReplaySymbol] = useState("AAPL");
 
   useEffect(() => {
     let active = true;
@@ -54,6 +65,20 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
       window.clearInterval(timer);
     };
   }, [mode]);
+
+  useEffect(() => {
+    if (!playing || !replay || replay.points.length < 2) return;
+    const timer = window.setInterval(() => {
+      setPlayhead((current) => {
+        if (current >= replay.points.length - 1) {
+          setPlaying(false);
+          return current;
+        }
+        return current + 1;
+      });
+    }, 650);
+    return () => window.clearInterval(timer);
+  }, [playing, replay]);
 
   async function saveCredentials(event: FormEvent) {
     event.preventDefault();
@@ -108,6 +133,42 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
     setError("");
     try {
       setHealth(await forgetAlpacaMarketCredentials(mode));
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sealReplay() {
+    const symbol = health?.symbols[0];
+    if (!symbol) return;
+    setBusy(true);
+    setError("");
+    try {
+      await publishLiveMarketReplay(mode);
+      const next = await loadExternalMarketReplay(mode, symbol);
+      setReplay(next);
+      setReplaySymbol(symbol);
+      setPlayhead(Math.max(0, next.points.length - 1));
+      setPlaying(false);
+      setHealth(await loadLiveMarket(mode));
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function chooseReplaySymbol(symbol: string) {
+    setBusy(true);
+    setError("");
+    try {
+      const next = await loadExternalMarketReplay(mode, symbol);
+      setReplay(next);
+      setReplaySymbol(symbol);
+      setPlayhead(Math.max(0, next.points.length - 1));
+      setPlaying(false);
     } catch (caught) {
       setError(message(caught));
     } finally {
@@ -265,6 +326,58 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
                 </section>
               )}
 
+              {editable && !health.running && health.canonical_events_written > 0 && (
+                <section className="live-setup" aria-labelledby="external-replay-title">
+                  <p className="step-label">Step 3</p>
+                  <h3 id="external-replay-title">Seal what you observed</h3>
+                  <p>
+                    Publish a compressed, immutable snapshot only when you are ready to replay it.
+                    This stays separate from the fictional teaching tape.
+                  </p>
+                  <button className="button button-primary" type="button" onClick={sealReplay} disabled={busy}>
+                    {busy ? "Sealing replay…" : "Seal replay snapshot"}
+                  </button>
+                </section>
+              )}
+
+              {editable && !health.running && (
+                <details className="technical-details flow-details">
+                  <summary>Open a stored external replay</summary>
+                  <div className="live-setup stored-replay-picker">
+                    <label htmlFor="stored-replay-symbol">Ticker symbol</label>
+                    <input
+                      id="stored-replay-symbol"
+                      value={replaySymbol}
+                      onChange={(event) => setReplaySymbol(event.target.value.toUpperCase())}
+                      maxLength={15}
+                      spellCheck={false}
+                    />
+                    <button
+                      className="button button-quiet"
+                      type="button"
+                      disabled={busy || replaySymbol.length === 0}
+                      onClick={() => void chooseReplaySymbol(replaySymbol)}
+                    >
+                      Open replay
+                    </button>
+                    <small>Private local archive only. Public redistribution remains disabled.</small>
+                  </div>
+                </details>
+              )}
+
+              {replay && replay.points.length > 0 && (
+                <ExternalReplayConsole
+                  replay={replay}
+                  playhead={playhead}
+                  playing={playing}
+                  symbols={health.symbols}
+                  busy={busy}
+                  onChooseSymbol={chooseReplaySymbol}
+                  onPlayhead={setPlayhead}
+                  onPlaying={setPlaying}
+                />
+              )}
+
               <details className="technical-details flow-details">
                 <summary>Show storage and recovery evidence</summary>
                 <dl className="detail-list">
@@ -274,11 +387,16 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
                   <div><dt>Receipt</dt><dd><code>{health.last_receipt_id ? compactFingerprint(health.last_receipt_id) : "None"}</code></dd></div>
                   <div><dt>Configuration</dt><dd><code>{health.configuration_fingerprint ? compactFingerprint(health.configuration_fingerprint) : "Not activated"}</code></dd></div>
                   <div><dt>Reconnects</dt><dd>{health.reconnects}</dd></div>
+                  <div><dt>Gap recovery</dt><dd>{health.last_gap_status ?? "No recovery attempted"}</dd></div>
+                  <div><dt>Recovery caps</dt><dd>{health.gap_backfill_config ? `${health.gap_backfill_config.max_symbols} symbols · ${health.gap_backfill_config.max_pages_per_kind} pages/type · ${health.gap_backfill_config.page_limit} rows/page` : "Not activated"}</dd></div>
+                  <div><dt>Pages receipted</dt><dd>{health.gap_backfill_pages}</dd></div>
+                  <div><dt>Recovered observations</dt><dd>{health.gap_backfill_observations}</dd></div>
+                  <div><dt>Sealed replay events</dt><dd>{health.sealed_replay_events}</dd></div>
                   <div><dt>Semantic duplicates</dt><dd>{health.semantic_duplicates}</dd></div>
                   <div><dt>CDC events</dt><dd>{health.canonical_events_written.toLocaleString()}</dd></div>
                 </dl>
                 <p className="plain-note">
-                  Original frames and receipts are immutable. Valid observations also enter UTC-partitioned hot and warm CDC storage. Every reconnect leaves a gap marker; no missing interval is silently filled.
+                  Original frames and receipts are immutable. Valid observations also enter UTC-partitioned hot and warm CDC storage. Every reconnect leaves a gap marker and bounded recovery result; an unresolved or capped interval stays visibly unresolved.
                 </p>
               </details>
             </>
@@ -290,6 +408,81 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
         </div>
       </section>
     </div>
+  );
+}
+
+interface ExternalReplayConsoleProps {
+  replay: ExternalMarketReplay;
+  playhead: number;
+  playing: boolean;
+  symbols: string[];
+  busy: boolean;
+  onChooseSymbol: (symbol: string) => void;
+  onPlayhead: (value: number) => void;
+  onPlaying: (value: boolean) => void;
+}
+
+function ExternalReplayConsole({
+  replay,
+  playhead,
+  playing,
+  symbols,
+  busy,
+  onChooseSymbol,
+  onPlayhead,
+  onPlaying
+}: ExternalReplayConsoleProps) {
+  const point = replay.points[playhead] ?? replay.points[replay.points.length - 1]!;
+  const last = replay.points.length - 1;
+  return (
+    <section className="replay-console external-replay-console" aria-labelledby="external-playhead-title">
+      <div className="replay-heading">
+        <div>
+          <p className="step-label">Sealed external replay</p>
+          <h3 id="external-playhead-title">Rewind the accepted observations</h3>
+        </div>
+        <select
+          aria-label="Replay ticker"
+          value={replay.symbol}
+          disabled={busy}
+          onChange={(event) => void onChooseSymbol(event.target.value)}
+        >
+          {symbols.map((symbol) => <option key={symbol}>{symbol}</option>)}
+        </select>
+      </div>
+      <div className="external-replay-price">
+        <strong>{point.last_price === null ? "No trade yet" : money(point.last_price * 1_000_000)}</strong>
+        <span>{formatUtcTime(point.event_time_utc)} provider time</span>
+      </div>
+      <input
+        className="replay-slider"
+        type="range"
+        min={0}
+        max={last}
+        value={playhead}
+        aria-label="External replay position"
+        onChange={(event) => {
+          onPlaying(false);
+          onPlayhead(Number(event.target.value));
+        }}
+      />
+      <div className="replay-controls">
+        <button type="button" disabled={playhead === 0} onClick={() => { onPlaying(false); onPlayhead(0); }}>First</button>
+        <button type="button" disabled={playhead === 0} onClick={() => { onPlaying(false); onPlayhead(Math.max(0, playhead - 1)); }}>Back</button>
+        <button className="replay-play" type="button" onClick={() => onPlaying(!playing)}>{playing ? "Pause" : "Play"}</button>
+        <button type="button" disabled={playhead === last} onClick={() => { onPlaying(false); onPlayhead(Math.min(last, playhead + 1)); }}>Next</button>
+        <button type="button" disabled={playhead === last} onClick={() => { onPlaying(false); onPlayhead(last); }}>Latest</button>
+      </div>
+      <div className="replay-facts">
+        <span><small>Position</small>{playhead + 1} of {replay.total_points}</span>
+        <span><small>Bid</small>{point.bid_price === null ? "—" : money(point.bid_price * 1_000_000)}</span>
+        <span><small>Ask</small>{point.ask_price === null ? "—" : money(point.ask_price * 1_000_000)}</span>
+        <span><small>Storage</small>{replay.storage.compression}</span>
+      </div>
+      <p className="replay-storage-note">
+        External provider observations, not canonical truth or a recommendation. Semantic market state remains deliberately unclassified.
+      </p>
+    </section>
   );
 }
 

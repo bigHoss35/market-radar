@@ -10,6 +10,8 @@ import type {
   ConfigValidationResponse,
   DemoBundle,
   DisclosureLevel,
+  ExternalMarketReplay,
+  ExternalReplayPublication,
   ExplanationResponse,
   FusionResponse,
   IntakeDraft,
@@ -387,6 +389,10 @@ export async function startLiveMarket(
     `symbols=${symbols.join(",")}`,
     "timeout_seconds=15",
     "max_reconnect_attempts=5",
+    "gap_backfill_enabled=true",
+    "gap_backfill_page_limit=1000",
+    "gap_backfill_max_pages=4",
+    "gap_backfill_max_symbols=5",
     ""
   ].join("\n");
   return fetchJson<LiveMarketHealth>("/v1/live-market/start", {
@@ -407,6 +413,30 @@ export async function stopLiveMarket(
   });
 }
 
+export async function publishLiveMarketReplay(
+  mode: DemoBundle["mode"]
+): Promise<ExternalReplayPublication> {
+  if (forceDemo || mode === "snapshot") {
+    throw new Error("A private local service is required to seal external replay data.");
+  }
+  return fetchJson<ExternalReplayPublication>("/v1/live-market/replay/publish", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    body: ""
+  });
+}
+
+export async function loadExternalMarketReplay(
+  mode: DemoBundle["mode"],
+  symbol: string
+): Promise<ExternalMarketReplay> {
+  if (forceDemo || mode === "snapshot") {
+    throw new Error("A private local service is required to read external replay data.");
+  }
+  const query = new URLSearchParams({ symbol, limit: "2000" });
+  return fetchJson<ExternalMarketReplay>(`/v1/live-market/replay?${query}`);
+}
+
 function previewLiveMarket(): LiveMarketHealth {
   return {
     provider_id: "alpaca-market-data",
@@ -417,10 +447,19 @@ function previewLiveMarket(): LiveMarketHealth {
     feed: null,
     symbols: [],
     configuration_fingerprint: null,
+    gap_backfill_config: null,
     started_at_utc: null,
     connection_attempts: 0,
     reconnects: 0,
     gap_markers: 0,
+    gap_backfill_attempts: 0,
+    gap_backfill_succeeded: 0,
+    gap_backfill_failed: 0,
+    gap_backfill_pages: 0,
+    gap_backfill_observations: 0,
+    gap_backfill_events: 0,
+    replay_publications: 0,
+    sealed_replay_events: 0,
     frames_received: 0,
     observations_received: 0,
     semantic_duplicates: 0,
@@ -430,6 +469,11 @@ function previewLiveMarket(): LiveMarketHealth {
     last_receipt_id: null,
     last_provider_at_utc: null,
     last_received_at_utc: null,
+    last_gap_id: null,
+    last_gap_status: null,
+    last_gap_reconciled_at_utc: null,
+    last_replay_fingerprint: null,
+    last_replay_published_at_utc: null,
     last_error: null,
     orders_permitted: false,
     truth_status: "external-source-observations-not-canonical-truth",

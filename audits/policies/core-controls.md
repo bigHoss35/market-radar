@@ -34,3 +34,10 @@
 20. A live observer activation is bounded to 1-30 explicit symbols and a
     reviewed feed, timeout and reconnect limit; it cannot use a wildcard ticker
     subscription or an arbitrary host.
+21. Historical recovery uses only the reviewed market-data host and explicit
+    interval, feed, symbol, page, byte and timeout caps. Every HTTP result is
+    stored and receipted before adapter parsing; denial and truncation are not
+    success.
+22. External replay publication is explicit, immutable and namespaced away from
+    the fictional replay. Semantic deduplication retains all delivery receipts
+    and never upgrades a provider observation into canonical truth.

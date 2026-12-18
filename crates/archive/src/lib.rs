@@ -683,6 +683,39 @@ impl LocalArchive {
         self.write_replay_pack_at(root, knowledge_date, events)
     }
 
+    /// Publish a sealed replay made only from an external provider's accepted
+    /// observations. External packs are deliberately namespaced away from the
+    /// fictional reference tape so neither catalog can shadow the other.
+    pub fn write_external_replay_pack(
+        &self,
+        provider_id: &str,
+        knowledge_date: &str,
+        events: &[CanonicalEvent],
+    ) -> Result<ReplayPack, DomainError> {
+        let root = PathBuf::from(format!(
+            "warm/replay-external/provider={}",
+            safe_segment(provider_id)?
+        ));
+        self.write_replay_pack_at(root, knowledge_date, events)
+    }
+
+    pub fn write_external_entity_replay_pack(
+        &self,
+        provider_id: &str,
+        entity_id: &str,
+        data_type: &str,
+        knowledge_date: &str,
+        events: &[CanonicalEvent],
+    ) -> Result<ReplayPack, DomainError> {
+        let root = PathBuf::from(format!(
+            "warm/replay-external/provider={}/entity={}/data_type={}",
+            safe_segment(provider_id)?,
+            partition_segment(entity_id)?,
+            safe_segment(data_type)?
+        ));
+        self.write_replay_pack_at(root, knowledge_date, events)
+    }
+
     fn write_replay_pack_at(
         &self,
         root: PathBuf,
@@ -754,6 +787,36 @@ impl LocalArchive {
     ) -> Result<Option<String>, DomainError> {
         let root = self.root.join(format!(
             "warm/replay/entity={}/data_type={}",
+            partition_segment(entity_id)?,
+            safe_segment(data_type)?
+        ));
+        self.latest_replay_content_fingerprint_at(root, false)
+    }
+
+    pub fn read_latest_external_entity_replay_pack(
+        &self,
+        provider_id: &str,
+        entity_id: &str,
+        data_type: &str,
+    ) -> Result<Option<ReplayPack>, DomainError> {
+        let root = self.root.join(format!(
+            "warm/replay-external/provider={}/entity={}/data_type={}",
+            safe_segment(provider_id)?,
+            partition_segment(entity_id)?,
+            safe_segment(data_type)?
+        ));
+        self.read_latest_replay_pack_at(root, false)
+    }
+
+    pub fn latest_external_entity_replay_content_fingerprint(
+        &self,
+        provider_id: &str,
+        entity_id: &str,
+        data_type: &str,
+    ) -> Result<Option<String>, DomainError> {
+        let root = self.root.join(format!(
+            "warm/replay-external/provider={}/entity={}/data_type={}",
+            safe_segment(provider_id)?,
             partition_segment(entity_id)?,
             safe_segment(data_type)?
         ));

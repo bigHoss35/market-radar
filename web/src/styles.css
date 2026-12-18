@@ -1732,6 +1732,11 @@ select {
 .replay-facts span { color: #315b5a; font-size: 0.76rem; font-weight: 750; }
 .replay-facts small { display: block; margin-bottom: 0.15rem; color: #738987; font-size: 0.65rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; }
 .replay-storage-note { margin: 0.75rem 0 0; color: #718684; font-size: 0.7rem; }
+.external-replay-console { margin-block: 1.25rem; background: #f5fbf9; }
+.external-replay-console select { min-width: 7rem; border: 1px solid #c7d9d5; border-radius: 999px; padding: 0.5rem 0.75rem; background: white; color: #315b5a; font-weight: 750; }
+.external-replay-price { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-top: 1rem; }
+.external-replay-price strong { color: var(--teal-dark); font-size: clamp(1.6rem, 5vw, 2.4rem); }
+.external-replay-price span { color: #718684; font-size: 0.72rem; }
 
 .quote-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin-top: 1rem; border-radius: 1rem; background: #dae6e2; overflow: hidden; }
 .quote-row > div { padding: 0.85rem 1rem; background: #f7faf8; }

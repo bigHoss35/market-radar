@@ -29,9 +29,15 @@ fingerprint. A supervised fixed-host WebSocket helper authenticates over a
 private pipe, subscribes to 1-30 explicit symbols, and feeds the receipt-first
 CDC path. Local credentials are one atomic macOS Keychain item; hosted
 credentials remain projected files. Invalid frames quarantine and reconnects
-create immutable unresolved gap markers. The next connector milestone is
-entitlement-aware historical backfill and sealed replay-pack publication, not a
-broker endpoint.
+create immutable gap markers. A bounded fixed-host historical helper now
+retrieves trades and quotes for the explicit watchlist after reconnect, and the
+Rust parent receipts each page before validation. Provider 401, 403 and 429
+responses, truncation, and symbol caps remain visible recovery outcomes. A
+separate human action seals accepted observations into compressed external
+replay packs and a UI playhead; the fictional replay is untouched. The next
+connector milestone is provider-symbol arbitration against the reviewed
+security master and prospective recovery testing with the owner's entitlement,
+not a broker endpoint.
 
 The first external security-master source is also implemented. The local admin
 UI can retrieve the SEC company/ticker/exchange association file from the fixed
@@ -53,6 +59,9 @@ semantics.
 
 Official references:
 - https://docs.alpaca.markets/us/docs/paper-trading
+- https://docs.alpaca.markets/us/reference/stocktradesingle-1
+- https://docs.alpaca.markets/us/reference/stockquotesingle-1
+- https://docs.alpaca.markets/us/docs/market-data-faq
 - https://docs.alpaca.markets/us/docs/streaming-market-data
 - https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data
 - https://docs.alpaca.markets/us/reference/stocksnapshots-1

@@ -1021,18 +1021,10 @@ impl AlpacaMarketDataAdapter {
         validate_symbol(symbol)?;
         let provider_timestamp_raw = value.required_string("t")?;
         let provider_timestamp_utc = normalize_provider_timestamp(provider_timestamp_raw)?;
-        let provider_message_id = match kind {
-            MarketDataKind::Trade => value.required_u64("i")?.to_string(),
-            MarketDataKind::Quote | MarketDataKind::TradingStatus => format!(
-                "sha256:{}",
-                sha256_hex(&encode_fields(&[
-                    &self.feed,
-                    kind.token(),
-                    symbol,
-                    provider_timestamp_raw,
-                    raw_frame_sha256,
-                ]))
-            ),
+        let trade_message_id = if kind == MarketDataKind::Trade {
+            Some(value.required_u64("i")?.to_string())
+        } else {
+            None
         };
         let price_micros = optional_decimal_micros(value, "p")?;
         let bid_price_micros = optional_decimal_micros(value, "bp")?;
@@ -1088,6 +1080,24 @@ impl AlpacaMarketDataAdapter {
         let reason_message = value.optional_string("rm")?.map(str::to_owned);
         let tape = value.optional_string("z")?.map(str::to_owned);
         let conditions = value.optional_string_array("c")?;
+        let provider_message_id = trade_message_id.unwrap_or_else(|| {
+            format!(
+                "sha256:{}",
+                sha256_hex(&encode_fields(&[
+                    &self.feed,
+                    kind.token(),
+                    symbol,
+                    provider_timestamp_raw,
+                    &option_i64_json(price_micros),
+                    &option_i64_json(bid_price_micros),
+                    &option_i64_json(ask_price_micros),
+                    &option_u64_json(size),
+                    &option_u64_json(bid_size),
+                    &option_u64_json(ask_size),
+                    status_code.as_deref().unwrap_or(""),
+                ]))
+            )
+        });
         let identity = encode_fields(&[
             "alpaca-market-data",
             &self.feed,
@@ -1095,7 +1105,6 @@ impl AlpacaMarketDataAdapter {
             symbol,
             provider_timestamp_raw,
             &provider_message_id,
-            raw_frame_sha256,
         ]);
         Ok(Some(MarketDataObservation {
             observation_id: format!("sha256:{}", sha256_hex(&identity)),
@@ -1172,10 +1181,78 @@ impl MarketDataAdapter for AlpacaMarketDataAdapter {
     }
 }
 
+impl AlpacaMarketDataAdapter {
+    /// Decode one exact historical-response page after the caller has stored
+    /// and receipted its bytes. Alpaca's single-symbol historical schema omits
+    /// the live stream's `T` and `S` fields, so they are restored only in the
+    /// in-memory parse tree before the shared semantic validator runs.
+    pub fn decode_historical_page(
+        &self,
+        bytes: &[u8],
+        kind: &str,
+        symbol: &str,
+        received_at_utc: &Timestamp,
+    ) -> Result<Vec<MarketDataObservation>, DomainError> {
+        if bytes.is_empty() || bytes.len() > 4 * 1024 * 1024 {
+            return Err(DomainError(
+                "historical market-data page is outside reviewed byte bounds".to_owned(),
+            ));
+        }
+        validate_symbol(symbol)?;
+        let message_type = match kind {
+            "trades" => "t",
+            "quotes" => "q",
+            _ => {
+                return Err(DomainError(
+                    "historical market-data kind is unsupported".to_owned(),
+                ));
+            }
+        };
+        let root = JsonParser::parse(bytes)?;
+        if let Some(response_symbol) = root.optional_string("symbol")?
+            && response_symbol != symbol
+        {
+            return Err(DomainError(
+                "historical response symbol does not match the request".to_owned(),
+            ));
+        }
+        let rows = root
+            .object_value(kind)?
+            .as_array()
+            .ok_or_else(|| DomainError(format!("historical {kind} must be an array")))?;
+        if rows.len() > 10_000 {
+            return Err(DomainError(
+                "historical page exceeds the reviewed message cap".to_owned(),
+            ));
+        }
+        let raw_frame_sha256 = format!("sha256:{}", sha256_hex(bytes));
+        let mut observations = Vec::with_capacity(rows.len());
+        for row in rows {
+            let JsonValue::Object(mut object) = row.clone() else {
+                return Err(DomainError(
+                    "historical market-data row must be an object".to_owned(),
+                ));
+            };
+            object.insert("T".to_owned(), JsonValue::String(message_type.to_owned()));
+            object.insert("S".to_owned(), JsonValue::String(symbol.to_owned()));
+            if let Some(observation) = self.decode_message(
+                &JsonValue::Object(object),
+                received_at_utc,
+                &raw_frame_sha256,
+            )? {
+                observations.push(observation);
+            }
+        }
+        Ok(observations)
+    }
+}
+
 const MAX_LIVE_SYMBOLS: usize = 30;
 const MAX_RECENT_OBSERVATIONS: usize = 100;
 const MAX_DEDUPE_IDENTITIES: usize = 250_000;
 const MAX_TRANSPORT_FRAME_BYTES: usize = 2 * 1024 * 1024;
+const MAX_HISTORY_METADATA_BYTES: usize = 4 * 1024;
+const MAX_HISTORY_PAGE_BYTES: usize = 4 * 1024 * 1024;
 static LIVE_SESSION_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1184,6 +1261,10 @@ pub struct LiveMarketConfig {
     pub symbols: Vec<String>,
     pub timeout_seconds: u32,
     pub max_reconnect_attempts: u32,
+    pub gap_backfill_enabled: bool,
+    pub gap_backfill_page_limit: u32,
+    pub gap_backfill_max_pages: u32,
+    pub gap_backfill_max_symbols: u32,
     pub fingerprint: String,
 }
 
@@ -1213,6 +1294,10 @@ impl LiveMarketConfig {
                     | "symbols"
                     | "timeout_seconds"
                     | "max_reconnect_attempts"
+                    | "gap_backfill_enabled"
+                    | "gap_backfill_page_limit"
+                    | "gap_backfill_max_pages"
+                    | "gap_backfill_max_symbols"
             ) {
                 return Err(DomainError(format!(
                     "unknown live market configuration key: {key}"
@@ -1269,21 +1354,55 @@ impl LiveMarketConfig {
             1,
             20,
         )?;
+        let gap_backfill_enabled = match values.get("gap_backfill_enabled").map(String::as_str) {
+            None | Some("true") => true,
+            Some("false") => false,
+            Some(_) => {
+                return Err(DomainError(
+                    "gap_backfill_enabled must be true or false".to_owned(),
+                ));
+            }
+        };
+        let gap_backfill_page_limit = values
+            .get("gap_backfill_page_limit")
+            .map_or(Ok(1_000), |value| {
+                parse_bounded_u32(value, "gap_backfill_page_limit", 1, 10_000)
+            })?;
+        let gap_backfill_max_pages = values
+            .get("gap_backfill_max_pages")
+            .map_or(Ok(4), |value| {
+                parse_bounded_u32(value, "gap_backfill_max_pages", 1, 20)
+            })?;
+        let gap_backfill_max_symbols = values
+            .get("gap_backfill_max_symbols")
+            .map_or(Ok(5), |value| {
+                parse_bounded_u32(value, "gap_backfill_max_symbols", 1, 5)
+            })?;
         let canonical = format!(
             concat!(
                 "live_market_version=1.0.0\nfeed={}\nsymbols={}\n",
-                "timeout_seconds={}\nmax_reconnect_attempts={}\n"
+                "timeout_seconds={}\nmax_reconnect_attempts={}\n",
+                "gap_backfill_enabled={}\ngap_backfill_page_limit={}\n",
+                "gap_backfill_max_pages={}\ngap_backfill_max_symbols={}\n"
             ),
             feed,
             symbols.join(","),
             timeout_seconds,
-            max_reconnect_attempts
+            max_reconnect_attempts,
+            gap_backfill_enabled,
+            gap_backfill_page_limit,
+            gap_backfill_max_pages,
+            gap_backfill_max_symbols,
         );
         Ok(Self {
             feed,
             symbols,
             timeout_seconds,
             max_reconnect_attempts,
+            gap_backfill_enabled,
+            gap_backfill_page_limit,
+            gap_backfill_max_pages,
+            gap_backfill_max_symbols,
             fingerprint: format!("sha256:{}", sha256_hex(canonical.as_bytes())),
         })
     }
@@ -1299,10 +1418,20 @@ impl LiveMarketConfig {
             concat!(
                 "{{\"schema_version\":\"live-market-config-v1\",",
                 "\"feed\":\"{}\",\"symbols\":[{}],\"timeout_seconds\":{},",
-                "\"max_reconnect_attempts\":{},\"fingerprint\":\"{}\",",
+                "\"max_reconnect_attempts\":{},\"gap_backfill_enabled\":{},",
+                "\"gap_backfill_page_limit\":{},\"gap_backfill_max_pages\":{},",
+                "\"gap_backfill_max_symbols\":{},\"fingerprint\":\"{}\",",
                 "\"orders_permitted\":false}}\n"
             ),
-            self.feed, symbols, self.timeout_seconds, self.max_reconnect_attempts, self.fingerprint
+            self.feed,
+            symbols,
+            self.timeout_seconds,
+            self.max_reconnect_attempts,
+            self.gap_backfill_enabled,
+            self.gap_backfill_page_limit,
+            self.gap_backfill_max_pages,
+            self.gap_backfill_max_symbols,
+            self.fingerprint
         )
     }
 }
@@ -1433,18 +1562,40 @@ impl MarketDataIngestion {
         );
         self.archive
             .write_quality_report(&received_at_utc, &descriptor.provider_id, &report)?;
+        let canonical_event_count = self.persist_observations(
+            &descriptor,
+            &raw,
+            &receipt_id,
+            &received_at_utc,
+            &observations,
+            "alpaca-stock-websocket-v1",
+        )?;
+        Ok(MarketFrameOutcome {
+            receipt_id,
+            quality_report_id: report.report_id,
+            observations,
+            canonical_event_count,
+            quarantined: false,
+        })
+    }
+
+    fn persist_observations(
+        &self,
+        descriptor: &AdapterDescriptor,
+        raw: &StoredObject,
+        receipt_id: &str,
+        received_at_utc: &Timestamp,
+        observations: &[MarketDataObservation],
+        connector_id: &str,
+    ) -> Result<usize, DomainError> {
         let mut canonical_event_count = 0_usize;
-        for (observation_index, observation) in observations.iter().enumerate() {
+        for observation in observations {
             for (field_index, (measure, value)) in
                 observation.event_fields().into_iter().enumerate()
             {
-                let offset = observation_index
+                let source_sequence = observation_source_sequence(observation)?
                     .checked_mul(8)
-                    .and_then(|value| value.checked_add(field_index))
-                    .ok_or_else(|| DomainError("market event offset overflowed".to_owned()))?;
-                let source_sequence = source_cursor
-                    .checked_mul(100_000)
-                    .and_then(|value| value.checked_add(offset as u64))
+                    .and_then(|value| value.checked_add(field_index as u64))
                     .ok_or_else(|| DomainError("market source cursor overflowed".to_owned()))?;
                 let mut fingerprints = self.fingerprints.clone();
                 fingerprints
@@ -1467,20 +1618,20 @@ impl MarketDataIngestion {
                         value,
                     },
                     format!("sha256:{}", raw.sha256),
-                    receipt_id.clone(),
+                    receipt_id.to_owned(),
                     received_at_utc.clone(),
                     fingerprints.clone(),
                 );
                 self.archive.write_intake_event(
                     &received_at_utc,
                     &descriptor.provider_id,
-                    &receipt_id,
+                    receipt_id,
                     &event,
                 )?;
                 let committed_at_utc = Timestamp::now_utc()?;
                 let envelope = ChangeEnvelope::new_external(
                     ChangeOperation::Create,
-                    "alpaca-stock-websocket-v1".to_owned(),
+                    connector_id.to_owned(),
                     descriptor.provider_id.clone(),
                     source_sequence,
                     subject_id,
@@ -1490,7 +1641,7 @@ impl MarketDataIngestion {
                     Some(observation.provider_timestamp_utc.clone()),
                     received_at_utc.clone(),
                     committed_at_utc,
-                    receipt_id.clone(),
+                    receipt_id.to_owned(),
                     raw.sha256.clone(),
                     fingerprints,
                 );
@@ -1498,12 +1649,194 @@ impl MarketDataIngestion {
                 canonical_event_count += 1;
             }
         }
-        Ok(MarketFrameOutcome {
+        Ok(canonical_event_count)
+    }
+}
+
+fn observation_source_sequence(observation: &MarketDataObservation) -> Result<u64, DomainError> {
+    let digest = observation
+        .observation_id
+        .strip_prefix("sha256:")
+        .ok_or_else(|| DomainError("market observation identity is invalid".to_owned()))?;
+    let prefix = digest
+        .get(..15)
+        .ok_or_else(|| DomainError("market observation identity is truncated".to_owned()))?;
+    u64::from_str_radix(prefix, 16)
+        .map_err(|_| DomainError("market observation identity is invalid".to_owned()))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoricalPageMetadata {
+    pub status_code: u16,
+    pub kind: String,
+    pub symbol: String,
+    pub page: u32,
+    pub has_more: bool,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct HistoricalPageOutcome {
+    pub receipt_id: String,
+    pub status_code: u16,
+    pub observation_count: usize,
+    pub canonical_event_count: usize,
+    pub truncated: bool,
+}
+
+impl MarketDataIngestion {
+    pub fn ingest_historical_page(
+        &self,
+        gap_id: &str,
+        metadata: &HistoricalPageMetadata,
+        bytes: &[u8],
+        received_at_utc: Timestamp,
+    ) -> Result<HistoricalPageOutcome, DomainError> {
+        validate_symbol(&metadata.symbol)?;
+        if !matches!(metadata.kind.as_str(), "trades" | "quotes")
+            || metadata.page == 0
+            || bytes.len() > 4 * 1024 * 1024
+        {
+            return Err(DomainError(
+                "historical page metadata violates reviewed bounds".to_owned(),
+            ));
+        }
+        let source_url = format!(
+            "https://data.alpaca.markets/v2/stocks/{}/{}",
+            metadata.symbol, metadata.kind
+        );
+        let raw = self.archive.store_raw_with_media_type(
+            &received_at_utc,
+            "alpaca-market-data-backfill",
+            "json",
+            "application/json",
+            bytes,
+        )?;
+        let request_id = format!(
+            "{}-{}-{}-{}",
+            gap_id.trim_start_matches("sha256:"),
+            metadata.symbol,
+            metadata.kind,
+            metadata.page
+        );
+        let receipt_id = format!(
+            "sha256:{}",
+            sha256_hex(&encode_fields(&[
+                &request_id,
+                received_at_utc.as_str(),
+                &raw.sha256,
+                &raw.byte_length.to_string(),
+            ]))
+        );
+        let receipt = Receipt {
+            receipt_id: receipt_id.clone(),
+            request_id,
+            connector_id: "alpaca-historical-gap-recovery-v1".to_owned(),
+            source_id: "alpaca-market-data".to_owned(),
+            source_url: source_url.clone(),
+            received_at_utc: received_at_utc.clone(),
+            raw_sha256: raw.sha256.clone(),
+            raw_uri: raw.uri(),
+            byte_length: raw.byte_length,
+            fictional: false,
+        };
+        self.archive.write_receipt(&receipt)?;
+        if metadata.status_code != 200 {
+            let report = QualityReport::new(
+                receipt_id.clone(),
+                vec![QualityCheck {
+                    control_id: "MR-MARKET-BACKFILL-HTTP-001".to_owned(),
+                    status: CheckStatus::Fail,
+                    message: format!(
+                        "Historical provider returned reviewed status {}",
+                        metadata.status_code
+                    ),
+                }],
+            );
+            self.archive.write_quality_report(
+                &received_at_utc,
+                "alpaca-market-data-backfill",
+                &report,
+            )?;
+            return Ok(HistoricalPageOutcome {
+                receipt_id,
+                status_code: metadata.status_code,
+                observation_count: 0,
+                canonical_event_count: 0,
+                truncated: false,
+            });
+        }
+        let observations = match self.adapter.decode_historical_page(
+            bytes,
+            &metadata.kind,
+            &metadata.symbol,
+            &received_at_utc,
+        ) {
+            Ok(value) => value,
+            Err(error) => {
+                let report = QualityReport::new(
+                    receipt_id.clone(),
+                    vec![QualityCheck {
+                        control_id: "MR-MARKET-BACKFILL-PAGE-001".to_owned(),
+                        status: CheckStatus::Fail,
+                        message: "Historical page failed bounded syntax or semantic validation"
+                            .to_owned(),
+                    }],
+                );
+                self.archive.write_quality_report(
+                    &received_at_utc,
+                    "alpaca-market-data-backfill",
+                    &report,
+                )?;
+                self.archive.write_quarantine_marker(
+                    &received_at_utc,
+                    "alpaca-market-data-backfill",
+                    &receipt_id,
+                    &report.report_id,
+                )?;
+                return Err(error);
+            }
+        };
+        let report = QualityReport::new(
+            receipt_id.clone(),
+            vec![
+                QualityCheck {
+                    control_id: "MR-MARKET-BACKFILL-PAGE-001".to_owned(),
+                    status: CheckStatus::Pass,
+                    message: "Historical page passed bounded JSON validation".to_owned(),
+                },
+                QualityCheck {
+                    control_id: "MR-MARKET-SEM-001".to_owned(),
+                    status: CheckStatus::Pass,
+                    message: "Recovered observations passed market semantic checks".to_owned(),
+                },
+            ],
+        );
+        self.archive.write_quality_report(
+            &received_at_utc,
+            "alpaca-market-data-backfill",
+            &report,
+        )?;
+        let descriptor = AdapterDescriptor {
+            provider_id: "alpaca-market-data".to_owned(),
+            source_url,
+            contract_version: "stocks-historical-v2-2026-12".to_owned(),
+            capabilities: [metadata.kind.clone()].into_iter().collect(),
+        };
+        let canonical_event_count = self.persist_observations(
+            &descriptor,
+            &raw,
+            &receipt_id,
+            &received_at_utc,
+            &observations,
+            "alpaca-historical-gap-recovery-v1",
+        )?;
+        Ok(HistoricalPageOutcome {
             receipt_id,
-            quality_report_id: report.report_id,
-            observations,
+            status_code: 200,
+            observation_count: observations.len(),
             canonical_event_count,
-            quarantined: false,
+            truncated: metadata.truncated,
         })
     }
 }
@@ -1516,6 +1849,14 @@ struct LiveMarketHealth {
     connection_attempts: u64,
     reconnects: u64,
     gap_markers: u64,
+    gap_backfill_attempts: u64,
+    gap_backfill_succeeded: u64,
+    gap_backfill_failed: u64,
+    gap_backfill_pages: u64,
+    gap_backfill_observations: u64,
+    gap_backfill_events: u64,
+    replay_publications: u64,
+    sealed_replay_events: u64,
     frames_received: u64,
     observations_received: u64,
     semantic_duplicates: u64,
@@ -1525,6 +1866,11 @@ struct LiveMarketHealth {
     last_receipt_id: Option<String>,
     last_provider_at_utc: Option<Timestamp>,
     last_received_at_utc: Option<Timestamp>,
+    last_gap_id: Option<String>,
+    last_gap_status: Option<String>,
+    last_gap_reconciled_at_utc: Option<Timestamp>,
+    last_replay_fingerprint: Option<String>,
+    last_replay_published_at_utc: Option<Timestamp>,
     last_error: Option<String>,
     recent: VecDeque<MarketDataObservation>,
     seen_observation_ids: BTreeSet<String>,
@@ -1539,6 +1885,14 @@ impl Default for LiveMarketHealth {
             connection_attempts: 0,
             reconnects: 0,
             gap_markers: 0,
+            gap_backfill_attempts: 0,
+            gap_backfill_succeeded: 0,
+            gap_backfill_failed: 0,
+            gap_backfill_pages: 0,
+            gap_backfill_observations: 0,
+            gap_backfill_events: 0,
+            replay_publications: 0,
+            sealed_replay_events: 0,
             frames_received: 0,
             observations_received: 0,
             semantic_duplicates: 0,
@@ -1548,6 +1902,11 @@ impl Default for LiveMarketHealth {
             last_receipt_id: None,
             last_provider_at_utc: None,
             last_received_at_utc: None,
+            last_gap_id: None,
+            last_gap_status: None,
+            last_gap_reconciled_at_utc: None,
+            last_replay_fingerprint: None,
+            last_replay_published_at_utc: None,
             last_error: None,
             recent: VecDeque::new(),
             seen_observation_ids: BTreeSet::new(),
@@ -1602,36 +1961,62 @@ impl LiveMarketHealth {
             .map(MarketDataObservation::to_json)
             .collect::<Vec<_>>()
             .join(",");
-        let (feed, symbols, config_fingerprint) = self.config.as_ref().map_or_else(
-            || ("null".to_owned(), "[]".to_owned(), "null".to_owned()),
-            |config| {
-                (
-                    format!("\"{}\"", json_escape(&config.feed)),
-                    format!(
-                        "[{}]",
-                        config
-                            .symbols
-                            .iter()
-                            .map(|symbol| format!("\"{}\"", json_escape(symbol)))
-                            .collect::<Vec<_>>()
-                            .join(",")
-                    ),
-                    format!("\"{}\"", config.fingerprint),
-                )
-            },
-        );
+        let (feed, symbols, config_fingerprint, gap_backfill_config) =
+            self.config.as_ref().map_or_else(
+                || {
+                    (
+                        "null".to_owned(),
+                        "[]".to_owned(),
+                        "null".to_owned(),
+                        "null".to_owned(),
+                    )
+                },
+                |config| {
+                    (
+                        format!("\"{}\"", json_escape(&config.feed)),
+                        format!(
+                            "[{}]",
+                            config
+                                .symbols
+                                .iter()
+                                .map(|symbol| format!("\"{}\"", json_escape(symbol)))
+                                .collect::<Vec<_>>()
+                                .join(",")
+                        ),
+                        format!("\"{}\"", config.fingerprint),
+                        format!(
+                            concat!(
+                                "{{\"enabled\":{},\"page_limit\":{},",
+                                "\"max_pages_per_kind\":{},\"max_symbols\":{}}}"
+                            ),
+                            config.gap_backfill_enabled,
+                            config.gap_backfill_page_limit,
+                            config.gap_backfill_max_pages,
+                            config.gap_backfill_max_symbols,
+                        ),
+                    )
+                },
+            );
         format!(
             concat!(
                 "{{\"provider_id\":\"alpaca-market-data\",\"state\":\"{}\",",
                 "\"running\":{},\"credentials_configured\":{},",
                 "\"credential_store\":\"macos-keychain\",\"feed\":{},",
                 "\"symbols\":{},\"configuration_fingerprint\":{},",
+                "\"gap_backfill_config\":{},",
                 "\"started_at_utc\":{},\"connection_attempts\":{},",
                 "\"reconnects\":{},\"gap_markers\":{},\"frames_received\":{},",
+                "\"gap_backfill_attempts\":{},\"gap_backfill_succeeded\":{},",
+                "\"gap_backfill_failed\":{},\"gap_backfill_pages\":{},",
+                "\"gap_backfill_observations\":{},\"gap_backfill_events\":{},",
+                "\"replay_publications\":{},\"sealed_replay_events\":{},",
                 "\"observations_received\":{},\"semantic_duplicates\":{},",
                 "\"canonical_events_written\":{},\"quarantined_frames\":{},",
                 "\"dedupe_window_resets\":{},\"last_receipt_id\":{},",
                 "\"last_provider_at_utc\":{},\"last_received_at_utc\":{},",
+                "\"last_gap_id\":{},\"last_gap_status\":{},",
+                "\"last_gap_reconciled_at_utc\":{},",
+                "\"last_replay_fingerprint\":{},\"last_replay_published_at_utc\":{},",
                 "\"last_error\":{},\"orders_permitted\":false,",
                 "\"truth_status\":\"external-source-observations-not-canonical-truth\",",
                 "\"recent\":[{}]}}\n"
@@ -1642,11 +2027,20 @@ impl LiveMarketHealth {
             feed,
             symbols,
             config_fingerprint,
+            gap_backfill_config,
             option_timestamp_json(self.started_at_utc.as_ref()),
             self.connection_attempts,
             self.reconnects,
             self.gap_markers,
             self.frames_received,
+            self.gap_backfill_attempts,
+            self.gap_backfill_succeeded,
+            self.gap_backfill_failed,
+            self.gap_backfill_pages,
+            self.gap_backfill_observations,
+            self.gap_backfill_events,
+            self.replay_publications,
+            self.sealed_replay_events,
             self.observations_received,
             self.semantic_duplicates,
             self.canonical_events_written,
@@ -1655,6 +2049,11 @@ impl LiveMarketHealth {
             option_string_json(self.last_receipt_id.as_deref()),
             option_timestamp_json(self.last_provider_at_utc.as_ref()),
             option_timestamp_json(self.last_received_at_utc.as_ref()),
+            option_string_json(self.last_gap_id.as_deref()),
+            option_string_json(self.last_gap_status.as_deref()),
+            option_timestamp_json(self.last_gap_reconciled_at_utc.as_ref()),
+            option_string_json(self.last_replay_fingerprint.as_deref()),
+            option_timestamp_json(self.last_replay_published_at_utc.as_ref()),
             option_string_json(self.last_error.as_deref()),
             recent,
         )
@@ -1673,9 +2072,59 @@ fn option_timestamp_json(value: Option<&Timestamp>) -> String {
 }
 
 #[derive(Debug, Clone)]
+struct GapInterval {
+    gap_id: String,
+    connection_id: String,
+    attempt: u64,
+    started_at_utc: Timestamp,
+    detected_at_utc: Timestamp,
+}
+
+#[derive(Debug, Clone, Default)]
+struct GapBackfillSummary {
+    status: String,
+    pages: u64,
+    observations: u64,
+    canonical_events: u64,
+    provider_statuses: BTreeSet<u16>,
+    truncated: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExternalReplayPublication {
+    pub publication_fingerprint: String,
+    pub published_at_utc: Timestamp,
+    pub event_count: usize,
+    pub symbol_count: usize,
+    pub partition_count: usize,
+}
+
+impl ExternalReplayPublication {
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        format!(
+            concat!(
+                "{{\"publication_fingerprint\":\"{}\",",
+                "\"published_at_utc\":\"{}\",\"event_count\":{},",
+                "\"symbol_count\":{},\"partition_count\":{},",
+                "\"provider_id\":\"alpaca-market-data\",",
+                "\"truth_status\":\"sealed-external-source-observations-not-canonical-truth\",",
+                "\"orders_permitted\":false}}\n"
+            ),
+            self.publication_fingerprint,
+            self.published_at_utc,
+            self.event_count,
+            self.symbol_count,
+            self.partition_count,
+        )
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct LiveMarketSupervisor {
     archive: LocalArchive,
     helper_script: PathBuf,
+    history_helper_script: PathBuf,
     fingerprints: Fingerprints,
     health: Arc<Mutex<LiveMarketHealth>>,
     running: Arc<AtomicBool>,
@@ -1685,10 +2134,16 @@ pub struct LiveMarketSupervisor {
 
 impl LiveMarketSupervisor {
     #[must_use]
-    pub fn new(archive: LocalArchive, helper_script: PathBuf, fingerprints: Fingerprints) -> Self {
+    pub fn new(
+        archive: LocalArchive,
+        helper_script: PathBuf,
+        history_helper_script: PathBuf,
+        fingerprints: Fingerprints,
+    ) -> Self {
         Self {
             archive,
             helper_script,
+            history_helper_script,
             fingerprints,
             health: Arc::new(Mutex::new(LiveMarketHealth::default())),
             running: Arc::new(AtomicBool::new(false)),
@@ -1705,6 +2160,14 @@ impl LiveMarketSupervisor {
         if !self.helper_script.is_file() {
             return Err(DomainError(
                 "the reviewed Alpaca stream helper is unavailable".to_owned(),
+            ));
+        }
+        if config.gap_backfill_enabled
+            && config.feed != "test"
+            && !self.history_helper_script.is_file()
+        {
+            return Err(DomainError(
+                "the reviewed Alpaca historical recovery helper is unavailable".to_owned(),
             ));
         }
         self.running
@@ -1757,6 +2220,171 @@ impl LiveMarketSupervisor {
             .to_json(self.is_running(), credentials_configured))
     }
 
+    pub fn publish_external_replay(&self) -> Result<ExternalReplayPublication, DomainError> {
+        if self.is_running() {
+            return Err(DomainError(
+                "stop the observer before sealing a replay snapshot".to_owned(),
+            ));
+        }
+        let (config, session_started_at_utc) = {
+            let health = self
+                .health
+                .lock()
+                .map_err(|_| DomainError("live market health lock is poisoned".to_owned()))?;
+            (
+                health.config.clone().ok_or_else(|| {
+                    DomainError("no observed market session is available".to_owned())
+                })?,
+                health.started_at_utc.clone().ok_or_else(|| {
+                    DomainError("observed market session lacks a start time".to_owned())
+                })?,
+            )
+        };
+        let allowed_subjects = config
+            .symbols
+            .iter()
+            .map(|symbol| format!("listing:provider-projection:alpaca:{symbol}"))
+            .collect::<BTreeSet<_>>();
+        let mut semantic = BTreeMap::<Vec<u8>, CanonicalEvent>::new();
+        for event in self.archive.read_intake_events()? {
+            if !allowed_subjects.contains(&event.subject_id)
+                || event.first_seen_at_utc < session_started_at_utc
+                || !(event
+                    .source_url
+                    .starts_with("wss://stream.data.alpaca.markets/")
+                    || event.source_url.starts_with("https://data.alpaca.markets/"))
+            {
+                continue;
+            }
+            let identity = encode_fields(&[
+                event.kind.token(),
+                &event.subject_id,
+                event.occurred_at_utc.as_ref().map_or("", Timestamp::as_str),
+                &event.measure,
+                &event.value,
+            ]);
+            if let Some(existing) = semantic.get_mut(&identity) {
+                existing
+                    .receipt_ids
+                    .extend(event.receipt_ids.iter().cloned());
+                existing
+                    .source_artifact_ids
+                    .extend(event.source_artifact_ids.iter().cloned());
+                if event.first_seen_at_utc < existing.first_seen_at_utc {
+                    existing.first_seen_at_utc = event.first_seen_at_utc;
+                    existing.received_at_utc = event.received_at_utc;
+                    existing.source_url = event.source_url;
+                }
+            } else {
+                semantic.insert(identity, event);
+            }
+        }
+        if semantic.is_empty() {
+            return Err(DomainError(
+                "no accepted external observations are available to publish".to_owned(),
+            ));
+        }
+        let mut partitions = BTreeMap::<String, Vec<CanonicalEvent>>::new();
+        for event in semantic.into_values() {
+            partitions
+                .entry(event.first_seen_at_utc.date().to_owned())
+                .or_default()
+                .push(event);
+        }
+        let published_at_utc = Timestamp::now_utc()?;
+        let mut pack_fingerprints = Vec::new();
+        let mut event_count = 0_usize;
+        let mut published_symbols = BTreeSet::new();
+        for (knowledge_date, events) in &partitions {
+            let pack = self.archive.write_external_replay_pack(
+                "alpaca-market-data",
+                knowledge_date,
+                events,
+            )?;
+            pack_fingerprints.push(format!("sha256:{}", pack.content_sha256));
+            event_count = event_count.saturating_add(events.len());
+            let mut by_subject = BTreeMap::<String, Vec<CanonicalEvent>>::new();
+            for event in events {
+                by_subject
+                    .entry(event.subject_id.clone())
+                    .or_default()
+                    .push(event.clone());
+            }
+            for (subject, subject_events) in by_subject {
+                published_symbols.insert(subject.clone());
+                let pack = self.archive.write_external_entity_replay_pack(
+                    "alpaca-market-data",
+                    &subject,
+                    "market-observation",
+                    knowledge_date,
+                    &subject_events,
+                )?;
+                pack_fingerprints.push(format!("sha256:{}", pack.content_sha256));
+            }
+        }
+        pack_fingerprints.sort();
+        let fingerprint_fields = pack_fingerprints
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>();
+        let publication_fingerprint = format!(
+            "sha256:{}",
+            sha256_hex(&encode_fields(&[
+                &config.fingerprint,
+                &sha256_hex(&encode_fields(&fingerprint_fields)),
+                &event_count.to_string(),
+                published_at_utc.as_str(),
+            ]))
+        );
+        let pack_json = pack_fingerprints
+            .iter()
+            .map(|value| format!("\"{value}\""))
+            .collect::<Vec<_>>()
+            .join(",");
+        let manifest = format!(
+            concat!(
+                "{{\"schema_version\":\"external-replay-publication-v1\",",
+                "\"publication_fingerprint\":\"{}\",",
+                "\"published_at_utc\":\"{}\",\"provider_id\":\"alpaca-market-data\",",
+                "\"feed\":\"{}\",\"configuration_fingerprint\":\"{}\",",
+                "\"session_started_at_utc\":\"{}\",",
+                "\"event_count\":{},\"symbol_count\":{},\"partition_count\":{},",
+                "\"pack_fingerprints\":[{}],",
+                "\"truth_status\":\"sealed-external-source-observations-not-canonical-truth\",",
+                "\"orders_permitted\":false}}\n"
+            ),
+            publication_fingerprint,
+            published_at_utc,
+            config.feed,
+            config.fingerprint,
+            session_started_at_utc,
+            event_count,
+            published_symbols.len(),
+            partitions.len(),
+            pack_json,
+        );
+        let path = PathBuf::from(format!(
+            "warm/replay-external/publications/knowledge_date={}/{}.json",
+            published_at_utc.date(),
+            publication_fingerprint.trim_start_matches("sha256:")
+        ));
+        self.archive
+            .put_immutable_object(&path, manifest.as_bytes(), "application/json", 1)?;
+        if let Ok(mut health) = self.health.lock() {
+            health.replay_publications = health.replay_publications.saturating_add(1);
+            health.sealed_replay_events = event_count as u64;
+            health.last_replay_fingerprint = Some(publication_fingerprint.clone());
+            health.last_replay_published_at_utc = Some(published_at_utc.clone());
+        }
+        Ok(ExternalReplayPublication {
+            publication_fingerprint,
+            published_at_utc,
+            event_count,
+            symbol_count: published_symbols.len(),
+            partition_count: partitions.len(),
+        })
+    }
+
     fn publish_config(
         &self,
         config: &LiveMarketConfig,
@@ -1806,12 +2434,31 @@ impl LiveMarketSupervisor {
             let connection_digest =
                 sha256_hex(&encode_fields(&[&session_id, &attempt.to_string()]));
             let connection_id = connection_digest[..24].to_owned();
+            let frames_before_connection = self
+                .health
+                .lock()
+                .map(|health| health.frames_received)
+                .unwrap_or(0);
             let result = self.run_connection(&config, &credentials, &connection_id);
             if self.stop_requested.load(Ordering::Acquire) {
                 break;
             }
+            if self
+                .health
+                .lock()
+                .map(|health| health.frames_received > frames_before_connection)
+                .unwrap_or(false)
+            {
+                consecutive_failures = 0;
+            }
             consecutive_failures = consecutive_failures.saturating_add(1);
             let now = Timestamp::now_utc().ok();
+            let gap_started_at_utc = self
+                .health
+                .lock()
+                .ok()
+                .and_then(|health| health.last_received_at_utc.clone())
+                .or_else(|| now.clone());
             if let Ok(mut health) = self.health.lock() {
                 health.reconnects = health.reconnects.saturating_add(1);
                 health.gap_markers = health.gap_markers.saturating_add(1);
@@ -1821,9 +2468,18 @@ impl LiveMarketSupervisor {
                 });
                 health.state = "reconnecting";
             }
-            if let Some(at) = now {
-                let _ignored = self.write_gap_marker(&config, &connection_id, attempt, &at);
-            }
+            let gap = now.as_ref().and_then(|detected_at_utc| {
+                gap_started_at_utc.as_ref().and_then(|started_at_utc| {
+                    self.write_gap_marker(
+                        &config,
+                        &connection_id,
+                        attempt,
+                        started_at_utc,
+                        detected_at_utc,
+                    )
+                    .ok()
+                })
+            });
             if consecutive_failures >= config.max_reconnect_attempts {
                 if let Ok(mut health) = self.health.lock() {
                     health.state = "degraded";
@@ -1840,6 +2496,17 @@ impl LiveMarketSupervisor {
                     break;
                 }
                 thread::sleep(Duration::from_millis(250));
+            }
+            if self.stop_requested.load(Ordering::Acquire) {
+                break;
+            }
+            if let Some(gap) = gap {
+                let recovered_at_utc = match Timestamp::now_utc() {
+                    Ok(value) => value,
+                    Err(_) => continue,
+                };
+                let summary = self.run_gap_backfill(&config, &credentials, &gap, &recovered_at_utc);
+                self.record_gap_backfill(&gap, &recovered_at_utc, summary);
             }
         }
         if let Ok(mut child) = self.child.lock() {
@@ -1924,31 +2591,272 @@ impl LiveMarketSupervisor {
         Ok(())
     }
 
+    fn run_gap_backfill(
+        &self,
+        config: &LiveMarketConfig,
+        credentials: &AlpacaCredentialPair,
+        gap: &GapInterval,
+        recovered_at_utc: &Timestamp,
+    ) -> Result<GapBackfillSummary, DomainError> {
+        if !config.gap_backfill_enabled {
+            return Ok(GapBackfillSummary {
+                status: "disabled-by-config".to_owned(),
+                ..GapBackfillSummary::default()
+            });
+        }
+        if config.feed == "test" {
+            return Ok(GapBackfillSummary {
+                status: "unsupported-test-feed".to_owned(),
+                ..GapBackfillSummary::default()
+            });
+        }
+        let historical_feed = if config.feed == "iex" { "iex" } else { "sip" };
+        let symbol_cap = usize::try_from(config.gap_backfill_max_symbols)
+            .map_err(|_| DomainError("historical symbol cap is invalid".to_owned()))?;
+        let symbols = config
+            .symbols
+            .iter()
+            .take(symbol_cap)
+            .cloned()
+            .collect::<Vec<_>>();
+        let adapter = AlpacaMarketDataAdapter::new(historical_feed)?;
+        let mut fingerprints = self.fingerprints.clone();
+        fingerprints.insert_sha256("live_market_configuration", config.fingerprint.clone());
+        let ingestion = MarketDataIngestion::new(self.archive.clone(), adapter, fingerprints);
+        let mut child = Command::new("python3")
+            .arg(&self.history_helper_script)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|_| DomainError("Alpaca history helper could not start".to_owned()))?;
+        let mut input = child
+            .stdin
+            .take()
+            .ok_or_else(|| DomainError("Alpaca history helper input is unavailable".to_owned()))?;
+        write_history_bootstrap(
+            &mut input,
+            config,
+            historical_feed,
+            &symbols,
+            &gap.started_at_utc,
+            recovered_at_utc,
+            credentials,
+        )?;
+        drop(input);
+        let output = child
+            .stdout
+            .take()
+            .ok_or_else(|| DomainError("Alpaca history helper output is unavailable".to_owned()))?;
+        *self
+            .child
+            .lock()
+            .map_err(|_| DomainError("live transport child lock is poisoned".to_owned()))? =
+            Some(child);
+        let mut reader = BufReader::new(output);
+        let mut summary = GapBackfillSummary::default();
+        let mut failure = None;
+        loop {
+            if self.stop_requested.load(Ordering::Acquire) {
+                failure = Some(DomainError("historical recovery was stopped".to_owned()));
+                break;
+            }
+            let page = match read_historical_page(&mut reader) {
+                Ok(Some(value)) => value,
+                Ok(None) => break,
+                Err(error) => {
+                    failure = Some(error);
+                    break;
+                }
+            };
+            let received_at_utc = match Timestamp::now_utc() {
+                Ok(value) => value,
+                Err(error) => {
+                    failure = Some(error);
+                    break;
+                }
+            };
+            match ingestion.ingest_historical_page(&gap.gap_id, &page.0, &page.1, received_at_utc) {
+                Ok(outcome) => {
+                    summary.pages = summary.pages.saturating_add(1);
+                    summary.observations = summary
+                        .observations
+                        .saturating_add(outcome.observation_count as u64);
+                    summary.canonical_events = summary
+                        .canonical_events
+                        .saturating_add(outcome.canonical_event_count as u64);
+                    summary.provider_statuses.insert(outcome.status_code);
+                    summary.truncated |= outcome.truncated;
+                }
+                Err(error) => {
+                    failure = Some(error);
+                    break;
+                }
+            }
+        }
+        let mut child = self
+            .child
+            .lock()
+            .map_err(|_| DomainError("live transport child lock is poisoned".to_owned()))?
+            .take();
+        let exit_success = if let Some(process) = child.as_mut() {
+            process
+                .wait()
+                .map(|status| status.success())
+                .unwrap_or(false)
+        } else {
+            false
+        };
+        if let Some(error) = failure {
+            return Err(error);
+        }
+        if !exit_success {
+            return Err(DomainError(
+                "historical recovery transport ended before successful completion".to_owned(),
+            ));
+        }
+        summary.status = if summary.provider_statuses.contains(&401) {
+            "authentication-failed"
+        } else if summary.provider_statuses.contains(&403) {
+            "entitlement-denied"
+        } else if summary.provider_statuses.contains(&429) {
+            "rate-limited"
+        } else if summary
+            .provider_statuses
+            .iter()
+            .any(|status| *status != 200)
+        {
+            "provider-error"
+        } else if summary.truncated || config.symbols.len() > symbols.len() {
+            "partial-cap-reached"
+        } else {
+            "recovered"
+        }
+        .to_owned();
+        Ok(summary)
+    }
+
+    fn record_gap_backfill(
+        &self,
+        gap: &GapInterval,
+        reconciled_at_utc: &Timestamp,
+        result: Result<GapBackfillSummary, DomainError>,
+    ) {
+        let (summary, error) = match result {
+            Ok(summary) => (summary, None),
+            Err(_) => (
+                GapBackfillSummary {
+                    status: "transport-or-validation-error".to_owned(),
+                    ..GapBackfillSummary::default()
+                },
+                Some("bounded historical recovery failed; archived gap remains unresolved"),
+            ),
+        };
+        if let Ok(mut health) = self.health.lock() {
+            health.gap_backfill_attempts = health.gap_backfill_attempts.saturating_add(1);
+            if summary.status == "recovered" {
+                health.gap_backfill_succeeded = health.gap_backfill_succeeded.saturating_add(1);
+            } else {
+                health.gap_backfill_failed = health.gap_backfill_failed.saturating_add(1);
+            }
+            health.gap_backfill_pages = health.gap_backfill_pages.saturating_add(summary.pages);
+            health.gap_backfill_observations = health
+                .gap_backfill_observations
+                .saturating_add(summary.observations);
+            health.gap_backfill_events = health
+                .gap_backfill_events
+                .saturating_add(summary.canonical_events);
+            health.last_gap_id = Some(gap.gap_id.clone());
+            health.last_gap_status = Some(summary.status.clone());
+            health.last_gap_reconciled_at_utc = Some(reconciled_at_utc.clone());
+            if let Some(message) = error {
+                health.last_error = Some(message.to_owned());
+            }
+        }
+        let statuses = summary
+            .provider_statuses
+            .iter()
+            .map(u16::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
+        let resolution = format!(
+            concat!(
+                "{{\"schema_version\":\"market-gap-resolution-v1\",",
+                "\"gap_id\":\"{}\",\"provider_id\":\"alpaca-market-data\",",
+                "\"connection_id\":\"{}\",\"attempt\":{},",
+                "\"started_at_utc\":\"{}\",\"detected_at_utc\":\"{}\",",
+                "\"reconciled_at_utc\":\"{}\",\"status\":\"{}\",",
+                "\"pages_receipted\":{},\"observations_accepted\":{},",
+                "\"canonical_events_written\":{},\"provider_statuses\":[{}],",
+                "\"truncated\":{}}}\n"
+            ),
+            gap.gap_id,
+            gap.connection_id,
+            gap.attempt,
+            gap.started_at_utc,
+            gap.detected_at_utc,
+            reconciled_at_utc,
+            summary.status,
+            summary.pages,
+            summary.observations,
+            summary.canonical_events,
+            statuses,
+            summary.truncated
+        );
+        let digest = sha256_hex(resolution.as_bytes());
+        let path = PathBuf::from(format!(
+            "warm/gaps/knowledge_date={}/provider=alpaca-market-data/resolutions/{digest}.json",
+            reconciled_at_utc.date()
+        ));
+        let _ignored =
+            self.archive
+                .put_immutable_object(&path, resolution.as_bytes(), "application/json", 1);
+    }
+
     fn write_gap_marker(
         &self,
         config: &LiveMarketConfig,
         connection_id: &str,
         attempt: u64,
-        at: &Timestamp,
-    ) -> Result<(), DomainError> {
+        started_at_utc: &Timestamp,
+        detected_at_utc: &Timestamp,
+    ) -> Result<GapInterval, DomainError> {
+        let gap_id = format!(
+            "sha256:{}",
+            sha256_hex(&encode_fields(&[
+                connection_id,
+                &attempt.to_string(),
+                started_at_utc.as_str(),
+                detected_at_utc.as_str(),
+                &config.fingerprint,
+            ]))
+        );
         let marker = format!(
             concat!(
-                "{{\"schema_version\":\"market-gap-v1\",\"provider_id\":",
+                "{{\"schema_version\":\"market-gap-v2\",\"gap_id\":\"{}\",",
+                "\"provider_id\":",
                 "\"alpaca-market-data\",\"connection_id\":\"{}\",",
-                "\"detected_at_utc\":\"{}\",\"attempt\":{},",
+                "\"started_at_utc\":\"{}\",\"detected_at_utc\":\"{}\",",
+                "\"attempt\":{},",
                 "\"configuration_fingerprint\":\"{}\",",
-                "\"backfill_status\":\"not-yet-available\"}}\n"
+                "\"backfill_status\":\"pending-bounded-recovery\"}}\n"
             ),
-            connection_id, at, attempt, config.fingerprint
+            gap_id, connection_id, started_at_utc, detected_at_utc, attempt, config.fingerprint
         );
         let digest = sha256_hex(marker.as_bytes());
         let path = PathBuf::from(format!(
             "warm/gaps/knowledge_date={}/provider=alpaca-market-data/{digest}.json",
-            at.date()
+            detected_at_utc.date()
         ));
         self.archive
             .put_immutable_object(&path, marker.as_bytes(), "application/json", 1)?;
-        Ok(())
+        Ok(GapInterval {
+            gap_id,
+            connection_id: connection_id.to_owned(),
+            attempt,
+            started_at_utc: started_at_utc.clone(),
+            detected_at_utc: detected_at_utc.clone(),
+        })
     }
 }
 
@@ -1985,6 +2893,146 @@ fn write_bootstrap(
     }
     writer.flush()?;
     Ok(())
+}
+
+fn write_history_bootstrap(
+    writer: &mut impl Write,
+    config: &LiveMarketConfig,
+    historical_feed: &str,
+    symbols: &[String],
+    started_at_utc: &Timestamp,
+    recovered_at_utc: &Timestamp,
+    credentials: &AlpacaCredentialPair,
+) -> Result<(), DomainError> {
+    let symbols = symbols
+        .iter()
+        .map(|symbol| format!("\"{}\"", json_escape(symbol)))
+        .collect::<Vec<_>>()
+        .join(",");
+    let config_json = format!(
+        concat!(
+            "{{\"feed\":\"{}\",\"symbols\":[{}],",
+            "\"start\":\"{}\",\"end\":\"{}\",\"limit\":{},",
+            "\"max_pages_per_kind\":{},\"timeout_seconds\":{},",
+            "\"max_response_bytes\":{}}}"
+        ),
+        historical_feed,
+        symbols,
+        started_at_utc,
+        recovered_at_utc,
+        config.gap_backfill_page_limit,
+        config.gap_backfill_max_pages,
+        config.timeout_seconds,
+        MAX_HISTORY_PAGE_BYTES,
+    );
+    for field in [
+        credentials
+            .key_id_utf8()
+            .map_err(|error| DomainError(error.to_string()))?
+            .as_bytes(),
+        credentials
+            .secret_key_utf8()
+            .map_err(|error| DomainError(error.to_string()))?
+            .as_bytes(),
+        config_json.as_bytes(),
+    ] {
+        let length = u32::try_from(field.len())
+            .map_err(|_| DomainError("history bootstrap field is too large".to_owned()))?;
+        writer.write_all(&length.to_be_bytes())?;
+        writer.write_all(field)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn read_historical_page(
+    reader: &mut impl Read,
+) -> Result<Option<(HistoricalPageMetadata, Vec<u8>)>, DomainError> {
+    let mut metadata_length_bytes = [0_u8; 4];
+    match reader.read_exact(&mut metadata_length_bytes) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+        Err(error) => return Err(error.into()),
+    }
+    let metadata_length = u32::from_be_bytes(metadata_length_bytes) as usize;
+    if metadata_length == 0 || metadata_length > MAX_HISTORY_METADATA_BYTES {
+        return Err(DomainError(
+            "historical page metadata is outside reviewed byte bounds".to_owned(),
+        ));
+    }
+    let mut metadata_bytes = vec![0_u8; metadata_length];
+    reader.read_exact(&mut metadata_bytes)?;
+    let value = JsonParser::parse(&metadata_bytes)?;
+    let JsonValue::Object(fields) = &value else {
+        return Err(DomainError(
+            "historical page metadata must be an object".to_owned(),
+        ));
+    };
+    let expected = [
+        "schema_version",
+        "status",
+        "kind",
+        "symbol",
+        "page",
+        "has_more",
+        "truncated",
+    ];
+    if fields.len() != expected.len() || expected.iter().any(|key| !fields.contains_key(*key)) {
+        return Err(DomainError(
+            "historical page metadata has unexpected fields".to_owned(),
+        ));
+    }
+    if value.required_string("schema_version")? != "alpaca-history-page-v1" {
+        return Err(DomainError(
+            "historical page metadata version is unsupported".to_owned(),
+        ));
+    }
+    let status_code = u16::try_from(value.required_u64("status")?)
+        .map_err(|_| DomainError("historical status code is invalid".to_owned()))?;
+    if !(100..=599).contains(&status_code) {
+        return Err(DomainError("historical status code is invalid".to_owned()));
+    }
+    let kind = value.required_string("kind")?.to_owned();
+    let symbol = value.required_string("symbol")?.to_owned();
+    validate_symbol(&symbol)?;
+    if !matches!(kind.as_str(), "trades" | "quotes") {
+        return Err(DomainError(
+            "historical page kind is unsupported".to_owned(),
+        ));
+    }
+    let page = u32::try_from(value.required_u64("page")?)
+        .map_err(|_| DomainError("historical page number is invalid".to_owned()))?;
+    if page == 0 || page > 20 {
+        return Err(DomainError("historical page number is invalid".to_owned()));
+    }
+    let has_more = value.required_bool("has_more")?;
+    let truncated = value.required_bool("truncated")?;
+    if truncated && !has_more {
+        return Err(DomainError(
+            "truncated historical metadata must report more pages".to_owned(),
+        ));
+    }
+    let mut body_length_bytes = [0_u8; 4];
+    reader.read_exact(&mut body_length_bytes)?;
+    let body_length = u32::from_be_bytes(body_length_bytes) as usize;
+    if body_length > MAX_HISTORY_PAGE_BYTES {
+        return Err(DomainError(
+            "historical page body is outside reviewed byte bounds".to_owned(),
+        ));
+    }
+    let mut body = vec![0_u8; body_length];
+    reader.read_exact(&mut body)?;
+    Ok(Some((
+        HistoricalPageMetadata {
+            status_code,
+            kind,
+            symbol,
+            page,
+            has_more,
+            truncated,
+        },
+        body,
+    )))
 }
 
 fn read_transport_frame(reader: &mut impl Read) -> Result<Option<Vec<u8>>, DomainError> {
@@ -2149,7 +3197,7 @@ fn take_length_prefixed<'a>(bytes: &'a [u8], cursor: &mut usize) -> Result<&'a [
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum JsonValue {
     Null,
-    Bool,
+    Bool(bool),
     Number(String),
     String(String),
     Array(Vec<Self>),
@@ -2174,6 +3222,13 @@ impl JsonValue {
     fn as_u64(&self) -> Option<u64> {
         match self {
             Self::Number(value) => value.parse().ok(),
+            _ => None,
+        }
+    }
+
+    fn as_bool(&self) -> Option<bool> {
+        match self {
+            Self::Bool(value) => Some(*value),
             _ => None,
         }
     }
@@ -2208,6 +3263,12 @@ impl JsonValue {
         self.object_value(key)?
             .as_u64()
             .ok_or_else(|| DomainError(format!("JSON field {key} must be an unsigned integer")))
+    }
+
+    fn required_bool(&self, key: &str) -> Result<bool, DomainError> {
+        self.object_value(key)?
+            .as_bool()
+            .ok_or_else(|| DomainError(format!("JSON field {key} must be a boolean")))
     }
 
     fn optional_u64(&self, key: &str) -> Result<Option<u64>, DomainError> {
@@ -2281,8 +3342,8 @@ impl<'a> JsonParser<'a> {
             Some(b'"') => self.string().map(JsonValue::String),
             Some(b'[') => self.array(depth + 1),
             Some(b'{') => self.object(depth + 1),
-            Some(b't') => self.literal(b"true", JsonValue::Bool),
-            Some(b'f') => self.literal(b"false", JsonValue::Bool),
+            Some(b't') => self.literal(b"true", JsonValue::Bool(true)),
+            Some(b'f') => self.literal(b"false", JsonValue::Bool(false)),
             Some(b'n') => self.literal(b"null", JsonValue::Null),
             Some(b'-' | b'0'..=b'9') => self.number().map(JsonValue::Number),
             _ => Err(DomainError(
@@ -2641,6 +3702,10 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(config.symbols, ["AAPL", "MSFT", "SPY"]);
+        assert!(config.gap_backfill_enabled);
+        assert_eq!(config.gap_backfill_page_limit, 1_000);
+        assert_eq!(config.gap_backfill_max_pages, 4);
+        assert_eq!(config.gap_backfill_max_symbols, 5);
         assert!(config.fingerprint.starts_with("sha256:"));
         assert!(
             LiveMarketConfig::parse(concat!(
@@ -2734,6 +3799,133 @@ mod tests {
         assert!(std::str::from_utf8(transport).unwrap().contains("FAKEPACA"));
         assert!(!std::str::from_utf8(transport).unwrap().contains("host"));
         assert_eq!(cursor, bytes.len());
+    }
+
+    #[test]
+    fn historical_pages_share_semantic_identity_with_live_observations() {
+        let adapter = AlpacaMarketDataAdapter::new("iex").unwrap();
+        let received = Timestamp::parse("2026-12-18T15:51:46Z").unwrap();
+        let live = adapter
+            .decode_frame(
+                br#"[{"T":"t","i":96921,"S":"AAPL","x":"D","p":126.55,"s":2,"t":"2026-12-18T15:51:44.208Z","c":["@"],"z":"C"}]"#,
+                &received,
+            )
+            .unwrap();
+        let historical = adapter
+            .decode_historical_page(
+                br#"{"symbol":"AAPL","trades":[{"i":96921,"x":"D","p":126.55,"s":2,"t":"2026-12-18T15:51:44.208Z","c":["@"],"z":"C"}],"next_page_token":null}"#,
+                "trades",
+                "AAPL",
+                &received,
+            )
+            .unwrap();
+        assert_eq!(live[0].observation_id, historical[0].observation_id);
+        assert_ne!(live[0].raw_frame_sha256, historical[0].raw_frame_sha256);
+    }
+
+    #[test]
+    fn historical_denials_are_receipted_as_quality_evidence() {
+        let root = temporary_root("history-denial");
+        let archive = LocalArchive::new(&root).unwrap();
+        let ingestion = MarketDataIngestion::new(
+            archive.clone(),
+            AlpacaMarketDataAdapter::new("sip").unwrap(),
+            Fingerprints::default(),
+        );
+        let outcome = ingestion
+            .ingest_historical_page(
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                &HistoricalPageMetadata {
+                    status_code: 403,
+                    kind: "quotes".to_owned(),
+                    symbol: "AAPL".to_owned(),
+                    page: 1,
+                    has_more: false,
+                    truncated: false,
+                },
+                b"",
+                Timestamp::parse("2026-12-18T15:51:46Z").unwrap(),
+            )
+            .unwrap();
+        assert_eq!(outcome.status_code, 403);
+        assert_eq!(outcome.canonical_event_count, 0);
+        assert!(root.join("receipts").exists());
+        assert!(root.join("quality").exists());
+        assert!(archive.read_intake_events().unwrap().is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn history_transport_metadata_is_strict_and_bounded() {
+        let metadata = br#"{"schema_version":"alpaca-history-page-v1","status":200,"kind":"trades","symbol":"AAPL","page":1,"has_more":true,"truncated":true}"#;
+        let body = br#"{"symbol":"AAPL","trades":[],"next_page_token":"next"}"#;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&(metadata.len() as u32).to_be_bytes());
+        bytes.extend_from_slice(metadata);
+        bytes.extend_from_slice(&(body.len() as u32).to_be_bytes());
+        bytes.extend_from_slice(body);
+        let (page, restored) = read_historical_page(&mut bytes.as_slice())
+            .unwrap()
+            .unwrap();
+        assert_eq!(page.symbol, "AAPL");
+        assert!(page.truncated);
+        assert_eq!(restored, body);
+        assert!(read_historical_page(&mut [0, 0, 0, 0].as_slice()).is_err());
+    }
+
+    #[test]
+    fn external_replay_publication_is_separate_and_semantically_deduplicated() {
+        let root = temporary_root("external-replay");
+        let archive = LocalArchive::new(&root).unwrap();
+        let ingestion = MarketDataIngestion::new(
+            archive.clone(),
+            AlpacaMarketDataAdapter::new("iex").unwrap(),
+            Fingerprints::default(),
+        );
+        let frame = br#"[{"T":"t","i":96921,"S":"AAPL","x":"D","p":126.55,"s":2,"t":"2026-12-18T15:51:44.208Z","c":["@"],"z":"C"}]"#;
+        for (cursor, received) in [(1, "2026-12-18T15:51:46Z"), (2, "2026-12-18T15:51:47Z")] {
+            ingestion
+                .ingest_frame(
+                    frame,
+                    Timestamp::parse(received).unwrap(),
+                    "connection001",
+                    cursor,
+                )
+                .unwrap();
+        }
+        let config = LiveMarketConfig::parse(concat!(
+            "live_market_version=1.0.0\n",
+            "feed=iex\n",
+            "symbols=AAPL\n",
+            "timeout_seconds=15\n",
+            "max_reconnect_attempts=5\n",
+        ))
+        .unwrap();
+        let supervisor = LiveMarketSupervisor::new(
+            archive.clone(),
+            PathBuf::from("unused-stream-helper"),
+            PathBuf::from("unused-history-helper"),
+            Fingerprints::default(),
+        );
+        {
+            let mut health = supervisor.health.lock().unwrap();
+            health.config = Some(config);
+            health.started_at_utc = Some(Timestamp::parse("2026-12-18T15:51:45Z").unwrap());
+        }
+        let publication = supervisor.publish_external_replay().unwrap();
+        assert_eq!(publication.event_count, 2);
+        assert!(archive.read_latest_replay_pack().unwrap().is_none());
+        let external = archive
+            .read_latest_external_entity_replay_pack(
+                "alpaca-market-data",
+                "listing:provider-projection:alpaca:AAPL",
+                "market-observation",
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(external.events.len(), 2);
+        assert_eq!(external.events[0].receipt_ids.len(), 2);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     fn take_u32_field<'a>(bytes: &'a [u8], cursor: &mut usize) -> &'a [u8] {

@@ -13,8 +13,8 @@
     dcterms:title "Market Radar intraday market ontology"@en ;
     dcterms:description "Venue-aware, sequence-aware, knowledge-time-aware concepts for inspecting intraday market observations and semantic states before any execution capability is introduced."@en ;
     dcterms:issued "2026-12-17"^^xsd:date ;
-    owl:versionInfo "0.2.0-conceptual" ;
-    owl:versionIRI <https://example.org/market-radar/intraday/0.2.0> ;
+    owl:versionInfo "0.3.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/intraday/0.3.0> ;
     owl:imports
         <https://example.org/market-radar/core>,
         <https://example.org/market-radar/security-master> .
@@ -36,6 +36,26 @@ im:MarketDataConnectionGap a owl:Class ;
     rdfs:subClassOf mr:InformationArtifact ;
     rdfs:label "market-data connection gap"@en ;
     skos:definition "Evidence that continuity was not established across a provider disconnect or reconnect. A gap is retained until a separate backfill activity resolves or classifies it."@en .
+
+im:HistoricalGapRecoveryActivity a owl:Class ;
+    rdfs:subClassOf mr:IngestionActivity ;
+    rdfs:label "historical gap-recovery activity"@en ;
+    skos:definition "A bounded, receipt-first activity that requests historical provider observations for one explicit connection-gap interval and classifies the result without asserting continuity when access is denied or capped."@en .
+
+im:HistoricalMarketDataPage a owl:Class ;
+    rdfs:subClassOf mr:SourceArtifact ;
+    rdfs:label "historical market-data response page"@en ;
+    skos:definition "The exact response body and HTTP result for one bounded historical trade or quote page, retained before parsing whether accepted or denied."@en .
+
+im:ExternalReplayPublication a owl:Class ;
+    rdfs:subClassOf mr:FingerprintedArtifact ;
+    rdfs:label "external replay publication"@en ;
+    skos:definition "An immutable compressed projection of accepted external source observations. It remains distinct from canonical truth and from a fictional teaching replay."@en .
+
+im:ExternalReplayPublicationActivity a owl:Class ;
+    rdfs:subClassOf mr:IngestionActivity ;
+    rdfs:label "external replay-publication activity"@en ;
+    skos:definition "The explicit reviewed activity that selects, semantically deduplicates, fingerprints, and seals external observations into a replay projection."@en .
 
 im:TradingCalendar a owl:Class ;
     rdfs:subClassOf mr:InformationArtifact ;
@@ -192,10 +212,55 @@ im:gapDetectedAt a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:range xsd:dateTimeStamp ;
     rdfs:label "gap detected at"@en .
 
+im:gapStartedAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:MarketDataConnectionGap ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "gap started at"@en .
+
 im:backfillStatus a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:domain im:MarketDataConnectionGap ;
     rdfs:range xsd:string ;
     rdfs:label "backfill status"@en .
+
+im:reconciledGap a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain im:HistoricalGapRecoveryActivity ;
+    rdfs:range im:MarketDataConnectionGap ;
+    rdfs:label "reconciled gap"@en .
+
+im:recoveryStatus a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:HistoricalGapRecoveryActivity ;
+    rdfs:range xsd:string ;
+    rdfs:label "recovery status"@en .
+
+im:providerHttpStatus a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:HistoricalMarketDataPage ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "provider HTTP status"@en .
+
+im:recoveryPageNumber a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:HistoricalMarketDataPage ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "recovery page number"@en .
+
+im:recoveryResponseTruncated a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:HistoricalMarketDataPage ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "recovery response truncated"@en .
+
+im:publishedExternalReplay a owl:ObjectProperty ;
+    rdfs:domain im:ExternalReplayPublicationActivity ;
+    rdfs:range im:ExternalReplayPublication ;
+    rdfs:label "published external replay"@en .
+
+im:replayObservationCount a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:ExternalReplayPublication ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "replay observation count"@en .
+
+im:replayPartitionCount a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:ExternalReplayPublication ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "replay partition count"@en .
 
 im:connectionIdentifier a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:domain im:MarketDataConnectionActivity ;

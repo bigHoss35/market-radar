@@ -49,6 +49,7 @@ class WebContractTests(unittest.TestCase):
             "/v1/paper-lab",
             "/v1/live-market",
             "/v1/live-market/credentials",
+            "/v1/live-market/replay/publish",
         ):
             self.assertIn(route, api)
         for forbidden in ("/orders", "/broker", "localstorage", "sessionstorage"):
@@ -59,6 +60,8 @@ class WebContractTests(unittest.TestCase):
         self.assertIn("macOS Keychain", live_panel)
         self.assertIn("setSecretKey(\"\")", live_panel)
         self.assertIn("no broker endpoint, order route", live_panel)
+        self.assertIn("Seal replay snapshot", live_panel)
+        self.assertIn("Semantic market state remains deliberately unclassified", live_panel)
 
     def test_spoofed_market_view_is_labeled_and_replayable(self):
         dashboard = (WEB / "src" / "components" / "MarketDashboard.tsx").read_text(

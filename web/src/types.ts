@@ -374,10 +374,24 @@ export interface LiveMarketHealth {
   feed: "sip" | "iex" | "delayed_sip" | "test" | null;
   symbols: string[];
   configuration_fingerprint: string | null;
+  gap_backfill_config: {
+    enabled: boolean;
+    page_limit: number;
+    max_pages_per_kind: number;
+    max_symbols: number;
+  } | null;
   started_at_utc: string | null;
   connection_attempts: number;
   reconnects: number;
   gap_markers: number;
+  gap_backfill_attempts: number;
+  gap_backfill_succeeded: number;
+  gap_backfill_failed: number;
+  gap_backfill_pages: number;
+  gap_backfill_observations: number;
+  gap_backfill_events: number;
+  replay_publications: number;
+  sealed_replay_events: number;
   frames_received: number;
   observations_received: number;
   semantic_duplicates: number;
@@ -387,10 +401,63 @@ export interface LiveMarketHealth {
   last_receipt_id: string | null;
   last_provider_at_utc: string | null;
   last_received_at_utc: string | null;
+  last_gap_id: string | null;
+  last_gap_status: string | null;
+  last_gap_reconciled_at_utc: string | null;
+  last_replay_fingerprint: string | null;
+  last_replay_published_at_utc: string | null;
   last_error: string | null;
   orders_permitted: false;
   truth_status: "external-source-observations-not-canonical-truth";
   recent: LiveMarketObservation[];
+}
+
+export interface ExternalReplayPublication {
+  publication_fingerprint: string;
+  published_at_utc: string;
+  event_count: number;
+  symbol_count: number;
+  partition_count: number;
+  provider_id: "alpaca-market-data";
+  truth_status: "sealed-external-source-observations-not-canonical-truth";
+  orders_permitted: false;
+}
+
+export interface ExternalMarketReplayPoint {
+  event_time_utc: string;
+  knowledge_time_utc: string;
+  received_at_utc: string;
+  sequence: number;
+  last_price: number | null;
+  bid_price: number | null;
+  ask_price: number | null;
+  trade_size: number | null;
+  bid_size: number | null;
+  ask_size: number | null;
+  market_status: string | null;
+  source_url: string;
+  receipt_id: string;
+  event_ids: string[];
+  semantic_state: "unclassified-source-observation";
+  truth_status: "external-source-observation";
+}
+
+export interface ExternalMarketReplay {
+  mode: "sealed-external-replay";
+  fictional: false;
+  provider_id: "alpaca-market-data";
+  symbol: string;
+  subject_id: string;
+  total_points: number;
+  points: ExternalMarketReplayPoint[];
+  storage: {
+    compression: "mrlzss-v1";
+    compressed_bytes: number;
+    uncompressed_bytes: number;
+    content_fingerprint: string;
+  };
+  truth_status: "sealed-external-source-observations-not-canonical-truth";
+  orders_permitted: false;
 }
 
 export interface MarketReplayPoint {

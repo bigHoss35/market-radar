@@ -42,3 +42,4 @@ Current accepted milestone decisions:
 - `0003-deterministic-intraday-lab.md`
 - `0004-provider-claim-adapters.md`
 - `0005-read-only-market-observer.md`
+- `0006-bounded-gap-recovery-and-external-replay.md`

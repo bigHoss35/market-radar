@@ -117,6 +117,15 @@ Both forms are immutable and content addressed. Entity packs are rebuildable
 read projections for UI and later ML extraction; they never replace raw bytes,
 receipts, change envelopes or the global replay contract.
 
+Accepted Alpaca observations use a separate external namespace:
+`warm/replay-external/provider=alpaca-market-data/`. Publication is an explicit
+local-admin action after observation stops. Global and per-listing packs are
+partitioned by first-seen UTC date and use the same bounded lossless codec and
+catalog integrity checks. Semantic identity merges equivalent live and
+historical deliveries while unioning their receipts and raw artifact hashes.
+The result remains a sealed projection of external claims, not canonical truth,
+and never replaces `warm/replay`.
+
 ## Access boundaries
 
 - Object storage is the durable system of record for bulk artifacts.

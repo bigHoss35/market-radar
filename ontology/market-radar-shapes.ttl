@@ -1569,6 +1569,13 @@ mrs:MarketDataConnectionGapShape
     a sh:NodeShape ;
     sh:targetClass im:MarketDataConnectionGap ;
     sh:property [
+        sh:path im:gapStartedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:lessThanOrEquals im:gapDetectedAt
+    ] ;
+    sh:property [
         sh:path im:gapDetectedAt ;
         sh:datatype xsd:dateTimeStamp ;
         sh:minCount 1 ;
@@ -1577,7 +1584,7 @@ mrs:MarketDataConnectionGapShape
     sh:property [
         sh:path im:backfillStatus ;
         sh:datatype xsd:string ;
-        sh:in ( "not-yet-available" "pending" "complete" "unrecoverable" ) ;
+        sh:in ( "pending-bounded-recovery" "recovered" "partial-cap-reached" "authentication-failed" "entitlement-denied" "rate-limited" "provider-error" "transport-or-validation-error" "disabled-by-config" "unsupported-test-feed" ) ;
         sh:minCount 1 ;
         sh:maxCount 1
     ] ;
@@ -1587,6 +1594,45 @@ mrs:MarketDataConnectionGapShape
         sh:minCount 1 ;
         sh:maxCount 1
     ] .
+
+mrs:HistoricalGapRecoveryActivityShape
+    a sh:NodeShape ;
+    sh:targetClass im:HistoricalGapRecoveryActivity ;
+    sh:property [
+        sh:path im:reconciledGap ;
+        sh:class im:MarketDataConnectionGap ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path im:recoveryStatus ;
+        sh:datatype xsd:string ;
+        sh:in ( "recovered" "partial-cap-reached" "authentication-failed" "entitlement-denied" "rate-limited" "provider-error" "transport-or-validation-error" "disabled-by-config" "unsupported-test-feed" ) ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:used ;
+        sh:class im:HistoricalMarketDataPage
+    ] ;
+    sh:property [ sh:path prov:startedAtTime ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ; sh:lessThanOrEquals prov:endedAtTime ] ;
+    sh:property [ sh:path prov:endedAtTime ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:HistoricalMarketDataPageShape
+    a sh:NodeShape ;
+    sh:targetClass im:HistoricalMarketDataPage ;
+    sh:property [ sh:path im:providerHttpStatus ; sh:datatype xsd:nonNegativeInteger ; sh:minInclusive 100 ; sh:maxInclusive 599 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path im:recoveryPageNumber ; sh:datatype xsd:positiveInteger ; sh:minInclusive 1 ; sh:maxInclusive 20 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path im:recoveryResponseTruncated ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:ExternalReplayPublicationShape
+    a sh:NodeShape ;
+    sh:targetClass im:ExternalReplayPublication ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path im:replayObservationCount ; sh:datatype xsd:nonNegativeInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path im:replayPartitionCount ; sh:datatype xsd:positiveInteger ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path prov:wasGeneratedBy ; sh:class im:ExternalReplayPublicationActivity ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 mrs:QuoteObservationShape
     a sh:NodeShape ;

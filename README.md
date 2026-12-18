@@ -122,8 +122,19 @@ data** dialog. It supports 1-30 explicit symbols on IEX, SIP, delayed SIP, or
 Alpaca's FAKEPACA test stream. Raw frames and receipts are durable before
 validation; accepted observations enter nonfictional hot/warm CDC, failures are
 quarantined, and reconnects emit visible gap markers. The adapter cannot submit
-orders. Actual provider behavior still requires the owner's credentials and
-entitlement and was not exercised by the committed test suite.
+orders. After a disconnect, a second fixed-host helper performs bounded
+historical trade-and-quote recovery for at most five configured symbols and
+records every response page before adapter parsing. Authentication, entitlement
+and rate-limit responses remain quality evidence and leave the gap visibly
+unresolved; page or symbol caps produce a partial status. After the observer is
+stopped, the UI can explicitly seal accepted external observations into a
+separate `warm/replay-external` namespace and open a compressed replay
+playhead. Live and historical deliveries are semantically deduplicated while
+retaining every receipt. They never replace the fictional teaching replay or
+become canonical truth. External replay publication and reading remain private
+until a redistribution policy is approved. Actual provider behavior still
+requires the owner's credentials and entitlement and was not exercised by the
+committed test suite.
 
 The first automated connector is intentionally a local, non-resolving fictional
 stream. `archives/fixtures/fictional-stream/intraday-session.mrscenario` defines
