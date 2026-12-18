@@ -315,8 +315,17 @@ export interface ConnectorStatus {
   market_data: {
     provider_id: "alpaca-market-data";
     enabled: boolean;
+    deployment_enabled: boolean;
+    local_start_permitted: boolean;
+    credentials_configured: boolean;
+    credential_store: "macos-keychain";
     feed: "sip" | "iex" | "delayed_sip" | "test";
-    transport_state: "disabled" | "configured-not-started";
+    transport_state:
+      | "disabled"
+      | "credential-needed"
+      | "ready"
+      | "configured-not-started"
+      | "running";
     channels: Array<"trade" | "quote" | "trading-status">;
     orders_permitted: false;
   };
@@ -326,6 +335,62 @@ export interface ConnectorStatus {
     source_url: string;
     refresh_interval_hours: number;
   };
+}
+
+export interface LiveMarketObservation {
+  observation_id: string;
+  provider_id: "alpaca-market-data";
+  feed: "sip" | "iex" | "delayed_sip" | "test";
+  kind: "trade" | "quote" | "trading-status";
+  symbol: string;
+  provider_timestamp_raw: string;
+  provider_timestamp_utc: string;
+  received_at_utc: string;
+  provider_message_id: string;
+  price_micros: number | null;
+  bid_price_micros: number | null;
+  ask_price_micros: number | null;
+  size: number | null;
+  bid_size: number | null;
+  ask_size: number | null;
+  status_code: string | null;
+  raw_frame_sha256: string;
+  truth_status: "external-source-observation";
+}
+
+export interface LiveMarketHealth {
+  provider_id: "alpaca-market-data";
+  state:
+    | "idle"
+    | "connecting"
+    | "running"
+    | "reconnecting"
+    | "stopping"
+    | "stopped"
+    | "degraded";
+  running: boolean;
+  credentials_configured: boolean;
+  credential_store: "macos-keychain";
+  feed: "sip" | "iex" | "delayed_sip" | "test" | null;
+  symbols: string[];
+  configuration_fingerprint: string | null;
+  started_at_utc: string | null;
+  connection_attempts: number;
+  reconnects: number;
+  gap_markers: number;
+  frames_received: number;
+  observations_received: number;
+  semantic_duplicates: number;
+  canonical_events_written: number;
+  quarantined_frames: number;
+  dedupe_window_resets: number;
+  last_receipt_id: string | null;
+  last_provider_at_utc: string | null;
+  last_received_at_utc: string | null;
+  last_error: string | null;
+  orders_permitted: false;
+  truth_status: "external-source-observations-not-canonical-truth";
+  recent: LiveMarketObservation[];
 }
 
 export interface MarketReplayPoint {

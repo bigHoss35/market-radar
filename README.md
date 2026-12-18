@@ -106,19 +106,24 @@ The always-on target separates a public read-only showcase from a private
 ingestion/admin plane. Connector configuration stores only projected-file
 secret references; secret values stay in the deployment secret manager and are
 never returned by the API, committed, logged, or stored in the archive. See
-[the secret boundary](docs/architecture/always-on-secrets.md). Alpaca SIP is the
-first planned real-time market-data connector, but remains disabled until a
-private deployment, entitlement, gap-recovery tests, and projected secrets
-exist. This does not add broker or order-execution capability.
+[the secret boundary](docs/architecture/always-on-secrets.md). The private local
+admin UI can also keep one atomic Alpaca market-data key pair in macOS Keychain;
+the values are cleared from the form immediately and passed to a fixed-host
+transport over private pipes. Public services cannot configure or start it.
+This does not add broker or order-execution capability.
 
 `crates/connectors` also defines the provider-neutral live-market adapter
-boundary. Its Alpaca implementation currently validates the documented stock
-trade, quote and trading-status WebSocket messages, preserving the original
-nanosecond provider timestamp, normalized millisecond time, server receipt
-time, feed, exchange/tape context, provider message identity and raw-frame
-fingerprint. Network transport and authentication remain disabled; the adapter
-cannot submit orders and is exposed by `/v1/connectors` only as readiness
-metadata until the private deployment and projected secrets are ready.
+boundary. Its Alpaca implementation validates documented stock trade, quote and
+trading-status WebSocket messages, preserving the original nanosecond provider
+timestamp, normalized millisecond time, server receipt time, feed,
+exchange/tape context, provider message identity and raw-frame fingerprint. A
+bounded, supervised private transport is now available from the UI's **Live
+data** dialog. It supports 1-30 explicit symbols on IEX, SIP, delayed SIP, or
+Alpaca's FAKEPACA test stream. Raw frames and receipts are durable before
+validation; accepted observations enter nonfictional hot/warm CDC, failures are
+quarantined, and reconnects emit visible gap markers. The adapter cannot submit
+orders. Actual provider behavior still requires the owner's credentials and
+entitlement and was not exercised by the committed test suite.
 
 The first automated connector is intentionally a local, non-resolving fictional
 stream. `archives/fixtures/fictional-stream/intraday-session.mrscenario` defines

@@ -41,3 +41,4 @@ Current accepted milestone decisions:
 - `0002-bounded-local-replay-compression.md`
 - `0003-deterministic-intraday-lab.md`
 - `0004-provider-claim-adapters.md`
+- `0005-read-only-market-observer.md`

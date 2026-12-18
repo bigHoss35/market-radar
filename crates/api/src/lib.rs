@@ -23,9 +23,10 @@ use market_radar_config::{
     ConfigKind, ConfigRegistry, ConfigSnapshot, fingerprint as config_fingerprint,
 };
 use market_radar_connectors::{
-    AlpacaMarketDataAdapter, MarketDataAdapter, SecCompanyTickerExchangeAdapter,
-    SecurityMasterClaim, SecurityMasterIngestion, SecurityMasterRepository, SecurityMasterSnapshot,
-    SecurityMasterSnapshotMetadata, SecurityMasterSourceConfig,
+    AlpacaMarketDataAdapter, LiveMarketConfig, LiveMarketSupervisor, MarketDataAdapter,
+    SecCompanyTickerExchangeAdapter, SecurityMasterClaim, SecurityMasterIngestion,
+    SecurityMasterRepository, SecurityMasterSnapshot, SecurityMasterSnapshotMetadata,
+    SecurityMasterSourceConfig,
 };
 use market_radar_domain::{
     CanonicalEvent, DomainError, Fingerprints, Timestamp, encode_fields, json_escape, sha256_hex,
@@ -35,7 +36,7 @@ use market_radar_intake::{
     CanonicalBatch, FixtureIntake, IngestionOutcome, IntakeLimits, IntakeRequest,
 };
 use market_radar_replay::{ReplayResult, StateMachine, replay_parallel};
-use market_radar_secrets::ConnectorSecretConfig;
+use market_radar_secrets::{AlpacaCredentialPair, ConnectorSecretConfig, MacOsKeychainVault};
 use market_radar_simulation::{
     ConfiguredPaperSimulation, PaperSimulationReport, SimulationResult, SimulationScenario,
     simulate_parallel,
@@ -912,6 +913,8 @@ pub struct ApiState {
     security_master_source: SecurityMasterSourceConfig,
     security_master_ingestion: SecurityMasterIngestion,
     security_master: Arc<RwLock<SecurityMasterRuntime>>,
+    local_credential_vault: MacOsKeychainVault,
+    live_market: LiveMarketSupervisor,
     repo_root: PathBuf,
     config_edits_enabled: bool,
 }
@@ -1215,6 +1218,11 @@ impl ApiState {
         };
         let audit = durable_config_audit(&config_registry)?;
         let revision = audit.len() as u64;
+        let live_market = LiveMarketSupervisor::new(
+            archive.clone(),
+            repo_root.join("scripts/stream-alpaca-market-data.py"),
+            fingerprints.clone(),
+        );
         Ok(Self {
             events,
             fingerprints,
@@ -1244,6 +1252,8 @@ impl ApiState {
             security_master_source,
             security_master_ingestion,
             security_master: Arc::new(RwLock::new(security_master_runtime)),
+            local_credential_vault: MacOsKeychainVault,
+            live_market,
             repo_root: repo_root.to_path_buf(),
             config_edits_enabled,
         })
@@ -1290,6 +1300,18 @@ impl ApiState {
         }
         if path == "/v1/security-master/refresh" {
             return self.route_security_master_refresh(method, body);
+        }
+        if path == "/v1/live-market" {
+            return self.route_live_market(method);
+        }
+        if path == "/v1/live-market/credentials" {
+            return self.route_live_market_credentials(method, body);
+        }
+        if path == "/v1/live-market/start" {
+            return self.route_live_market_start(method, body);
+        }
+        if path == "/v1/live-market/stop" {
+            return self.route_live_market_stop(method);
         }
         if path == "/v1/ingestion" {
             if method != "GET" {
@@ -1401,12 +1423,34 @@ impl ApiState {
             Ok(value) => value.descriptor(),
             Err(error) => return HttpResponse::error(500, &error.0),
         };
+        let credentials_configured = if self.config_edits_enabled {
+            match self.local_credential_vault.is_configured() {
+                Ok(value) => value,
+                Err(error) => return HttpResponse::error(500, &error.to_string()),
+            }
+        } else {
+            false
+        };
+        let transport_state = if self.live_market.is_running() {
+            "running"
+        } else if credentials_configured {
+            "ready"
+        } else if self.connector_config.alpaca_enabled {
+            "configured-not-started"
+        } else if !self.config_edits_enabled {
+            "disabled"
+        } else {
+            "credential-needed"
+        };
         HttpResponse::json(
             200,
             &format!(
                 concat!(
                     "{{\"market_data\":{{\"provider_id\":\"{}\",",
-                    "\"enabled\":{},\"feed\":\"{}\",\"transport_state\":\"{}\",",
+                    "\"enabled\":{},\"deployment_enabled\":{},",
+                    "\"local_start_permitted\":{},\"credentials_configured\":{},",
+                    "\"credential_store\":\"macos-keychain\",",
+                    "\"feed\":\"{}\",\"transport_state\":\"{}\",",
                     "\"channels\":[\"trade\",\"quote\",\"trading-status\"],",
                     "\"orders_permitted\":false}},",
                     "\"security_master\":{{\"provider_id\":",
@@ -1414,18 +1458,128 @@ impl ApiState {
                     "\"source_url\":\"{}\",\"refresh_interval_hours\":{}}}}}\n"
                 ),
                 alpaca.provider_id,
+                self.connector_config.alpaca_enabled || self.live_market.is_running(),
                 self.connector_config.alpaca_enabled,
+                self.config_edits_enabled && MacOsKeychainVault::supported(),
+                credentials_configured,
                 json_escape(&self.connector_config.alpaca_feed),
-                if self.connector_config.alpaca_enabled {
-                    "configured-not-started"
-                } else {
-                    "disabled"
-                },
+                transport_state,
                 self.security_master_source.sec_enabled,
                 json_escape(&self.security_master_source.sec_source_url),
                 self.security_master_source.refresh_interval_hours,
             ),
         )
+    }
+
+    fn route_live_market(&self, method: &str) -> HttpResponse {
+        if method != "GET" {
+            return HttpResponse::error(405, "GET is required for live market health");
+        }
+        let configured = if self.config_edits_enabled {
+            match self.local_credential_vault.is_configured() {
+                Ok(value) => value,
+                Err(error) => return HttpResponse::error(500, &error.to_string()),
+            }
+        } else {
+            false
+        };
+        match self.live_market.health_json(configured) {
+            Ok(body) => HttpResponse::json(200, &body),
+            Err(error) => HttpResponse::error(500, &error.0),
+        }
+    }
+
+    fn route_live_market_credentials(&self, method: &str, body: &str) -> HttpResponse {
+        if !self.config_edits_enabled {
+            return HttpResponse::error(
+                403,
+                "credential management is disabled on the public read-only service",
+            );
+        }
+        if !MacOsKeychainVault::supported() {
+            return HttpResponse::error(503, "the local credential vault requires macOS Keychain");
+        }
+        if self.live_market.is_running() {
+            return HttpResponse::error(
+                409,
+                "stop the market observer before changing its credentials",
+            );
+        }
+        match method {
+            "POST" => {
+                let pair = match AlpacaCredentialPair::parse_request(body) {
+                    Ok(value) => value,
+                    Err(error) => return HttpResponse::error(400, &error.to_string()),
+                };
+                if let Err(error) = self.local_credential_vault.store(&pair) {
+                    return HttpResponse::error(500, &error.to_string());
+                }
+            }
+            "DELETE" => {
+                if let Err(error) = self.local_credential_vault.delete() {
+                    return HttpResponse::error(500, &error.to_string());
+                }
+            }
+            _ => {
+                return HttpResponse::error(
+                    405,
+                    "POST or DELETE is required for local credentials",
+                );
+            }
+        }
+        match self.live_market.health_json(method == "POST") {
+            Ok(response) => HttpResponse::json(200, &response),
+            Err(error) => HttpResponse::error(500, &error.0),
+        }
+    }
+
+    fn route_live_market_start(&self, method: &str, body: &str) -> HttpResponse {
+        if method != "POST" {
+            return HttpResponse::error(405, "POST is required to start market observation");
+        }
+        if !self.config_edits_enabled {
+            return HttpResponse::error(
+                403,
+                "live market observation is disabled on the public read-only service",
+            );
+        }
+        let config = match LiveMarketConfig::parse(body) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(400, &error.0),
+        };
+        let credentials = match self.local_credential_vault.load() {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(409, &error.to_string()),
+        };
+        if let Err(error) = self.live_market.start(config, credentials) {
+            return HttpResponse::error(409, &error.0);
+        }
+        match self.live_market.health_json(true) {
+            Ok(response) => HttpResponse::json(201, &response),
+            Err(error) => HttpResponse::error(500, &error.0),
+        }
+    }
+
+    fn route_live_market_stop(&self, method: &str) -> HttpResponse {
+        if method != "POST" {
+            return HttpResponse::error(405, "POST is required to stop market observation");
+        }
+        if !self.config_edits_enabled {
+            return HttpResponse::error(
+                403,
+                "live market observation is disabled on the public read-only service",
+            );
+        }
+        if let Err(error) = self.live_market.stop() {
+            return HttpResponse::error(500, &error.0);
+        }
+        match self
+            .live_market
+            .health_json(self.local_credential_vault.is_configured().unwrap_or(false))
+        {
+            Ok(response) => HttpResponse::json(200, &response),
+            Err(error) => HttpResponse::error(500, &error.0),
+        }
     }
 
     fn route_intake(&self, method: &str, query: &str, body: &str) -> HttpResponse {

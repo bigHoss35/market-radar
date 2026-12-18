@@ -36,3 +36,22 @@ Enabling a market connector requires all of the following:
 Broker/order credentials are a separate future boundary. They are not accepted
 by the current application and must not be added merely because a market-data
 connector is enabled.
+
+## Private local development
+
+The loopback-only editable service supports one local alternative for the
+read-only Alpaca market-data observer. The **Live data** form sends the key ID
+and secret once to the local service, then clears both fields before awaiting a
+response. Browser local storage, session storage, SQLite and the operational
+archive are not used.
+
+The service stores both values atomically in one macOS Keychain generic-password
+item. `/usr/bin/security` receives the combined value through standard input
+with `-w` as the final option, never as a command argument. Loading uses a pipe
+directly into the fixed-host transport bootstrap. API status exposes only
+configured/not-configured. Stopping the observer drops and clears the in-memory
+Rust wrapper; **Forget Keychain credentials** removes the item while stopped.
+
+This local ceremony is not the hosted deployment design. Public services reject
+all credential and observer mutations, and production continues to require
+projected secret files and private workload identity.

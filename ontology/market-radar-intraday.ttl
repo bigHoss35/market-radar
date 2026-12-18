@@ -13,8 +13,8 @@
     dcterms:title "Market Radar intraday market ontology"@en ;
     dcterms:description "Venue-aware, sequence-aware, knowledge-time-aware concepts for inspecting intraday market observations and semantic states before any execution capability is introduced."@en ;
     dcterms:issued "2026-12-17"^^xsd:date ;
-    owl:versionInfo "0.1.0-conceptual" ;
-    owl:versionIRI <https://example.org/market-radar/intraday/0.1.0> ;
+    owl:versionInfo "0.2.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/intraday/0.2.0> ;
     owl:imports
         <https://example.org/market-radar/core>,
         <https://example.org/market-radar/security-master> .
@@ -26,6 +26,16 @@ im:MarketDataFeed a owl:Class ;
 im:FeedEntitlement a owl:Class ;
     rdfs:subClassOf mr:Policy ;
     rdfs:label "feed entitlement"@en .
+
+im:MarketDataConnectionActivity a owl:Class ;
+    rdfs:subClassOf mr:IngestionActivity ;
+    rdfs:label "market-data connection activity"@en ;
+    skos:definition "A bounded read-only connection that authenticates to a market-data feed, subscribes to observations, and generates receipts without any broker or order capability."@en .
+
+im:MarketDataConnectionGap a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "market-data connection gap"@en ;
+    skos:definition "Evidence that continuity was not established across a provider disconnect or reconnect. A gap is retained until a separate backfill activity resolves or classifies it."@en .
 
 im:TradingCalendar a owl:Class ;
     rdfs:subClassOf mr:InformationArtifact ;
@@ -171,4 +181,34 @@ im:sequenceGapDetected a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:domain mr:MarketObservation ;
     rdfs:range xsd:boolean ;
     rdfs:label "sequence gap detected"@en .
+
+im:detectedGap a owl:ObjectProperty ;
+    rdfs:domain im:MarketDataConnectionActivity ;
+    rdfs:range im:MarketDataConnectionGap ;
+    rdfs:label "detected gap"@en .
+
+im:gapDetectedAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:MarketDataConnectionGap ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "gap detected at"@en .
+
+im:backfillStatus a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:MarketDataConnectionGap ;
+    rdfs:range xsd:string ;
+    rdfs:label "backfill status"@en .
+
+im:connectionIdentifier a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain im:MarketDataConnectionActivity ;
+    rdfs:range xsd:string ;
+    rdfs:label "connection identifier"@en .
+
+im:providerMessageIdentifier a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:MarketObservation ;
+    rdfs:range xsd:string ;
+    rdfs:label "provider message identifier"@en .
+
+im:rawFrameFingerprint a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain mr:MarketObservation ;
+    rdfs:range xsd:string ;
+    rdfs:label "raw frame fingerprint"@en .
 

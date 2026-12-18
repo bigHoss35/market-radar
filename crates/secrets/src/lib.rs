@@ -7,9 +7,13 @@
 use std::collections::BTreeMap;
 use std::fmt::{Debug, Formatter};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 const MAX_SECRET_BYTES: u64 = 8_192;
+const ALPACA_KEYCHAIN_SERVICE: &str = "com.market-radar.alpaca-market-data";
+const ALPACA_KEYCHAIN_ACCOUNT: &str = "alpaca-market-data";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectorSecretConfig {
@@ -214,6 +218,238 @@ impl std::fmt::Display for SecretError {
 }
 
 impl std::error::Error for SecretError {}
+
+/// A short-lived Alpaca market-data credential pair. It is intentionally not
+/// cloneable, serializable, displayable, or debuggable. Both buffers are
+/// cleared when the value leaves scope.
+pub struct AlpacaCredentialPair {
+    key_id: Vec<u8>,
+    secret_key: Vec<u8>,
+}
+
+impl AlpacaCredentialPair {
+    pub fn parse_request(body: &str) -> Result<Self, SecretError> {
+        if body.len() > 1_024 {
+            return Err(SecretError(
+                "credential request exceeds the reviewed byte limit".to_owned(),
+            ));
+        }
+        let mut lines = body.lines();
+        if lines.next() != Some("MARKET-RADAR-ALPACA-CREDENTIALS/1") {
+            return Err(SecretError(
+                "credential request has an invalid format".to_owned(),
+            ));
+        }
+        let key_id = lines
+            .next()
+            .and_then(|line| line.strip_prefix("key_id="))
+            .ok_or_else(|| SecretError("credential request lacks key_id".to_owned()))?;
+        let secret_key = lines
+            .next()
+            .and_then(|line| line.strip_prefix("secret_key="))
+            .ok_or_else(|| SecretError("credential request lacks secret_key".to_owned()))?;
+        if lines.any(|line| !line.is_empty()) {
+            return Err(SecretError(
+                "credential request contains unexpected fields".to_owned(),
+            ));
+        }
+        Self::new(key_id.as_bytes().to_vec(), secret_key.as_bytes().to_vec())
+    }
+
+    fn new(mut key_id: Vec<u8>, mut secret_key: Vec<u8>) -> Result<Self, SecretError> {
+        if !valid_alpaca_token(&key_id) || !valid_alpaca_token(&secret_key) {
+            key_id.fill(0);
+            secret_key.fill(0);
+            return Err(SecretError(
+                "Alpaca market-data credentials must be 8-256 ASCII letters, digits, '-' or '_'"
+                    .to_owned(),
+            ));
+        }
+        Ok(Self { key_id, secret_key })
+    }
+
+    pub fn key_id_utf8(&self) -> Result<&str, SecretError> {
+        std::str::from_utf8(&self.key_id)
+            .map_err(|_| SecretError("Alpaca key ID is not UTF-8".to_owned()))
+    }
+
+    pub fn secret_key_utf8(&self) -> Result<&str, SecretError> {
+        std::str::from_utf8(&self.secret_key)
+            .map_err(|_| SecretError("Alpaca secret key is not UTF-8".to_owned()))
+    }
+
+    fn encoded_for_keychain(&self) -> Vec<u8> {
+        let mut encoded = Vec::with_capacity(self.key_id.len() + self.secret_key.len() + 1);
+        encoded.extend_from_slice(&self.key_id);
+        encoded.push(b':');
+        encoded.extend_from_slice(&self.secret_key);
+        encoded
+    }
+}
+
+impl Drop for AlpacaCredentialPair {
+    fn drop(&mut self) {
+        self.key_id.fill(0);
+        self.secret_key.fill(0);
+    }
+}
+
+fn valid_alpaca_token(value: &[u8]) -> bool {
+    (8..=256).contains(&value.len())
+        && value
+            .iter()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+}
+
+/// Local development vault backed by one atomic macOS Keychain generic
+/// password item. The pair is stored together to avoid half-updated keys.
+/// Production deployments continue to use projected-file references.
+#[derive(Debug, Clone, Default)]
+pub struct MacOsKeychainVault;
+
+impl MacOsKeychainVault {
+    #[must_use]
+    pub const fn supported() -> bool {
+        cfg!(target_os = "macos")
+    }
+
+    pub fn is_configured(&self) -> Result<bool, SecretError> {
+        if !Self::supported() {
+            return Ok(false);
+        }
+        let status = Command::new("/usr/bin/security")
+            .args([
+                "find-generic-password",
+                "-s",
+                ALPACA_KEYCHAIN_SERVICE,
+                "-a",
+                ALPACA_KEYCHAIN_ACCOUNT,
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|_| SecretError("macOS Keychain status is unavailable".to_owned()))?;
+        Ok(status.success())
+    }
+
+    pub fn store(&self, pair: &AlpacaCredentialPair) -> Result<(), SecretError> {
+        if !Self::supported() {
+            return Err(SecretError(
+                "the local credential vault requires macOS Keychain".to_owned(),
+            ));
+        }
+        let mut encoded = pair.encoded_for_keychain();
+        let result = (|| {
+            let mut child = Command::new("/usr/bin/security")
+                .args([
+                    "add-generic-password",
+                    "-a",
+                    ALPACA_KEYCHAIN_ACCOUNT,
+                    "-s",
+                    ALPACA_KEYCHAIN_SERVICE,
+                    "-l",
+                    "Market Radar Alpaca market data",
+                    "-U",
+                    "-w",
+                ])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|_| SecretError("macOS Keychain write could not start".to_owned()))?;
+            let mut input = child
+                .stdin
+                .take()
+                .ok_or_else(|| SecretError("macOS Keychain input is unavailable".to_owned()))?;
+            input
+                .write_all(&encoded)
+                .and_then(|()| input.write_all(b"\n"))
+                .map_err(|_| SecretError("macOS Keychain write failed".to_owned()))?;
+            drop(input);
+            let status = child
+                .wait()
+                .map_err(|_| SecretError("macOS Keychain write did not finish".to_owned()))?;
+            if !status.success() {
+                return Err(SecretError(
+                    "macOS Keychain rejected the credential update".to_owned(),
+                ));
+            }
+            Ok(())
+        })();
+        encoded.fill(0);
+        result
+    }
+
+    pub fn load(&self) -> Result<AlpacaCredentialPair, SecretError> {
+        if !Self::supported() {
+            return Err(SecretError(
+                "the local credential vault requires macOS Keychain".to_owned(),
+            ));
+        }
+        let output = Command::new("/usr/bin/security")
+            .args([
+                "find-generic-password",
+                "-s",
+                ALPACA_KEYCHAIN_SERVICE,
+                "-a",
+                ALPACA_KEYCHAIN_ACCOUNT,
+                "-w",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .output()
+            .map_err(|_| SecretError("macOS Keychain read could not start".to_owned()))?;
+        if !output.status.success() {
+            return Err(SecretError(
+                "Alpaca market-data credentials are not configured".to_owned(),
+            ));
+        }
+        let mut encoded = output.stdout;
+        while encoded
+            .last()
+            .is_some_and(|byte| matches!(byte, b'\n' | b'\r'))
+        {
+            encoded.pop();
+        }
+        let result = encoded
+            .iter()
+            .position(|byte| *byte == b':')
+            .ok_or_else(|| SecretError("stored credential pair is invalid".to_owned()))
+            .and_then(|split| {
+                AlpacaCredentialPair::new(encoded[..split].to_vec(), encoded[split + 1..].to_vec())
+            });
+        encoded.fill(0);
+        result
+    }
+
+    pub fn delete(&self) -> Result<(), SecretError> {
+        if !Self::supported() {
+            return Ok(());
+        }
+        let status = Command::new("/usr/bin/security")
+            .args([
+                "delete-generic-password",
+                "-s",
+                ALPACA_KEYCHAIN_SERVICE,
+                "-a",
+                ALPACA_KEYCHAIN_ACCOUNT,
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|_| SecretError("macOS Keychain delete is unavailable".to_owned()))?;
+        if status.success() || !self.is_configured()? {
+            Ok(())
+        } else {
+            Err(SecretError(
+                "macOS Keychain could not remove the credential pair".to_owned(),
+            ))
+        }
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct SecretResolver {
@@ -421,6 +657,27 @@ mod tests {
         .unwrap();
         assert!(ConnectorSecretConfig::load(&config).is_err());
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn local_credential_request_is_strict_and_redacted_by_type() {
+        let pair = AlpacaCredentialPair::parse_request(concat!(
+            "MARKET-RADAR-ALPACA-CREDENTIALS/1\n",
+            "key_id=PKTESTKEY12345678\n",
+            "secret_key=TESTSECRET1234567890\n"
+        ))
+        .unwrap();
+        assert_eq!(pair.key_id_utf8().unwrap(), "PKTESTKEY12345678");
+        assert_eq!(pair.secret_key_utf8().unwrap(), "TESTSECRET1234567890");
+        assert!(AlpacaCredentialPair::parse_request("key_id=visible").is_err());
+        assert!(
+            AlpacaCredentialPair::parse_request(concat!(
+                "MARKET-RADAR-ALPACA-CREDENTIALS/1\n",
+                "key_id=too:permissive\n",
+                "secret_key=TESTSECRET1234567890\n"
+            ))
+            .is_err()
+        );
     }
 
     #[cfg(unix)]

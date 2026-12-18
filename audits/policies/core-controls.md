@@ -24,3 +24,13 @@
     market observation; original timestamp precision remains available.
 16. Market-data adapters expose no broker or order route and cannot activate
     themselves from public UI input.
+17. Local market-data credentials enter only through a loopback admin request,
+    are stored as one atomic macOS Keychain item, are passed to the fixed-host
+    transport over private pipes, and are never returned by an API.
+18. Every actual provider frame is stored with an immutable receipt before
+    parsing; invalid frames receive quality evidence and a quarantine marker.
+19. Every lost live connection emits an immutable gap marker. Continuity stays
+    unknown until an explicit backfill activity resolves or classifies the gap.
+20. A live observer activation is bounded to 1-30 explicit symbols and a
+    reviewed feed, timeout and reconnect limit; it cannot use a wildcard ticker
+    subscription or an arbitrary host.

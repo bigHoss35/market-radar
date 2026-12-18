@@ -148,6 +148,20 @@ test("keeps the ticker universe claim-based and progressively disclosed", async 
   await expect(firstCompany.getByText(/not been promoted to canonical truth/i)).toBeVisible();
 });
 
+test("keeps live observation read-only and credentials progressively disclosed", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Explore the market/ }).click();
+  await page.getByRole("button", { name: "Live data" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("heading", { name: "Watch actual market messages arrive" })
+  ).toBeVisible();
+  await expect(dialog.getByText("Observation only")).toBeVisible();
+  await expect(dialog.getByText(/no broker endpoint, order route/i)).toBeVisible();
+  await expect(dialog.getByText("Credentials are not configured")).toBeVisible();
+  await expect(dialog.getByLabel("Alpaca secret key")).toHaveAttribute("type", "password");
+});
+
 test("has no automated accessibility violations in the rendered overview", async ({
   page
 }) => {

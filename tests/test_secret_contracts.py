@@ -24,10 +24,15 @@ class SecretBoundaryContractTests(unittest.TestCase):
             "MAX_SECRET_BYTES",
             "environment secrets are disabled in production mode",
             "resolves outside the allowed root",
+            "MacOsKeychainVault",
+            '"-w",',
+            ".stdin(Stdio::piped())",
+            "encoded.fill(0)",
         ):
             self.assertIn(required, source)
         self.assertNotIn("impl Clone for SecretValue", source)
         self.assertNotIn("impl std::fmt::Display for SecretValue", source)
+        self.assertNotIn("derive(Debug, Clone)\npub struct AlpacaCredentialPair", source)
 
     def test_repository_has_no_common_private_key_or_aws_key_material(self):
         ignored_parts = {".git", "target", "node_modules", "dist", "generated"}

@@ -76,6 +76,10 @@ class RustWorkspaceContractTests(unittest.TestCase):
             "provider_timestamp_raw",
             "received_at_utc",
             "raw_frame_sha256",
+            "LiveMarketSupervisor",
+            "write_gap_marker",
+            "store_raw_with_media_type",
+            "ChangeEnvelope::new_external",
             "orders_permitted",
         ):
             self.assertIn(contract, connectors if contract != "orders_permitted" else (ROOT / "crates" / "api" / "src" / "lib.rs").read_text(encoding="utf-8"))

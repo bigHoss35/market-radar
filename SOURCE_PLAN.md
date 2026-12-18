@@ -21,14 +21,17 @@ infrastructure and recovery logic. Connector credentials are resolved only
 through projected secret references; `config/v2-connectors.conf` keeps the
 connector disabled until the private deployment is ready.
 
-The provider-neutral frame adapter is implemented in `crates/connectors`. It
-currently accepts the documented Alpaca stock `t`, `q`, and `s` payloads and
-preserves feed, exchange/tape context, raw provider timestamp, normalized UTC
-time, receipt time, provider identity and raw-frame fingerprint. It deliberately
-does not open a WebSocket or resolve credentials yet. The remaining transport
-milestone is one supervised private connection with bounded subscription,
-reconnect, backfill/gap evidence and entitlement tests; it must feed the same
-receipt-first CDC path and must not introduce a broker endpoint.
+The provider-neutral frame adapter and first private transport are implemented
+in `crates/connectors`. The adapter accepts documented Alpaca stock `t`, `q`,
+and `s` payloads and preserves feed, exchange/tape context, raw provider
+timestamp, normalized UTC time, receipt time, provider identity and raw-frame
+fingerprint. A supervised fixed-host WebSocket helper authenticates over a
+private pipe, subscribes to 1-30 explicit symbols, and feeds the receipt-first
+CDC path. Local credentials are one atomic macOS Keychain item; hosted
+credentials remain projected files. Invalid frames quarantine and reconnects
+create immutable unresolved gap markers. The next connector milestone is
+entitlement-aware historical backfill and sealed replay-pack publication, not a
+broker endpoint.
 
 The first external security-master source is also implemented. The local admin
 UI can retrieve the SEC company/ticker/exchange association file from the fixed
@@ -50,6 +53,8 @@ semantics.
 
 Official references:
 - https://docs.alpaca.markets/us/docs/paper-trading
+- https://docs.alpaca.markets/us/docs/streaming-market-data
+- https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data
 - https://docs.alpaca.markets/us/reference/stocksnapshots-1
 - https://docs.alpaca.markets/us/reference/news-3
 - https://www.sec.gov/search-filings/edgar-application-programming-interfaces

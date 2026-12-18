@@ -162,4 +162,21 @@ describe("human-friendly progressive disclosure", () => {
     expect(entry.getByText("Projected security")).toBeInTheDocument();
     expect(entry.getByText(/not been promoted to canonical truth/i)).toBeInTheDocument();
   });
+
+  it("introduces live observation without exposing trading or credentials", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
+    await screen.findByRole("heading", { name: "Market now" });
+    fireEvent.click(screen.getByRole("button", { name: "Live data" }));
+
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      dialog.getByRole("heading", { name: "Watch actual market messages arrive" })
+    ).toBeInTheDocument();
+    expect(dialog.getByText("Observation only")).toBeInTheDocument();
+    expect(dialog.getByText(/no broker endpoint, order route/i)).toBeInTheDocument();
+    expect(await dialog.findByText("Credentials are not configured")).toBeInTheDocument();
+    expect(dialog.getByLabelText("Alpaca API key ID")).toHaveValue("");
+    expect(dialog.getByLabelText("Alpaca secret key")).toHaveAttribute("type", "password");
+  });
 });

@@ -653,6 +653,8 @@ ex:ingestion {
         mr:unitCode "USD" ;
         mr:occurredAt "2026-12-16T14:31:59Z"^^xsd:dateTimeStamp ;
         mr:firstSeenAt "2026-12-16T14:32:01Z"^^xsd:dateTimeStamp ;
+        mr:receivedAt "2026-12-16T14:32:01Z"^^xsd:dateTimeStamp ;
+        mr:sourceTimestampLexical "2026-12-16T14:31:59.000000000Z" ;
         im:reportedByFeed ex:FictionalMarketFeed ;
         im:reportedForListing ex:FictionalListing ;
         im:reportedVenue ex:FictionalVenue ;

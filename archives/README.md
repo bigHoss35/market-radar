@@ -19,3 +19,12 @@ partitions, immutable receipts and quality reports, fingerprinted snapshots
 under `security-master/`, and only a small replaceable current-snapshot index
 under `runtime/security-master/`. Provider data remains ignored operational
 state and is never committed as a demonstration fixture.
+
+The private live market observer writes original Alpaca WebSocket text frames
+under `raw/received_date=...`, immutable receipts and quality reports beside
+them, accepted canonical fields under `intake-inbox/`, and external
+`mrcdc-v1` envelopes under UTC-partitioned `hot/cdc/` and `warm/cdc/` paths.
+Reconnect uncertainty is an immutable object under `warm/gaps/`; it is not
+silently imputed. Runtime configuration snapshots contain feed, symbols,
+limits, and fingerprints only—never credentials. Generated provider data stays
+ignored and is not a committed fixture.

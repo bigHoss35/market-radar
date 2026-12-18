@@ -525,10 +525,48 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
             .contains("\"provider_id\":\"alpaca-market-data\"")
     );
     assert!(connectors.body.contains("\"orders_permitted\":false"));
+    let public = ApiState::load(&repo, &archive).unwrap();
     assert_eq!(
-        ApiState::load(&repo, &archive)
-            .unwrap()
+        public
             .route_with_body("POST", "/v1/security-master/refresh", "owner@example.com")
+            .status,
+        403
+    );
+    let live_health = public.route("GET", "/v1/live-market");
+    assert_eq!(live_health.status, 200, "{}", live_health.body);
+    assert!(live_health.body.contains("\"orders_permitted\":false"));
+    assert!(
+        live_health
+            .body
+            .contains("\"credentials_configured\":false")
+    );
+    assert_eq!(
+        public
+            .route_with_body(
+                "POST",
+                "/v1/live-market/start",
+                concat!(
+                    "live_market_version=1.0.0\n",
+                    "feed=test\n",
+                    "symbols=FAKEPACA\n",
+                    "timeout_seconds=15\n",
+                    "max_reconnect_attempts=5\n"
+                ),
+            )
+            .status,
+        403
+    );
+    assert_eq!(
+        public
+            .route_with_body(
+                "POST",
+                "/v1/live-market/credentials",
+                concat!(
+                    "MARKET-RADAR-ALPACA-CREDENTIALS/1\n",
+                    "key_id=PKTESTKEY12345678\n",
+                    "secret_key=TESTSECRET1234567890\n"
+                ),
+            )
             .status,
         403
     );

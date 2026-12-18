@@ -1550,6 +1550,42 @@ mrs:IntradayMarketObservationShape
         sh:datatype xsd:boolean ;
         sh:minCount 1 ;
         sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:receivedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path mr:sourceTimestampLexical ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] .
+
+mrs:MarketDataConnectionGapShape
+    a sh:NodeShape ;
+    sh:targetClass im:MarketDataConnectionGap ;
+    sh:property [
+        sh:path im:gapDetectedAt ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path im:backfillStatus ;
+        sh:datatype xsd:string ;
+        sh:in ( "not-yet-available" "pending" "complete" "unrecoverable" ) ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path prov:wasGeneratedBy ;
+        sh:class im:MarketDataConnectionActivity ;
+        sh:minCount 1 ;
+        sh:maxCount 1
     ] .
 
 mrs:QuoteObservationShape

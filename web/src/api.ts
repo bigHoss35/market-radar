@@ -16,6 +16,7 @@ import type {
   IntakeResult,
   IntakeSummary,
   IngestionHealth,
+  LiveMarketHealth,
   ManifestResponse,
   MarketDashboardSnapshot,
   MarketReplayResponse,
@@ -312,6 +313,10 @@ export async function loadConnectorStatus(
       market_data: {
         provider_id: "alpaca-market-data",
         enabled: false,
+        deployment_enabled: false,
+        local_start_permitted: false,
+        credentials_configured: false,
+        credential_store: "macos-keychain",
         feed: "sip",
         transport_state: "disabled",
         channels: ["trade", "quote", "trading-status"],
@@ -326,6 +331,110 @@ export async function loadConnectorStatus(
     };
   }
   return fetchJson<ConnectorStatus>("/v1/connectors");
+}
+
+export async function loadLiveMarket(
+  mode: DemoBundle["mode"],
+  signal?: AbortSignal
+): Promise<LiveMarketHealth> {
+  if (forceDemo || mode === "snapshot") return previewLiveMarket();
+  return fetchJson<LiveMarketHealth>("/v1/live-market", { signal });
+}
+
+export async function storeAlpacaMarketCredentials(
+  mode: DemoBundle["mode"],
+  keyId: string,
+  secretKey: string
+): Promise<LiveMarketHealth> {
+  if (forceDemo || mode === "snapshot") {
+    throw new Error("A private local service is required to use macOS Keychain.");
+  }
+  const body = [
+    "MARKET-RADAR-ALPACA-CREDENTIALS/1",
+    `key_id=${keyId}`,
+    `secret_key=${secretKey}`,
+    ""
+  ].join("\n");
+  return fetchJson<LiveMarketHealth>("/v1/live-market/credentials", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    body
+  });
+}
+
+export async function forgetAlpacaMarketCredentials(
+  mode: DemoBundle["mode"]
+): Promise<LiveMarketHealth> {
+  if (forceDemo || mode === "snapshot") {
+    throw new Error("A private local service is required to use macOS Keychain.");
+  }
+  return fetchJson<LiveMarketHealth>("/v1/live-market/credentials", {
+    method: "DELETE"
+  });
+}
+
+export async function startLiveMarket(
+  mode: DemoBundle["mode"],
+  feed: "iex" | "sip" | "delayed_sip" | "test",
+  symbols: string[]
+): Promise<LiveMarketHealth> {
+  if (forceDemo || mode === "snapshot") {
+    throw new Error("A private local service is required to start external observation.");
+  }
+  const body = [
+    "live_market_version=1.0.0",
+    `feed=${feed}`,
+    `symbols=${symbols.join(",")}`,
+    "timeout_seconds=15",
+    "max_reconnect_attempts=5",
+    ""
+  ].join("\n");
+  return fetchJson<LiveMarketHealth>("/v1/live-market/start", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    body
+  });
+}
+
+export async function stopLiveMarket(
+  mode: DemoBundle["mode"]
+): Promise<LiveMarketHealth> {
+  if (forceDemo || mode === "snapshot") return previewLiveMarket();
+  return fetchJson<LiveMarketHealth>("/v1/live-market/stop", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    body: ""
+  });
+}
+
+function previewLiveMarket(): LiveMarketHealth {
+  return {
+    provider_id: "alpaca-market-data",
+    state: "idle",
+    running: false,
+    credentials_configured: false,
+    credential_store: "macos-keychain",
+    feed: null,
+    symbols: [],
+    configuration_fingerprint: null,
+    started_at_utc: null,
+    connection_attempts: 0,
+    reconnects: 0,
+    gap_markers: 0,
+    frames_received: 0,
+    observations_received: 0,
+    semantic_duplicates: 0,
+    canonical_events_written: 0,
+    quarantined_frames: 0,
+    dedupe_window_resets: 0,
+    last_receipt_id: null,
+    last_provider_at_utc: null,
+    last_received_at_utc: null,
+    last_error: null,
+    orders_permitted: false,
+    truth_status: "external-source-observations-not-canonical-truth",
+    recent: []
+  };
 }
 
 export async function refreshSecurityMaster(

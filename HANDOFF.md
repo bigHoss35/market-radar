@@ -31,8 +31,10 @@ store a reviewed observation, while raw bytes, receipts, change envelopes,
 checkpoints, quality reports, semantic reports, quarantine markers, replay packs,
 and canonical inbox records remain auditable. The public server is read-only. A dedicated
 Rust secret boundary resolves projected files, redacts formatting and clears
-memory; the committed Alpaca SIP connector config is disabled and contains
-references only. No v2 broker or order execution capability exists.
+memory; the committed Alpaca SIP deployment config is disabled and contains
+references only. A separate loopback-only local ceremony stores one atomic
+market-data pair in macOS Keychain without returning it to the API. No v2
+broker or order execution capability exists.
 
 The latest scalability pass added a central typed configuration registry for
 all seven v2 policy families, immutable durable activation history, replay-pack
@@ -45,7 +47,7 @@ for a later S3-compatible adapter. The React client polls only the data that can
 actually change and surfaces live failures instead of silently replacing them
 with fictional fallback data.
 
-The next real-data foundation is now present. `crates/connectors` contains a
+The real-data foundation is now operational. `crates/connectors` contains a
 provider-neutral security-master adapter and market-message adapter. The local
 admin UI's **Universe** panel can refresh the reviewed SEC
 `company_tickers_exchange.json` destination, using a transient operator contact
@@ -53,18 +55,24 @@ for the SEC User-Agent, then archive raw bytes and receipt before parsing. The
 result is an immutable, fingerprinted snapshot of unverified issuer/name,
 ticker and exchange claims; it is searchable and survives restart. The public
 service cannot refresh it. The Alpaca market-data adapter decodes and validates
-official trade, quote and trading-status frames with separate provider and
-receipt times, but has no network transport, credential resolution in this
-path, broker API, or order capability.
+official trade, quote and trading-status frames with separate original
+provider, normalized provider and receipt times. The private **Live data** flow
+stores an atomic credential pair in macOS Keychain, launches a fixed-host
+standard-library WebSocket helper over private pipes, supervises a bounded
+watchlist, writes raw bytes and receipts before parsing, quarantines invalid
+frames, emits nonfictional hot/warm CDC, and preserves every reconnect as a gap
+marker. The public service cannot configure or start it. No broker API or order
+capability exists.
 
 ## Agreed next direction
 
 Preserve version 0.2 as a working reference and continue version 2 side by side.
 The initial ontology, guided interface, full fictional market session, semantic
 intraday state projection and local strategy lab are now implemented. Keep the
-next work focused on the private Alpaca WebSocket transport and supervised
-gap/reconnect path behind the completed adapter, authenticated GitOps config
-promotion, an S3-compatible `ObjectStore` adapter, remaining
+next work focused on entitlement-aware historical gap reconciliation, mapping
+provider symbols to reviewed security-master listings, sealed compressed
+external replay-pack publication, authenticated GitOps config promotion, an
+S3-compatible `ObjectStore` adapter, remaining
 manifest/event/projection store interfaces and point-in-time ML dataset export;
 do not add GraphRAG before the
 validated graph and natural-language query allowlist are ready.

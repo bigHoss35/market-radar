@@ -47,10 +47,18 @@ class WebContractTests(unittest.TestCase):
             "/v1/market-dashboard",
             "/v1/market-replay",
             "/v1/paper-lab",
+            "/v1/live-market",
+            "/v1/live-market/credentials",
         ):
             self.assertIn(route, api)
-        for forbidden in ("/orders", "/broker", "/credentials", "api_key", "secret_key"):
+        for forbidden in ("/orders", "/broker", "localstorage", "sessionstorage"):
             self.assertNotIn(forbidden, api.lower())
+        live_panel = (WEB / "src" / "components" / "LiveDataPanel.tsx").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("macOS Keychain", live_panel)
+        self.assertIn("setSecretKey(\"\")", live_panel)
+        self.assertIn("no broker endpoint, order route", live_panel)
 
     def test_spoofed_market_view_is_labeled_and_replayable(self):
         dashboard = (WEB / "src" / "components" / "MarketDashboard.tsx").read_text(

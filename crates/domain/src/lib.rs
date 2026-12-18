@@ -547,6 +547,83 @@ impl ChangeEnvelope {
         raw_sha256: String,
         fingerprints: Fingerprints,
     ) -> Self {
+        Self::new_with_fictional(
+            operation,
+            connector_id,
+            source_id,
+            source_cursor,
+            subject_id,
+            field,
+            before_event_id,
+            after_event_id,
+            source_event_at_utc,
+            received_at_utc,
+            committed_at_utc,
+            receipt_id,
+            raw_sha256,
+            fingerprints,
+            true,
+        )
+    }
+
+    /// Construct a change envelope for an actual external provider
+    /// observation. It uses the same identity contract as fictional CDC while
+    /// keeping the evidence classification explicit in the stored record.
+    #[allow(clippy::too_many_arguments)]
+    #[must_use]
+    pub fn new_external(
+        operation: ChangeOperation,
+        connector_id: String,
+        source_id: String,
+        source_cursor: u64,
+        subject_id: String,
+        field: String,
+        before_event_id: Option<String>,
+        after_event_id: String,
+        source_event_at_utc: Option<Timestamp>,
+        received_at_utc: Timestamp,
+        committed_at_utc: Timestamp,
+        receipt_id: String,
+        raw_sha256: String,
+        fingerprints: Fingerprints,
+    ) -> Self {
+        Self::new_with_fictional(
+            operation,
+            connector_id,
+            source_id,
+            source_cursor,
+            subject_id,
+            field,
+            before_event_id,
+            after_event_id,
+            source_event_at_utc,
+            received_at_utc,
+            committed_at_utc,
+            receipt_id,
+            raw_sha256,
+            fingerprints,
+            false,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn new_with_fictional(
+        operation: ChangeOperation,
+        connector_id: String,
+        source_id: String,
+        source_cursor: u64,
+        subject_id: String,
+        field: String,
+        before_event_id: Option<String>,
+        after_event_id: String,
+        source_event_at_utc: Option<Timestamp>,
+        received_at_utc: Timestamp,
+        committed_at_utc: Timestamp,
+        receipt_id: String,
+        raw_sha256: String,
+        fingerprints: Fingerprints,
+        fictional: bool,
+    ) -> Self {
         let change_id = change_identity(
             operation,
             &connector_id,
@@ -574,14 +651,13 @@ impl ChangeEnvelope {
             receipt_id,
             raw_sha256,
             fingerprints,
-            fictional: true,
+            fictional,
         }
     }
 
     #[must_use]
     pub fn identity_is_valid(&self) -> bool {
         self.schema_version == CHANGE_SCHEMA_VERSION
-            && self.fictional
             && self.change_id
                 == change_identity(
                     self.operation,
