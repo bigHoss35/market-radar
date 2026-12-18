@@ -301,6 +301,20 @@ fn valid_alpaca_token(value: &[u8]) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
+fn write_keychain_password_confirmation<W: Write>(
+    input: &mut W,
+    encoded: &[u8],
+) -> std::io::Result<()> {
+    // `security add-generic-password -w` reads the value from stdin and asks
+    // for it a second time when it creates a new item. Supplying both lines
+    // also works for updates: any unread confirmation line remains confined to
+    // the private child-process pipe and disappears when the process exits.
+    input.write_all(encoded)?;
+    input.write_all(b"\n")?;
+    input.write_all(encoded)?;
+    input.write_all(b"\n")
+}
+
 /// Local development vault backed by one atomic macOS Keychain generic
 /// password item. The pair is stored together to avoid half-updated keys.
 /// Production deployments continue to use projected-file references.
@@ -362,9 +376,7 @@ impl MacOsKeychainVault {
                 .stdin
                 .take()
                 .ok_or_else(|| SecretError("macOS Keychain input is unavailable".to_owned()))?;
-            input
-                .write_all(&encoded)
-                .and_then(|()| input.write_all(b"\n"))
+            write_keychain_password_confirmation(&mut input, &encoded)
                 .map_err(|_| SecretError("macOS Keychain write failed".to_owned()))?;
             drop(input);
             let status = child
@@ -678,6 +690,13 @@ mod tests {
             ))
             .is_err()
         );
+    }
+
+    #[test]
+    fn keychain_prompt_receives_a_confirmation_without_exposing_arguments() {
+        let mut input = Vec::new();
+        write_keychain_password_confirmation(&mut input, b"opaque-pair").unwrap();
+        assert_eq!(input, b"opaque-pair\nopaque-pair\n");
     }
 
     #[cfg(unix)]
