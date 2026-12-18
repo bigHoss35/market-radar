@@ -37,17 +37,22 @@ npm run dev
 Vite proxies `/v1` and `/health` to the loopback Rust service. If it is not
 available, the UI falls back to a clearly labeled committed fictional snapshot.
 The dashboard reads `/v1/market-dashboard`, `/v1/market-replay` and
-`/v1/paper-lab` when the Rust service is available. It uses a clearly labeled browser preview only as a
-fallback and never labels spoofed prices as real or consolidated market coverage.
+`/v1/paper-lab` when the Rust service is available. Once connected, refresh
+errors are shown as stale/error state and are not silently replaced with demo
+values. The dashboard polls only the summary; replay and simulation refetch
+only when their data version changes, and stale requests are cancelled. It
+never labels spoofed prices as real or consolidated market coverage.
 
 Runtime configuration editing is disabled by default on the Rust service. The
 browser snapshot supports a session-only preview. The server-backed editor is
 explicitly enabled above and accepts only a numeric loopback bind. Candidates
 are parsed, run through replay/fusion semantic checks, compared with a base
-fingerprint, impact-previewed, and written to the bounded session audit before
-activation. Changes take effect without restarting, but are deliberately
-memory-only: restart restores the committed configuration. The editor never
-exposes credentials, connectors, risk limits, or trading controls.
+fingerprint, impact-previewed, and written as immutable snapshots with a durable
+audit before activation. Six policy families hot reload; ingestion/storage is
+saved with a visible controlled-restart requirement. The advanced library
+reveals only one family at a time. The editor never exposes credentials or
+enables broker routing; hard cash-only, long-only and paper-only invariants are
+not configurable.
 
 ## Validation
 

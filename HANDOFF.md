@@ -8,7 +8,8 @@ Market Radar 0.2 is a local, standard-library Python application for market rese
 - A Settings UI that writes validated local overrides under `.radar/config`.
 - Immutable source observations, fetch receipts, derived claims and point-in-time replay in SQLite.
 - Explicitly paper-only order routing. There is no live-trading endpoint, margin, shorting, options or autonomous execution.
-- 22 passing unit tests. Run `python3 -m unittest discover -s tests -v` from the repository root.
+- The preserved v0.2 regression suite remains runnable with
+  `python3 -m unittest discover -s tests -v` from the repository root.
 
 Read `AGENTS.md`, `README.md` and `SOURCE_PLAN.md` before changing the application.
 
@@ -33,13 +34,25 @@ Rust secret boundary resolves projected files, redacts formatting and clears
 memory; the committed Alpaca SIP connector config is disabled and contains
 references only. No v2 broker or order execution capability exists.
 
+The latest scalability pass added a central typed configuration registry for
+all seven v2 policy families, immutable durable activation history, replay-pack
+catalogs, fingerprint-keyed projection/dashboard/simulation caches, HTTP ETags,
+a fixed worker pool with bounded backpressure, incremental CDC indexes, and a
+once-per-UTC-day hot/warm/cold lifecycle that verifies cold bytes before warm
+expiry. A standard-library load-audit harness writes machine-readable evidence
+to `audits/generated/`. The local archive now implements an `ObjectStore` seam
+for a later S3-compatible adapter. The React client polls only the data that can
+actually change and surfaces live failures instead of silently replacing them
+with fictional fallback data.
+
 ## Agreed next direction
 
 Preserve version 0.2 as a working reference and continue version 2 side by side.
 The initial ontology, guided interface, full fictional market session, semantic
 intraday state projection and local strategy lab are now implemented. Keep the
-next work focused on the private Alpaca market-data adapter, durable config
-promotion, S3-compatible storage adapter and point-in-time ML dataset export;
+next work focused on the private Alpaca market-data adapter, authenticated
+GitOps config promotion, an S3-compatible `ObjectStore` adapter, remaining
+manifest/event/projection store interfaces and point-in-time ML dataset export;
 do not add GraphRAG before the
 validated graph and natural-language query allowlist are ready.
 

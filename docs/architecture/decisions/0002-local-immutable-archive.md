@@ -15,6 +15,13 @@ Local `file://./` manifest URIs are root-relative so identical runs in different
 clean directories produce identical artifacts. Generated archives and audit
 bundles are ignored by Git.
 
+The local implementation now exposes a small `ObjectStore` interface for
+immutable put, get and checksum verification. Replay packs publish an atomic
+catalog pointer so latest-pack reads do not scan and decompress every historical
+object. CDC lifecycle policy may remove rebuildable hot projections, but warm
+canonical changes are copied and byte-verified in cold storage before removal;
+each run writes an immutable audit report.
+
 ## Verification and audit controls
 
 Tests cover identical retry, changed-content refusal, concurrent duplicate raw

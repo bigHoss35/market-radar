@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use market_radar_api::{ApiState, restore_and_verify, run_pipeline, serve};
+use market_radar_config::fingerprint as config_fingerprint;
 use market_radar_fusion::FusionPolicy;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -241,6 +242,77 @@ fn runtime_config_is_guarded_validated_atomic_and_audited() {
     );
 
     assert!(serve(editable, "0.0.0.0:0", 16).is_err());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn every_configuration_family_is_versioned_and_restart_impact_is_explicit() {
+    let root = temporary_root("configuration-registry");
+    let archive = root.join("archive");
+    let audit = root.join("audit");
+    let repo = repo_root();
+    run_pipeline(&repo, &archive, &audit).unwrap();
+
+    let editable = ApiState::load_with_config_edits(&repo, &archive, true).unwrap();
+    let initial = editable.route("GET", "/v1/config");
+    assert_eq!(initial.status, 200);
+    for kind in [
+        "fusion-policy",
+        "runtime",
+        "state-machine",
+        "market-states",
+        "strategy-lab",
+        "paper-simulation",
+        "ingestion",
+    ] {
+        assert!(initial.body.contains(&format!("\"kind\":\"{kind}\"")));
+    }
+    assert!(initial.body.contains("\"pending_restart\":false"));
+
+    let market_states = fs::read_to_string(repo.join("config/v2-market-states.conf")).unwrap();
+    let adjusted_states =
+        market_states.replace("bull_return_basis_points=35", "bull_return_basis_points=36");
+    let review = editable.route_with_body(
+        "POST",
+        "/v1/config/market-states/validate",
+        &adjusted_states,
+    );
+    assert_eq!(review.status, 200);
+    assert!(review.body.contains("\"valid\":true"));
+    let activated = editable.route_with_body(
+        "PUT",
+        &format!(
+            "/v1/config/market-states?base={}&at=2000-01-01T00%3A00%3A00Z",
+            config_fingerprint(&market_states)
+        ),
+        &adjusted_states,
+    );
+    assert_eq!(activated.status, 200);
+    assert!(!activated.body.contains("\"activated_at_utc\":\"2000-01-01"));
+
+    let ingestion = fs::read_to_string(repo.join("config/v2-ingestion.conf")).unwrap();
+    let adjusted_ingestion = ingestion.replace("poll_interval_ms=250", "poll_interval_ms=500");
+    let review =
+        editable.route_with_body("POST", "/v1/config/ingestion/validate", &adjusted_ingestion);
+    assert_eq!(review.status, 200);
+    assert!(review.body.contains("\"valid\":true"));
+    let activated = editable.route_with_body(
+        "PUT",
+        &format!(
+            "/v1/config/ingestion?base={}",
+            config_fingerprint(&ingestion)
+        ),
+        &adjusted_ingestion,
+    );
+    assert_eq!(activated.status, 200);
+    assert!(activated.body.contains("\"pending_restart\":true"));
+    drop(editable);
+
+    let restarted = ApiState::load_with_config_edits(&repo, &archive, true).unwrap();
+    let active = restarted.route("GET", "/v1/config");
+    assert!(active.body.contains("poll_interval_ms=500"));
+    assert!(active.body.contains("\"pending_restart\":false"));
+    assert!(active.body.contains("\"revision\":2"));
     fs::remove_dir_all(root).unwrap();
 }
 

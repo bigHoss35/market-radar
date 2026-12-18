@@ -8,8 +8,9 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{TrySendError, sync_channel};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use market_radar_archive::{
@@ -17,6 +18,9 @@ use market_radar_archive::{
 };
 use market_radar_cdc::{
     CdcConfig, CdcSupervisor, CycleReport, FictionalInstrument, FictionalMarketSession,
+};
+use market_radar_config::{
+    ConfigKind, ConfigRegistry, ConfigSnapshot, fingerprint as config_fingerprint,
 };
 use market_radar_domain::{
     CanonicalEvent, DomainError, Fingerprints, Timestamp, encode_fields, json_escape, sha256_hex,
@@ -28,12 +32,13 @@ use market_radar_intake::{
 use market_radar_replay::{ReplayResult, StateMachine, replay_parallel};
 use market_radar_secrets::ConnectorSecretConfig;
 use market_radar_simulation::{
-    PaperSimulationReport, SimulationResult, SimulationScenario, simulate_parallel,
+    ConfiguredPaperSimulation, PaperSimulationReport, SimulationResult, SimulationScenario,
+    simulate_parallel,
 };
 
 use crate::intraday::{
-    IntradayPoint, SemanticStatePolicy, fingerprints_with_market_tape, project_intraday_points,
-    run_strategy_lab,
+    IntradayPoint, SemanticStatePolicy, StrategyLabConfig, fingerprints_with_market_tape,
+    project_intraday_points, run_strategy_lab_configured,
 };
 
 #[derive(Debug, Clone)]
@@ -662,38 +667,12 @@ pub fn restore_and_verify(
 }
 
 const MAX_CONFIG_BYTES: usize = 16_384;
-const MAX_CONFIG_AUDIT_ENTRIES: usize = 256;
 const MAX_INTAKE_BYTES: usize = 1_048_576;
 const MAX_RECENT_INTAKES: usize = 20;
 const DEFAULT_REPLAY_POINTS: usize = 2_000;
 const MAX_REPLAY_POINTS: usize = 10_000;
+const MAX_PROJECTION_CACHE_ENTRIES: usize = 512;
 static INTAKE_REQUEST_COUNTER: AtomicU64 = AtomicU64::new(0);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ConfigKind {
-    FusionPolicy,
-    Runtime,
-    StateMachine,
-}
-
-impl ConfigKind {
-    fn parse(value: &str) -> Option<Self> {
-        match value {
-            "fusion-policy" => Some(Self::FusionPolicy),
-            "runtime" => Some(Self::Runtime),
-            "state-machine" => Some(Self::StateMachine),
-            _ => None,
-        }
-    }
-
-    fn token(self) -> &'static str {
-        match self {
-            Self::FusionPolicy => "fusion-policy",
-            Self::Runtime => "runtime",
-            Self::StateMachine => "state-machine",
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ConfigAuditEntry {
@@ -702,6 +681,8 @@ struct ConfigAuditEntry {
     prior_fingerprint: String,
     active_fingerprint: String,
     activated_at_utc: Timestamp,
+    actor: String,
+    reload_class: String,
 }
 
 impl ConfigAuditEntry {
@@ -710,13 +691,16 @@ impl ConfigAuditEntry {
             concat!(
                 "{{\"revision\":{},\"kind\":\"{}\",",
                 "\"prior_fingerprint\":\"{}\",\"active_fingerprint\":\"{}\",",
-                "\"activated_at_utc\":\"{}\",\"actor\":\"local-admin-ui\"}}"
+                "\"activated_at_utc\":\"{}\",\"actor\":\"{}\",",
+                "\"reload_class\":\"{}\"}}"
             ),
             self.revision,
             self.kind.token(),
             self.prior_fingerprint,
             self.active_fingerprint,
-            self.activated_at_utc
+            self.activated_at_utc,
+            json_escape(&self.actor),
+            self.reload_class
         )
     }
 }
@@ -729,6 +713,10 @@ struct RuntimeConfiguration {
     fusion_policy: FusionPolicy,
     fusion_policy_text: String,
     max_workers: usize,
+    semantic_state_policy: SemanticStatePolicy,
+    strategy_lab: StrategyLabConfig,
+    paper_simulation: ConfiguredPaperSimulation,
+    ingestion_text: String,
     revision: u64,
     audit: Vec<ConfigAuditEntry>,
 }
@@ -738,7 +726,7 @@ impl RuntimeConfiguration {
         format!("runtime-workers:{}", self.max_workers)
     }
 
-    fn to_json(&self, editable: bool) -> String {
+    fn to_json(&self, editable: bool, documents: &str, pending_restart: bool) -> String {
         let audit = self
             .audit
             .iter()
@@ -751,7 +739,7 @@ impl RuntimeConfiguration {
                 "\"max_workers\":{},",
                 "\"state_machine\":{{\"fingerprint\":\"{}\",\"version\":\"{}\",\"text\":\"{}\"}},",
                 "\"fusion_policy\":{{\"fingerprint\":\"{}\",\"version\":\"{}\",\"text\":\"{}\"}},",
-                "\"audit\":[{}]}}\n"
+                "\"pending_restart\":{},\"documents\":[{}],\"audit\":[{}]}}\n"
             ),
             editable,
             self.revision,
@@ -762,9 +750,50 @@ impl RuntimeConfiguration {
             self.fusion_policy.policy_id,
             json_escape(&self.fusion_policy.version),
             json_escape(&self.fusion_policy_text),
+            pending_restart,
+            documents,
             audit
         )
     }
+}
+
+fn durable_config_audit(registry: &ConfigRegistry) -> Result<Vec<ConfigAuditEntry>, DomainError> {
+    let mut changes = Vec::<ConfigSnapshot>::new();
+    for kind in ConfigKind::ALL {
+        changes.extend(
+            registry
+                .history(kind, 1_000)?
+                .into_iter()
+                .filter(|snapshot| snapshot.parent_fingerprint.is_some()),
+        );
+    }
+    changes.sort_by(|left, right| {
+        (
+            &left.activated_at_utc,
+            left.kind,
+            left.revision,
+            &left.fingerprint,
+        )
+            .cmp(&(
+                &right.activated_at_utc,
+                right.kind,
+                right.revision,
+                &right.fingerprint,
+            ))
+    });
+    Ok(changes
+        .into_iter()
+        .enumerate()
+        .map(|(index, snapshot)| ConfigAuditEntry {
+            revision: index as u64 + 1,
+            kind: snapshot.kind,
+            prior_fingerprint: snapshot.parent_fingerprint.unwrap_or_default(),
+            active_fingerprint: snapshot.fingerprint,
+            activated_at_utc: snapshot.activated_at_utc,
+            actor: snapshot.actor,
+            reload_class: snapshot.reload_class.token().to_owned(),
+        })
+        .collect())
 }
 
 #[derive(Debug)]
@@ -772,15 +801,15 @@ enum ValidatedConfig {
     FusionPolicy(FusionPolicy),
     Runtime(usize),
     StateMachine(StateMachine),
+    MarketStates(SemanticStatePolicy),
+    StrategyLab(StrategyLabConfig),
+    PaperSimulation(ConfiguredPaperSimulation),
+    Ingestion,
 }
 
 impl ValidatedConfig {
     fn fingerprint(&self, text: &str) -> String {
-        match self {
-            Self::FusionPolicy(policy) => policy.policy_id.clone(),
-            Self::StateMachine(machine) => machine.fingerprint.clone(),
-            Self::Runtime(_) => format!("sha256:{}", sha256_hex(text.as_bytes())),
-        }
+        config_fingerprint(text)
     }
 }
 
@@ -794,16 +823,23 @@ struct ConfigValidation {
 
 impl ConfigValidation {
     fn to_json(&self, text: &str) -> String {
+        let message = if self.kind.reload_class() == market_radar_config::ReloadClass::DrainRestart
+        {
+            "All semantic and safety checks passed. Activation is durable and takes effect after a controlled restart."
+        } else {
+            "All semantic and safety checks passed."
+        };
         format!(
             concat!(
                 "{{\"valid\":true,\"kind\":\"{}\",\"candidate_fingerprint\":\"{}\",",
                 "\"affected_projection_count\":{},\"affected_state_count\":{},",
-                "\"messages\":[\"All semantic and safety checks passed.\"]}}\n"
+                "\"messages\":[\"{}\"]}}\n"
             ),
             self.kind.token(),
             self.candidate.fingerprint(text),
             self.affected_projection_count,
-            self.affected_state_count
+            self.affected_state_count,
+            message
         )
     }
 }
@@ -814,19 +850,56 @@ struct ArchivePriceSeries {
     pack: Option<ReplayPack>,
 }
 
+struct SimulationInputs {
+    events: Vec<CanonicalEvent>,
+    listing_by_entity: BTreeMap<String, String>,
+    fingerprints: Fingerprints,
+}
+
+#[derive(Debug, Default)]
+struct ProjectionCache {
+    price_series: BTreeMap<String, ArchivePriceSeries>,
+    paper_reports: BTreeMap<String, PaperSimulationReport>,
+    market_dashboards: BTreeMap<String, String>,
+}
+
+impl ProjectionCache {
+    fn insert_price_series(&mut self, key: String, series: ArchivePriceSeries) {
+        if self.price_series.len() >= MAX_PROJECTION_CACHE_ENTRIES {
+            self.price_series.clear();
+        }
+        self.price_series.insert(key, series);
+    }
+
+    fn insert_paper_report(&mut self, key: String, report: PaperSimulationReport) {
+        if self.paper_reports.len() >= MAX_PROJECTION_CACHE_ENTRIES {
+            self.paper_reports.clear();
+        }
+        self.paper_reports.insert(key, report);
+    }
+
+    fn insert_market_dashboard(&mut self, key: String, response: String) {
+        if self.market_dashboards.len() >= MAX_PROJECTION_CACHE_ENTRIES {
+            self.market_dashboards.clear();
+        }
+        self.market_dashboards.insert(key, response);
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ApiState {
     events: Vec<CanonicalEvent>,
     fingerprints: Fingerprints,
     manifest_json: String,
     archive: LocalArchive,
+    config_registry: ConfigRegistry,
+    projection_cache: Arc<RwLock<ProjectionCache>>,
     runtime: Arc<RwLock<RuntimeConfiguration>>,
     intake: FixtureIntake,
     intake_activity: Arc<RwLock<IntakeActivity>>,
     cdc: CdcSupervisor,
-    repo_root: PathBuf,
     market_session: FictionalMarketSession,
-    semantic_state_policy: SemanticStatePolicy,
+    repo_root: PathBuf,
     config_edits_enabled: bool,
 }
 
@@ -912,26 +985,77 @@ impl ApiState {
             .map_err(|error| DomainError(error.to_string()))?;
         let config = SliceConfig::load(repo_root)?;
         let archive = LocalArchive::new(archive_root)?;
+        let config_registry = ConfigRegistry::new(archive.root().join("runtime/config-registry"))?;
         let events = archive.read_event_tape(&archive.find_unique("events.mrtape")?)?;
-        let machine_text = fs::read_to_string(repo_root.join("config/v2-state-machine.conf"))?;
+        let machine_baseline = fs::read_to_string(repo_root.join("config/v2-state-machine.conf"))?;
+        let fusion_baseline = fs::read_to_string(repo_root.join("config/v2-fusion-policy.conf"))?;
+        let runtime_baseline = format!(
+            "runtime_version=1.0.0\nmax_workers={}\n",
+            config.limits.max_workers
+        );
+        let market_states_baseline =
+            fs::read_to_string(repo_root.join("config/v2-market-states.conf"))?;
+        let strategy_baseline = fs::read_to_string(repo_root.join("config/v2-strategy-lab.conf"))?;
+        let paper_baseline = fs::read_to_string(repo_root.join("config/v2-paper-simulation.conf"))?;
+        let ingestion_baseline = fs::read_to_string(repo_root.join("config/v2-ingestion.conf"))?;
+        let machine_snapshot =
+            config_registry.ensure_baseline(ConfigKind::StateMachine, &machine_baseline)?;
+        let fusion_snapshot =
+            config_registry.ensure_baseline(ConfigKind::FusionPolicy, &fusion_baseline)?;
+        let runtime_snapshot =
+            config_registry.ensure_baseline(ConfigKind::Runtime, &runtime_baseline)?;
+        let market_states_snapshot =
+            config_registry.ensure_baseline(ConfigKind::MarketStates, &market_states_baseline)?;
+        let strategy_snapshot =
+            config_registry.ensure_baseline(ConfigKind::StrategyLab, &strategy_baseline)?;
+        let paper_snapshot =
+            config_registry.ensure_baseline(ConfigKind::PaperSimulation, &paper_baseline)?;
+        let ingestion_snapshot =
+            config_registry.ensure_baseline(ConfigKind::Ingestion, &ingestion_baseline)?;
+        let machine_text = machine_snapshot.text;
         let machine = StateMachine::parse(&machine_text)?;
-        let fusion_policy_text =
-            fs::read_to_string(repo_root.join("config/v2-fusion-policy.conf"))?;
+        let fusion_policy_text = fusion_snapshot.text;
         let fusion_policy = FusionPolicy::parse(&fusion_policy_text)?;
+        let max_workers = parse_runtime_workers(&runtime_snapshot.text)?;
+        let semantic_state_policy = SemanticStatePolicy::parse(&market_states_snapshot.text)?;
+        let strategy_lab = StrategyLabConfig::parse(&strategy_snapshot.text)?;
+        let paper_simulation = ConfiguredPaperSimulation::parse(&paper_snapshot.text)?;
         let mut fingerprints = build_fingerprints(repo_root)?;
         fingerprints.insert_sha256(
             "state_machine",
             machine.fingerprint.trim_start_matches("sha256:"),
         );
+        let effective_configuration = ConfigKind::ALL
+            .iter()
+            .map(|kind| {
+                config_registry
+                    .active(*kind)?
+                    .map(|snapshot| snapshot.fingerprint)
+                    .ok_or_else(|| {
+                        DomainError(format!(
+                            "active configuration is missing for {}",
+                            kind.token()
+                        ))
+                    })
+            })
+            .collect::<Result<Vec<_>, DomainError>>()?;
+        fingerprints.insert_sha256(
+            "effective_configuration",
+            sha256_hex(&encode_fields(
+                &effective_configuration
+                    .iter()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>(),
+            )),
+        );
         let machine_version = config_value(&machine_text, "state_machine_version")?;
         let intake = FixtureIntake::new(archive.clone(), config.limits, fingerprints.clone())?;
-        let cdc_config = CdcConfig::load(repo_root)?;
+        let cdc_config = CdcConfig::parse(repo_root, &ingestion_snapshot.text)?;
         let market_session = cdc_config.market_session.clone().ok_or_else(|| {
             DomainError(
                 "the configured source does not define a fictional market session".to_owned(),
             )
         })?;
-        let semantic_state_policy = SemanticStatePolicy::load(repo_root)?;
         let cdc = CdcSupervisor::new(
             cdc_config,
             archive.clone(),
@@ -956,27 +1080,34 @@ impl ApiState {
             semantic_event_receipts,
             recent: Vec::new(),
         };
+        let audit = durable_config_audit(&config_registry)?;
+        let revision = audit.len() as u64;
         Ok(Self {
             events,
             fingerprints,
             manifest_json: fs::read_to_string(archive.find_unique("day-manifest.json")?)?,
             archive,
+            config_registry,
+            projection_cache: Arc::new(RwLock::new(ProjectionCache::default())),
             runtime: Arc::new(RwLock::new(RuntimeConfiguration {
                 machine,
                 machine_text,
                 machine_version,
                 fusion_policy,
                 fusion_policy_text,
-                max_workers: config.limits.max_workers,
-                revision: 0,
-                audit: Vec::new(),
+                max_workers,
+                semantic_state_policy,
+                strategy_lab,
+                paper_simulation,
+                ingestion_text: ingestion_snapshot.text,
+                revision,
+                audit,
             })),
             intake,
             intake_activity: Arc::new(RwLock::new(intake_activity)),
             cdc,
-            repo_root: repo_root.to_path_buf(),
             market_session,
-            semantic_state_policy,
+            repo_root: repo_root.to_path_buf(),
             config_edits_enabled,
         })
     }
@@ -1245,23 +1376,45 @@ impl ApiState {
         let Some(base) = parameters.get("base") else {
             return HttpResponse::error(400, "base fingerprint is required");
         };
-        let Some(activated_at) = parameters.get("at") else {
-            return HttpResponse::error(400, "activation time is required");
-        };
-        let activated_at = match Timestamp::parse(activated_at) {
-            Ok(value) => value,
-            Err(error) => return HttpResponse::error(400, &error.0),
-        };
+        if let Some(client_time) = parameters.get("at")
+            && let Err(error) = Timestamp::parse(client_time)
+        {
+            return HttpResponse::error(400, &error.0);
+        }
         let validation = match self.validate_config(kind, body) {
             Ok(value) => value,
             Err(error) => return HttpResponse::error(422, &error.0),
         };
-        self.activate_config(validation, body, base, activated_at)
+        self.activate_config(validation, body, base)
     }
 
     fn config_response(&self) -> HttpResponse {
+        let documents = ConfigKind::ALL
+            .iter()
+            .map(|kind| self.config_registry.active(*kind))
+            .collect::<Result<Vec<_>, _>>();
+        let documents = match documents {
+            Ok(documents) => documents
+                .into_iter()
+                .flatten()
+                .map(|snapshot| snapshot.to_json())
+                .collect::<Vec<_>>()
+                .join(","),
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
         match self.runtime.read() {
-            Ok(runtime) => HttpResponse::json(200, &runtime.to_json(self.config_edits_enabled)),
+            Ok(runtime) => {
+                let pending_restart = self
+                    .config_registry
+                    .active(ConfigKind::Ingestion)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|snapshot| snapshot.text != runtime.ingestion_text);
+                HttpResponse::json(
+                    200,
+                    &runtime.to_json(self.config_edits_enabled, &documents, pending_restart),
+                )
+            }
             Err(_) => HttpResponse::error(500, "runtime configuration lock is poisoned"),
         }
     }
@@ -1329,6 +1482,65 @@ impl ApiState {
                     affected_state_count: replay.states.len(),
                 })
             }
+            ConfigKind::MarketStates => {
+                let policy = SemanticStatePolicy::parse(text)?;
+                let mut affected_state_count = 0;
+                for instrument in &self.market_session.instruments {
+                    affected_state_count += self
+                        .archive_price_events(&instrument.issuer_id, &policy)?
+                        .points
+                        .len();
+                }
+                Ok(ConfigValidation {
+                    kind,
+                    candidate: ValidatedConfig::MarketStates(policy),
+                    affected_projection_count: self.market_session.instruments.len(),
+                    affected_state_count,
+                })
+            }
+            ConfigKind::StrategyLab => {
+                let strategy = StrategyLabConfig::parse(text)?;
+                let inputs = self.simulation_inputs()?;
+                let report = run_strategy_lab_configured(
+                    &inputs.events,
+                    &inputs.listing_by_entity,
+                    strategy.clone(),
+                    runtime.paper_simulation.clone(),
+                    &inputs.fingerprints,
+                )?;
+                Ok(ConfigValidation {
+                    kind,
+                    candidate: ValidatedConfig::StrategyLab(strategy),
+                    affected_projection_count: report.actions.len() + report.fills.len(),
+                    affected_state_count: 0,
+                })
+            }
+            ConfigKind::PaperSimulation => {
+                let paper = ConfiguredPaperSimulation::parse(text)?;
+                let inputs = self.simulation_inputs()?;
+                let report = run_strategy_lab_configured(
+                    &inputs.events,
+                    &inputs.listing_by_entity,
+                    runtime.strategy_lab.clone(),
+                    paper.clone(),
+                    &inputs.fingerprints,
+                )?;
+                Ok(ConfigValidation {
+                    kind,
+                    candidate: ValidatedConfig::PaperSimulation(paper),
+                    affected_projection_count: report.actions.len() + report.fills.len(),
+                    affected_state_count: 0,
+                })
+            }
+            ConfigKind::Ingestion => {
+                CdcConfig::parse(&self.repo_root, text)?;
+                Ok(ConfigValidation {
+                    kind,
+                    candidate: ValidatedConfig::Ingestion,
+                    affected_projection_count: 0,
+                    affected_state_count: 0,
+                })
+            }
         }
     }
 
@@ -1337,16 +1549,24 @@ impl ApiState {
         validation: ConfigValidation,
         text: &str,
         base: &str,
-        activated_at_utc: Timestamp,
     ) -> HttpResponse {
         let mut runtime = match self.runtime.write() {
             Ok(value) => value,
             Err(_) => return HttpResponse::error(500, "runtime configuration lock is poisoned"),
         };
+        let registered = match self.config_registry.active(validation.kind) {
+            Ok(Some(value)) => value,
+            Ok(None) => return HttpResponse::error(500, "configuration baseline is missing"),
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
         let current = match validation.kind {
             ConfigKind::FusionPolicy => runtime.fusion_policy.policy_id.clone(),
             ConfigKind::Runtime => runtime.runtime_fingerprint(),
             ConfigKind::StateMachine => runtime.machine.fingerprint.clone(),
+            ConfigKind::MarketStates => runtime.semantic_state_policy.fingerprint.clone(),
+            ConfigKind::StrategyLab => runtime.strategy_lab.fingerprint.clone(),
+            ConfigKind::PaperSimulation => runtime.paper_simulation.config_fingerprint.clone(),
+            ConfigKind::Ingestion => registered.fingerprint.clone(),
         };
         if current != base {
             return HttpResponse::error(
@@ -1354,7 +1574,22 @@ impl ApiState {
                 "configuration changed after review; reload and review again",
             );
         }
-        let active_fingerprint = validation.candidate.fingerprint(text);
+        let activated = match self.config_registry.activate(
+            validation.kind,
+            text,
+            &registered.fingerprint,
+            "local-admin-ui",
+        ) {
+            Ok(value) => value,
+            Err(error) if error.0.contains("changed after review") => {
+                return HttpResponse::error(409, &error.0);
+            }
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        if activated.fingerprint == registered.fingerprint {
+            drop(runtime);
+            return self.config_response();
+        }
         match validation.candidate {
             ValidatedConfig::FusionPolicy(policy) => {
                 runtime.fusion_policy = policy;
@@ -1369,20 +1604,24 @@ impl ApiState {
                 runtime.machine = machine;
                 runtime.machine_text = text.to_owned();
             }
+            ValidatedConfig::MarketStates(policy) => runtime.semantic_state_policy = policy,
+            ValidatedConfig::StrategyLab(strategy) => runtime.strategy_lab = strategy,
+            ValidatedConfig::PaperSimulation(paper) => runtime.paper_simulation = paper,
+            ValidatedConfig::Ingestion => {}
         }
         runtime.revision += 1;
         let revision = runtime.revision;
         runtime.audit.push(ConfigAuditEntry {
             revision,
             kind: validation.kind,
-            prior_fingerprint: current,
-            active_fingerprint,
-            activated_at_utc,
+            prior_fingerprint: activated.parent_fingerprint.unwrap_or(current),
+            active_fingerprint: activated.fingerprint,
+            activated_at_utc: activated.activated_at_utc,
+            actor: activated.actor,
+            reload_class: activated.reload_class.token().to_owned(),
         });
-        if runtime.audit.len() > MAX_CONFIG_AUDIT_ENTRIES {
-            runtime.audit.remove(0);
-        }
-        HttpResponse::json(200, &runtime.to_json(self.config_edits_enabled))
+        drop(runtime);
+        self.config_response()
     }
 
     fn latest_knowledge_time(&self) -> Result<Timestamp, DomainError> {
@@ -1394,7 +1633,28 @@ impl ApiState {
             .ok_or_else(|| DomainError("event tape is empty".to_owned()))
     }
 
-    fn archive_price_events(&self, entity: &str) -> Result<ArchivePriceSeries, DomainError> {
+    fn archive_price_events(
+        &self,
+        entity: &str,
+        policy: &SemanticStatePolicy,
+    ) -> Result<ArchivePriceSeries, DomainError> {
+        let version = self
+            .archive
+            .latest_entity_replay_content_fingerprint(entity, "market-observation")?;
+        let cache_key = version
+            .as_ref()
+            .map(|version| format!("{entity}|{version}|{}", policy.fingerprint));
+        if let Some(key) = &cache_key
+            && let Some(series) = self
+                .projection_cache
+                .read()
+                .map_err(|_| DomainError("projection cache lock is poisoned".to_owned()))?
+                .price_series
+                .get(key)
+                .cloned()
+        {
+            return Ok(series);
+        }
         let pack = self
             .archive
             .read_latest_entity_replay_pack(entity, "market-observation")?;
@@ -1408,8 +1668,15 @@ impl ApiState {
                 intake
             }
         };
-        let points = project_intraday_points(&events, entity, &self.semantic_state_policy);
-        Ok(ArchivePriceSeries { points, pack })
+        let points = project_intraday_points(&events, entity, policy);
+        let series = ArchivePriceSeries { points, pack };
+        if let Some(key) = cache_key {
+            self.projection_cache
+                .write()
+                .map_err(|_| DomainError("projection cache lock is poisoned".to_owned()))?
+                .insert_price_series(key, series.clone());
+        }
+        Ok(series)
     }
 
     fn route_market_replay(&self, query: &str) -> HttpResponse {
@@ -1438,7 +1705,11 @@ impl ApiState {
                 _ => return HttpResponse::error(400, "limit must be between 1 and 10000"),
             },
         };
-        let series = match self.archive_price_events(entity) {
+        let policy = match self.runtime.read() {
+            Ok(runtime) => runtime.semantic_state_policy.clone(),
+            Err(_) => return HttpResponse::error(500, "runtime configuration lock is poisoned"),
+        };
+        let series = match self.archive_price_events(entity, &policy) {
             Ok(value) => value,
             Err(error) => return HttpResponse::error(500, &error.0),
         };
@@ -1509,7 +1780,7 @@ impl ApiState {
                     point
                         .spread_basis_points
                         .map_or_else(|| "null".to_owned(), |value| value.to_string()),
-                    self.semantic_state_policy.fingerprint,
+                    policy.fingerprint,
                     evidence,
                     event.event_id,
                     receipt_id,
@@ -1576,10 +1847,27 @@ impl ApiState {
     }
 
     fn route_market_dashboard(&self) -> HttpResponse {
+        let policy = match self.runtime.read() {
+            Ok(runtime) => runtime.semantic_state_policy.clone(),
+            Err(_) => return HttpResponse::error(500, "runtime configuration lock is poisoned"),
+        };
+        let cache_key = format!(
+            "generation={}|{}",
+            self.cdc.canonical_event_generation(),
+            policy.fingerprint
+        );
+        if let Some(body) = self
+            .projection_cache
+            .read()
+            .ok()
+            .and_then(|cache| cache.market_dashboards.get(&cache_key).cloned())
+        {
+            return HttpResponse::json(200, &body);
+        }
         let mut instruments_json = Vec::new();
         let mut sequence = 0_u64;
         for instrument in &self.market_session.instruments {
-            let points = match self.archive_price_events(&instrument.issuer_id) {
+            let points = match self.archive_price_events(&instrument.issuer_id, &policy) {
                 Ok(value) => value.points,
                 Err(error) => return HttpResponse::error(500, &error.0),
             };
@@ -1639,7 +1927,7 @@ impl ApiState {
                 json_escape(&latest.market_status),
                 json_escape(&latest.session_state),
                 json_escape(&latest.semantic_state),
-                self.semantic_state_policy.fingerprint,
+                policy.fingerprint,
                 sparkline
             ));
         }
@@ -1650,20 +1938,21 @@ impl ApiState {
             Ok(value) => value,
             Err(error) => return HttpResponse::error(500, &error.0),
         };
-        HttpResponse::json(
-            200,
-            &format!(
-                concat!(
-                    "{{\"mode\":\"spoofed-live\",\"fictional\":true,",
-                    "\"generated_at_utc\":\"{}\",\"sequence\":{},",
-                    "\"state_policy_fingerprint\":\"{}\",\"instruments\":[{}]}}\n"
-                ),
-                generated_at,
-                sequence,
-                self.semantic_state_policy.fingerprint,
-                instruments_json.join(",")
+        let body = format!(
+            concat!(
+                "{{\"mode\":\"spoofed-live\",\"fictional\":true,",
+                "\"generated_at_utc\":\"{}\",\"sequence\":{},",
+                "\"state_policy_fingerprint\":\"{}\",\"instruments\":[{}]}}\n"
             ),
-        )
+            generated_at,
+            sequence,
+            policy.fingerprint,
+            instruments_json.join(",")
+        );
+        if let Ok(mut cache) = self.projection_cache.write() {
+            cache.insert_market_dashboard(cache_key, body.clone());
+        }
+        HttpResponse::json(200, &body)
     }
 
     fn instrument_by_entity(&self, entity: &str) -> Option<&FictionalInstrument> {
@@ -1673,14 +1962,15 @@ impl ApiState {
             .find(|instrument| instrument.issuer_id == entity)
     }
 
-    fn route_paper_lab(&self) -> HttpResponse {
-        let events = match self.archive.read_latest_replay_pack() {
-            Ok(Some(pack)) => pack.events,
-            Ok(None) => match self.archive.read_intake_events() {
-                Ok(events) => events,
-                Err(error) => return HttpResponse::error(500, &error.0),
-            },
-            Err(error) => return HttpResponse::error(500, &error.0),
+    fn simulation_inputs(&self) -> Result<SimulationInputs, DomainError> {
+        let current_events = self.cdc.canonical_events_snapshot()?;
+        let events = if current_events.is_empty() {
+            match self.archive.read_latest_replay_pack()? {
+                Some(pack) => pack.events,
+                None => self.archive.read_intake_events()?,
+            }
+        } else {
+            current_events
         };
         let listing_by_entity = self
             .market_session
@@ -1689,9 +1979,53 @@ impl ApiState {
             .map(|instrument| (instrument.issuer_id.clone(), instrument.listing_id.clone()))
             .collect::<BTreeMap<_, _>>();
         let fingerprints = fingerprints_with_market_tape(&self.fingerprints, &events);
-        match run_strategy_lab(&events, &listing_by_entity, &self.repo_root, &fingerprints) {
-            Ok(report) => HttpResponse::json(200, &paper_lab_json(&report)),
-            Err(error) if events.is_empty() => HttpResponse::error(404, &error.0),
+        Ok(SimulationInputs {
+            events,
+            listing_by_entity,
+            fingerprints,
+        })
+    }
+
+    fn route_paper_lab(&self) -> HttpResponse {
+        let (strategy, paper) = match self.runtime.read() {
+            Ok(runtime) => (
+                runtime.strategy_lab.clone(),
+                runtime.paper_simulation.clone(),
+            ),
+            Err(_) => return HttpResponse::error(500, "runtime configuration lock is poisoned"),
+        };
+        let cache_key = format!(
+            "generation={}|{}|{}",
+            self.cdc.canonical_event_generation(),
+            strategy.fingerprint,
+            paper.config_fingerprint
+        );
+        let cached = self
+            .projection_cache
+            .read()
+            .ok()
+            .and_then(|cache| cache.paper_reports.get(&cache_key).cloned());
+        if let Some(report) = cached {
+            return HttpResponse::json(200, &paper_lab_json(&report));
+        }
+        let inputs = match self.simulation_inputs() {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        match run_strategy_lab_configured(
+            &inputs.events,
+            &inputs.listing_by_entity,
+            strategy,
+            paper,
+            &inputs.fingerprints,
+        ) {
+            Ok(report) => {
+                if let Ok(mut cache) = self.projection_cache.write() {
+                    cache.insert_paper_report(cache_key, report.clone());
+                }
+                HttpResponse::json(200, &paper_lab_json(&report))
+            }
+            Err(error) if inputs.events.is_empty() => HttpResponse::error(404, &error.0),
             Err(error) => HttpResponse::error(500, &error.0),
         }
     }
@@ -2051,6 +2385,7 @@ fn invalid_validation_json(kind: ConfigKind, text: &str, message: &str) -> Strin
 pub struct HttpResponse {
     pub status: u16,
     pub body: String,
+    pub etag: Option<String>,
 }
 
 impl HttpResponse {
@@ -2058,6 +2393,15 @@ impl HttpResponse {
         Self {
             status,
             body: body.to_owned(),
+            etag: (status == 200).then(|| format!("\"sha256:{}\"", sha256_hex(body.as_bytes()))),
+        }
+    }
+
+    fn not_modified(etag: String) -> Self {
+        Self {
+            status: 304,
+            body: String::new(),
+            etag: Some(etag),
         }
     }
 
@@ -2090,37 +2434,45 @@ pub fn serve(state: ApiState, bind: &str, max_connections: usize) -> Result<(), 
     let listener = TcpListener::bind(bind)?;
     state.start_automated_ingestion()?;
     let state = Arc::new(state);
-    let active = Arc::new(AtomicUsize::new(0));
-    for stream in listener.incoming() {
-        let mut stream = stream?;
-        if active.load(Ordering::Acquire) >= max_connections {
-            write_http(
-                &mut stream,
-                &HttpResponse::error(503, "server is at its configured concurrency limit"),
-            )?;
-            continue;
-        }
-        active.fetch_add(1, Ordering::AcqRel);
+    let queue_capacity = max_connections.saturating_mul(4).min(512);
+    let (sender, receiver) = sync_channel::<TcpStream>(queue_capacity);
+    let receiver = Arc::new(Mutex::new(receiver));
+    for worker in 0..max_connections {
         let state = Arc::clone(&state);
-        let active = Arc::clone(&active);
-        std::thread::spawn(move || {
-            let _guard = ActiveGuard(active);
-            let _ = handle_connection(&mut stream, &state);
-        });
+        let receiver = Arc::clone(&receiver);
+        std::thread::Builder::new()
+            .name(format!("market-radar-http-{worker}"))
+            .spawn(move || {
+                loop {
+                    let next = receiver.lock().ok().and_then(|queue| queue.recv().ok());
+                    let Some(mut stream) = next else {
+                        break;
+                    };
+                    let _connection_result = handle_connection(&mut stream, &state);
+                }
+            })
+            .map_err(|error| DomainError(format!("failed to start HTTP worker: {error}")))?;
+    }
+    for stream in listener.incoming() {
+        match sender.try_send(stream?) {
+            Ok(()) => {}
+            Err(TrySendError::Full(mut stream)) => {
+                write_http(
+                    &mut stream,
+                    &HttpResponse::error(503, "server request queue is full"),
+                )?;
+            }
+            Err(TrySendError::Disconnected(_)) => {
+                return Err(DomainError("HTTP worker queue disconnected".to_owned()));
+            }
+        }
     }
     Ok(())
 }
 
-struct ActiveGuard(Arc<AtomicUsize>);
-
-impl Drop for ActiveGuard {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::AcqRel);
-    }
-}
-
 fn handle_connection(stream: &mut TcpStream, state: &ApiState) -> Result<(), DomainError> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(5)))?;
     let mut request_bytes = Vec::new();
     let header_end = loop {
         let mut chunk = [0_u8; 4_096];
@@ -2159,6 +2511,7 @@ fn handle_connection(stream: &mut TcpStream, state: &ApiState) -> Result<(), Dom
     let target = fields[1].to_owned();
     let mut content_length = None;
     let mut content_type_is_text = false;
+    let mut if_none_match = None;
     for line in lines.filter(|line| !line.is_empty()) {
         let (name, value) = match line.split_once(':') {
             Some(parts) => parts,
@@ -2184,6 +2537,9 @@ fn handle_connection(stream: &mut TcpStream, state: &ApiState) -> Result<(), Dom
         }
         if name.eq_ignore_ascii_case("content-type") {
             content_type_is_text = value.trim().starts_with("text/plain");
+        }
+        if name.eq_ignore_ascii_case("if-none-match") {
+            if_none_match = Some(value.trim().to_owned());
         }
     }
     let content_length = content_length.unwrap_or(0);
@@ -2215,13 +2571,24 @@ fn handle_connection(stream: &mut TcpStream, state: &ApiState) -> Result<(), Dom
     }
     let body = std::str::from_utf8(&request_bytes[header_end..expected_length])
         .map_err(|error| DomainError(format!("HTTP body is not UTF-8: {error}")))?;
-    write_http(stream, &state.route_with_body(&method, &target, body))
+    let response = state.route_with_body(&method, &target, body);
+    if method == "GET"
+        && response.status == 200
+        && response.etag.as_deref() == if_none_match.as_deref()
+    {
+        return write_http(
+            stream,
+            &HttpResponse::not_modified(response.etag.unwrap_or_default()),
+        );
+    }
+    write_http(stream, &response)
 }
 
 fn write_http(stream: &mut TcpStream, response: &HttpResponse) -> Result<(), DomainError> {
     let reason = match response.status {
         200 => "OK",
         201 => "Created",
+        304 => "Not Modified",
         400 => "Bad Request",
         403 => "Forbidden",
         404 => "Not Found",
@@ -2232,15 +2599,20 @@ fn write_http(stream: &mut TcpStream, response: &HttpResponse) -> Result<(), Dom
         503 => "Service Unavailable",
         _ => "Internal Server Error",
     };
+    let etag = response
+        .etag
+        .as_ref()
+        .map_or_else(String::new, |value| format!("ETag: {value}\r\n"));
     let headers = format!(
         concat!(
             "HTTP/1.1 {} {}\r\nContent-Type: application/json; charset=utf-8\r\n",
-            "Content-Length: {}\r\nCache-Control: no-store\r\n",
+            "Content-Length: {}\r\nCache-Control: no-cache\r\n{}",
             "X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
         ),
         response.status,
         reason,
-        response.body.len()
+        response.body.len(),
+        etag
     );
     stream.write_all(headers.as_bytes())?;
     stream.write_all(response.body.as_bytes())?;

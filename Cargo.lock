@@ -8,6 +8,7 @@ version = "0.1.0"
 dependencies = [
  "market-radar-archive",
  "market-radar-cdc",
+ "market-radar-config",
  "market-radar-domain",
  "market-radar-fusion",
  "market-radar-intake",
@@ -28,8 +29,16 @@ name = "market-radar-cdc"
 version = "0.1.0"
 dependencies = [
  "market-radar-archive",
+ "market-radar-config",
  "market-radar-domain",
  "market-radar-intake",
+]
+
+[[package]]
+name = "market-radar-config"
+version = "0.1.0"
+dependencies = [
+ "market-radar-domain",
 ]
 
 [[package]]

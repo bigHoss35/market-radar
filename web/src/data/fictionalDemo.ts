@@ -225,6 +225,39 @@ export const initialRuntimeConfig: RuntimeConfigResponse = {
     version: "1.0.0",
     text: defaultFusionPolicyText
   },
+  pending_restart: false,
+  documents: [
+    {
+      kind: "fusion-policy",
+      revision: 0,
+      fingerprint: manifest.fingerprints.fusion_policy ?? "",
+      parent_fingerprint: null,
+      activated_at_utc: "2026-12-16T16:00:00.000Z",
+      actor: "repository-baseline",
+      reload_class: "hot",
+      text: defaultFusionPolicyText
+    },
+    {
+      kind: "runtime",
+      revision: 0,
+      fingerprint: manifest.fingerprints.runtime ?? "",
+      parent_fingerprint: null,
+      activated_at_utc: "2026-12-16T16:00:00.000Z",
+      actor: "repository-baseline",
+      reload_class: "hot",
+      text: "runtime_version=1.0.0\nmax_workers=4\n"
+    },
+    {
+      kind: "state-machine",
+      revision: 0,
+      fingerprint: manifest.fingerprints.state_machine ?? "",
+      parent_fingerprint: null,
+      activated_at_utc: "2026-12-16T16:00:00.000Z",
+      actor: "repository-baseline",
+      reload_class: "hot",
+      text: defaultStateMachineText
+    }
+  ],
   audit: []
 };
 

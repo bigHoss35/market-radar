@@ -75,13 +75,34 @@ export interface ConfigDescriptor {
   text: string;
 }
 
+export type ConfigKind =
+  | "fusion-policy"
+  | "runtime"
+  | "state-machine"
+  | "market-states"
+  | "strategy-lab"
+  | "paper-simulation"
+  | "ingestion";
+
+export interface ConfigDocument {
+  kind: ConfigKind;
+  revision: number;
+  fingerprint: string;
+  parent_fingerprint: string | null;
+  activated_at_utc: string;
+  actor: string;
+  reload_class: "hot" | "drain-restart";
+  text: string;
+}
+
 export interface ConfigAuditEntry {
   revision: number;
-  kind: "fusion-policy" | "runtime" | "state-machine";
+  kind: ConfigKind;
   prior_fingerprint: string;
   active_fingerprint: string;
   activated_at_utc: string;
   actor: string;
+  reload_class?: "hot" | "drain-restart";
 }
 
 export interface RuntimeConfigResponse {
@@ -91,12 +112,14 @@ export interface RuntimeConfigResponse {
   max_workers: number;
   state_machine: ConfigDescriptor;
   fusion_policy: ConfigDescriptor;
+  pending_restart: boolean;
+  documents: ConfigDocument[];
   audit: ConfigAuditEntry[];
 }
 
 export interface ConfigValidationResponse {
   valid: boolean;
-  kind: "fusion-policy" | "runtime" | "state-machine";
+  kind: ConfigKind;
   candidate_fingerprint: string;
   affected_projection_count: number;
   affected_state_count: number;
@@ -184,6 +207,7 @@ export interface IngestionHealth {
     source_id: string;
     source_url: string;
     poll_interval_ms: number;
+    caught_up_poll_interval_ms: number;
     max_batch_records: number;
   };
   cursor: {

@@ -26,35 +26,77 @@ export function MarketDashboard({
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [followingLive, setFollowingLive] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const selected = useMemo(
+    () =>
+      snapshot?.instruments.find((instrument) => instrument.symbol === selectedSymbol) ??
+      snapshot?.instruments[0],
+    [selectedSymbol, snapshot]
+  );
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    let refreshing = false;
     const refresh = async () => {
-      const nextSnapshot = await loadMarketDashboard(mode);
-      const selectedInstrument =
-        nextSnapshot.instruments.find((instrument) => instrument.symbol === selectedSymbol) ??
-        nextSnapshot.instruments[0];
-      const [nextReplay, nextPaperLab] = await Promise.all([
-        loadMarketReplay(mode, selectedInstrument?.issuer_id),
-        loadPaperLab(mode)
-      ]);
-      if (!active) return;
-      setSnapshot(nextSnapshot);
-      setReplay(nextReplay);
-      setPaperLab(nextPaperLab);
-      setPlayhead((current) =>
-        followingLive
-          ? Math.max(0, nextReplay.points.length - 1)
-          : Math.min(current, Math.max(0, nextReplay.points.length - 1))
-      );
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const nextSnapshot = await loadMarketDashboard(mode, controller.signal);
+        setSnapshot(nextSnapshot);
+        setLoadError(null);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setLoadError(error instanceof Error ? error.message : "The market feed is unavailable.");
+        }
+      } finally {
+        refreshing = false;
+      }
     };
     void refresh();
     const timer = window.setInterval(() => void refresh(), 1_500);
     return () => {
-      active = false;
+      controller.abort();
       window.clearInterval(timer);
     };
-  }, [followingLive, mode, selectedSymbol]);
+  }, [mode]);
+
+  useEffect(() => {
+    if (!selected?.issuer_id || snapshot?.sequence === undefined) return;
+    const controller = new AbortController();
+    void loadMarketReplay(mode, selected.issuer_id, controller.signal)
+      .then((nextReplay) => {
+        setReplay(nextReplay);
+        setPlayhead((current) =>
+          followingLive
+            ? Math.max(0, nextReplay.points.length - 1)
+            : Math.min(current, Math.max(0, nextReplay.points.length - 1))
+        );
+        setLoadError(null);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setLoadError(error instanceof Error ? error.message : "Replay is unavailable.");
+        }
+      });
+    return () => controller.abort();
+  }, [followingLive, mode, selected?.issuer_id, snapshot?.sequence]);
+
+  useEffect(() => {
+    if (snapshot?.sequence === undefined) return;
+    const controller = new AbortController();
+    void loadPaperLab(mode, controller.signal)
+      .then((nextPaperLab) => {
+        setPaperLab(nextPaperLab);
+        setLoadError(null);
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setLoadError(error instanceof Error ? error.message : "Paper Lab is unavailable.");
+        }
+      });
+    return () => controller.abort();
+  }, [mode, snapshot?.sequence]);
 
   useEffect(() => {
     if (!playing || !replay || replay.points.length < 2) return;
@@ -72,12 +114,6 @@ export function MarketDashboard({
     return () => window.clearInterval(timer);
   }, [playing, replay]);
 
-  const selected = useMemo(
-    () =>
-      snapshot?.instruments.find((instrument) => instrument.symbol === selectedSymbol) ??
-      snapshot?.instruments[0],
-    [selectedSymbol, snapshot]
-  );
   const currentPoint = replay?.points[playhead];
   const displayPrice = currentPoint?.price ?? selected?.last_price ?? 0;
   const firstPrice = replay?.points[0]?.price ?? displayPrice;
@@ -127,6 +163,12 @@ export function MarketDashboard({
           </div>
         </div>
       </section>
+
+      {loadError && (
+        <div className="notice notice-neutral" role="status">
+          Live data could not be refreshed. The last confirmed view remains visible. {loadError}
+        </div>
+      )}
 
       {!snapshot || !selected || !replay || !currentPoint ? (
         <section className="market-loading" aria-live="polite">Preparing the market view…</section>

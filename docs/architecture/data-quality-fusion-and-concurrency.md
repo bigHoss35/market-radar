@@ -52,13 +52,14 @@ Rust uses bounded threads only where work is independent:
 - entity/field fusion groups;
 - entity partitions during replay;
 - independent simulation scenarios;
-- read-only HTTP connections.
+- read-only HTTP connections in a fixed worker pool.
 
 Events for one entity remain sequential because state transitions are causally
 ordered. Every parallel stage returns to a canonical sort before hashing,
 manifesting, or exposing output. Worker counts are configured and capped at 32
-for compute stages and 128 for HTTP connections. Backpressure rejects excess
-HTTP work with 503 rather than allowing unbounded thread growth.
+for compute stages and 128 for HTTP workers. The server uses a bounded queue
+rather than spawning per connection; backpressure rejects excess work with 503
+rather than allowing unbounded thread growth.
 
 ## Load evidence
 
@@ -77,6 +78,11 @@ Run the deep case explicitly:
 ```sh
 scripts/test-v2-deep.sh
 ```
+
+For an auditable mixed dashboard/replay/paper HTTP burst, run
+`python3 scripts/load-audit.py` while the local fictional API is available. It
+writes status counts, throughput, latency percentiles, failures, bounds and
+limitations as JSON under `audits/generated/`.
 
 Future load audits must record commit, dirty flag, hardware, OS, compiler,
 profile, event cardinality, entity/field distribution, worker count, elapsed

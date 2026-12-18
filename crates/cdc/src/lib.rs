@@ -7,7 +7,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
-use market_radar_archive::LocalArchive;
+use market_radar_archive::{LocalArchive, StorageTierCounts};
+use market_radar_config::{number as config_number, parse_exact_config, required};
 use market_radar_domain::{
     CanonicalEvent, ChangeEnvelope, ChangeOperation, DomainError, Fingerprints, ObservationKind,
     SourceCheckpoint, Timestamp, json_escape, sha256_hex,
@@ -57,6 +58,7 @@ pub struct CdcConfig {
     pub source_url: String,
     pub fixture_path: PathBuf,
     pub poll_interval_ms: u64,
+    pub caught_up_poll_interval_ms: u64,
     pub max_batch_records: usize,
     pub hot_retention_days: u32,
     pub warm_retention_days: u32,
@@ -70,53 +72,32 @@ pub struct CdcConfig {
 impl CdcConfig {
     pub fn load(repo_root: &Path) -> Result<Self, DomainError> {
         let text = fs::read_to_string(repo_root.join("config/v2-ingestion.conf"))?;
-        let mut values = BTreeMap::new();
-        for (index, raw_line) in text.lines().enumerate() {
-            let line = raw_line.trim();
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            let (key, value) = line.split_once('=').ok_or_else(|| {
-                DomainError(format!("ingestion config line {} lacks '='", index + 1))
-            })?;
-            if values.insert(key.to_owned(), value.to_owned()).is_some() {
-                return Err(DomainError(format!(
-                    "duplicate ingestion config key: {key}"
-                )));
-            }
-        }
-        let expected = BTreeSet::from([
-            "ingestion_version",
-            "fictional.enabled",
-            "connector_id",
-            "source_id",
-            "source_url",
-            "fixture_path",
-            "poll_interval_ms",
-            "max_batch_records",
-            "hot_retention_days",
-            "warm_retention_days",
-            "cold_after_days",
-            "storage_format",
-            "compression",
-        ]);
-        let actual = values.keys().map(String::as_str).collect::<BTreeSet<_>>();
-        if actual != expected {
-            return Err(DomainError(format!(
-                "ingestion config keys differ from the reviewed contract: expected {expected:?}, found {actual:?}"
-            )));
-        }
-        let value = |key: &str| {
-            values
-                .get(key)
-                .map(String::as_str)
-                .ok_or_else(|| DomainError(format!("missing ingestion config key: {key}")))
-        };
-        let number = |key: &str| -> Result<u64, DomainError> {
-            value(key)?.parse::<u64>().map_err(|error| {
-                DomainError(format!("invalid ingestion config number {key}: {error}"))
-            })
-        };
+        Self::parse(repo_root, &text)
+    }
+
+    pub fn parse(repo_root: &Path, text: &str) -> Result<Self, DomainError> {
+        let values = parse_exact_config(
+            text,
+            &[
+                "ingestion_version",
+                "fictional.enabled",
+                "connector_id",
+                "source_id",
+                "source_url",
+                "fixture_path",
+                "poll_interval_ms",
+                "caught_up_poll_interval_ms",
+                "max_batch_records",
+                "hot_retention_days",
+                "warm_retention_days",
+                "cold_after_days",
+                "storage_format",
+                "compression",
+            ],
+            "ingestion",
+        )?;
+        let value = |key: &str| required(&values, key);
+        let number = |key: &str| config_number::<u64>(&values, key);
         let enabled = match value("fictional.enabled")? {
             "true" => true,
             "false" => false,
@@ -153,6 +134,7 @@ impl CdcConfig {
             )));
         }
         let poll_interval_ms = number("poll_interval_ms")?;
+        let caught_up_poll_interval_ms = number("caught_up_poll_interval_ms")?;
         let max_batch_records = usize::try_from(number("max_batch_records")?)
             .map_err(|error| DomainError(format!("batch size is unsupported: {error}")))?;
         let hot_retention_days = u32::try_from(number("hot_retention_days")?)
@@ -162,11 +144,11 @@ impl CdcConfig {
         let cold_after_days = u32::try_from(number("cold_after_days")?)
             .map_err(|error| DomainError(format!("cold threshold is unsupported: {error}")))?;
         if !(250..=60_000).contains(&poll_interval_ms)
+            || !(poll_interval_ms..=300_000).contains(&caught_up_poll_interval_ms)
             || !(1..=10_000).contains(&max_batch_records)
             || !(1..=30).contains(&hot_retention_days)
             || warm_retention_days < hot_retention_days
             || warm_retention_days > 3_650
-            || (cold_after_days != 0 && cold_after_days < warm_retention_days)
             || cold_after_days > 3_650
         {
             return Err(DomainError(
@@ -190,6 +172,7 @@ impl CdcConfig {
             source_url,
             fixture_path,
             poll_interval_ms,
+            caught_up_poll_interval_ms,
             max_batch_records,
             hot_retention_days,
             warm_retention_days,
@@ -199,7 +182,7 @@ impl CdcConfig {
             configuration_fingerprint: format!(
                 "sha256:{}",
                 sha256_hex(&market_radar_domain::encode_fields(&[
-                    &text,
+                    text,
                     &source_definition_sha256,
                 ]))
             ),
@@ -252,6 +235,12 @@ struct CdcStatus {
     last_error: Option<String>,
 }
 
+#[derive(Debug, Clone, Default)]
+struct CdcIndex {
+    committed_prior: BTreeMap<(String, String), String>,
+    change_ids: BTreeSet<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct CdcSupervisor {
     config: CdcConfig,
@@ -259,8 +248,14 @@ pub struct CdcSupervisor {
     intake: FixtureIntake,
     fingerprints: Fingerprints,
     status: Arc<RwLock<CdcStatus>>,
+    tier_counts: Arc<RwLock<StorageTierCounts>>,
+    events: Arc<RwLock<BTreeMap<String, CanonicalEvent>>>,
+    event_generation: Arc<AtomicU64>,
+    index: Arc<Mutex<CdcIndex>>,
     cycle_guard: Arc<Mutex<()>>,
     started: Arc<AtomicBool>,
+    stop_requested: Arc<AtomicBool>,
+    last_lifecycle_date: Arc<RwLock<Option<String>>>,
 }
 
 impl CdcSupervisor {
@@ -276,6 +271,30 @@ impl CdcSupervisor {
         if let Some(checkpoint) = &checkpoint {
             validate_checkpoint(checkpoint, &config)?;
         }
+        let mut envelopes = archive.read_change_envelopes()?;
+        envelopes.sort_by(|left, right| {
+            (left.source_cursor, &left.change_id).cmp(&(right.source_cursor, &right.change_id))
+        });
+        let mut index = CdcIndex::default();
+        for envelope in envelopes {
+            index.change_ids.insert(envelope.change_id);
+            if envelope.source_cursor <= committed_cursor {
+                index.committed_prior.insert(
+                    (envelope.subject_id, envelope.field),
+                    envelope.after_event_id,
+                );
+            }
+        }
+        let mut events = BTreeMap::<String, CanonicalEvent>::new();
+        for event in archive.read_intake_events()? {
+            if let Some(existing) = events.get_mut(&event.event_id) {
+                existing.merge_receipt(&event)?;
+            } else {
+                events.insert(event.event_id.clone(), event);
+            }
+        }
+        let event_generation = events.len() as u64;
+        let tier_counts = archive.storage_tier_counts()?;
         Ok(Self {
             config,
             archive,
@@ -299,8 +318,14 @@ impl CdcSupervisor {
                 last_success_at_utc: checkpoint.map(|value| value.committed_at_utc),
                 last_error: None,
             })),
+            tier_counts: Arc::new(RwLock::new(tier_counts)),
+            events: Arc::new(RwLock::new(events)),
+            event_generation: Arc::new(AtomicU64::new(event_generation)),
+            index: Arc::new(Mutex::new(index)),
             cycle_guard: Arc::new(Mutex::new(())),
             started: Arc::new(AtomicBool::new(false)),
+            stop_requested: Arc::new(AtomicBool::new(false)),
+            last_lifecycle_date: Arc::new(RwLock::new(None)),
         })
     }
 
@@ -334,13 +359,22 @@ impl CdcSupervisor {
             status.state = "starting";
         }
         let supervisor = self.clone();
-        let interval = Duration::from_millis(self.config.poll_interval_ms);
+        self.stop_requested.store(false, Ordering::Release);
+        let active_interval = Duration::from_millis(self.config.poll_interval_ms);
+        let caught_up_interval = Duration::from_millis(self.config.caught_up_poll_interval_ms);
         let handle = std::thread::Builder::new()
             .name("market-radar-fictional-cdc".to_owned())
             .spawn(move || {
-                loop {
-                    let _cycle_result = supervisor.run_cycle();
-                    std::thread::sleep(interval);
+                while !supervisor.stop_requested.load(Ordering::Acquire) {
+                    let sleep_for = match supervisor.run_cycle() {
+                        Ok(report)
+                            if report.committed_cursor as usize >= report.available_records =>
+                        {
+                            caught_up_interval
+                        }
+                        _ => active_interval,
+                    };
+                    std::thread::sleep(sleep_for);
                 }
             })
             .map_err(|error| {
@@ -350,13 +384,39 @@ impl CdcSupervisor {
         Ok(())
     }
 
+    pub fn stop(&self) {
+        self.stop_requested.store(true, Ordering::Release);
+    }
+
+    pub fn canonical_events_snapshot(&self) -> Result<Vec<CanonicalEvent>, DomainError> {
+        let events = self
+            .events
+            .read()
+            .map_err(|_| DomainError("CDC event index lock is poisoned".to_owned()))?;
+        let mut selected = events
+            .values()
+            .filter(|event| event.source_url == self.config.source_url)
+            .cloned()
+            .collect::<Vec<_>>();
+        selected.sort_by(|left, right| left.ordering_key().cmp(&right.ordering_key()));
+        Ok(selected)
+    }
+
+    #[must_use]
+    pub fn canonical_event_generation(&self) -> u64 {
+        self.event_generation.load(Ordering::Acquire)
+    }
+
     pub fn summary_json(&self, effective_enabled: bool) -> Result<String, DomainError> {
         let status = self
             .status
             .read()
             .map_err(|_| DomainError("CDC status lock is poisoned".to_owned()))?
             .clone();
-        let tiers = self.archive.storage_tier_counts()?;
+        let tiers = *self
+            .tier_counts
+            .read()
+            .map_err(|_| DomainError("storage counter lock is poisoned".to_owned()))?;
         let lag = status
             .available_records
             .saturating_sub(status.committed_cursor as usize);
@@ -365,7 +425,8 @@ impl CdcSupervisor {
                 "{{\"enabled\":{},\"effective_enabled\":{},\"fictional_only\":true,",
                 "\"state\":\"{}\",\"source\":{{\"connector_id\":\"{}\",",
                 "\"source_id\":\"{}\",\"source_url\":\"{}\",",
-                "\"poll_interval_ms\":{},\"max_batch_records\":{}}},",
+                "\"poll_interval_ms\":{},\"caught_up_poll_interval_ms\":{},",
+                "\"max_batch_records\":{}}},",
                 "\"cursor\":{{\"committed\":{},\"available\":{},\"lag\":{}}},",
                 "\"activity\":{{\"cycles\":{},\"accepted_changes\":{},",
                 "\"duplicate_changes\":{},\"gap_errors\":{},\"error_count\":{},",
@@ -374,7 +435,7 @@ impl CdcSupervisor {
                 "\"storage\":{{\"format\":\"{}\",\"compression\":\"{}\",",
                 "\"partition_clock\":\"server-received-utc\",",
                 "\"hot\":{{\"role\":\"current read projection\",\"objects\":{},\"retention_days\":{}}},",
-                "\"warm\":{{\"role\":\"canonical replay source\",\"objects\":{},\"retention_days\":{}}},",
+                "\"warm\":{{\"role\":\"canonical replay source\",\"objects\":{},\"retention_days\":{},\"effective_retention_days\":{}}},",
                 "\"cold\":{{\"role\":\"immutable archive target\",\"objects\":{},\"after_days\":{}}},",
                 "\"checkpoint_history\":{},\"replay_packs\":{}}},",
                 "\"configuration_fingerprint\":\"{}\"}}\n"
@@ -386,6 +447,7 @@ impl CdcSupervisor {
             json_escape(&self.config.source_id),
             json_escape(&self.config.source_url),
             self.config.poll_interval_ms,
+            self.config.caught_up_poll_interval_ms,
             self.config.max_batch_records,
             status.committed_cursor,
             status.available_records,
@@ -405,6 +467,9 @@ impl CdcSupervisor {
             self.config.hot_retention_days,
             tiers.warm_objects,
             self.config.warm_retention_days,
+            self.config
+                .warm_retention_days
+                .max(self.config.cold_after_days),
             tiers.cold_objects,
             self.config.cold_after_days,
             tiers.checkpoint_history,
@@ -445,28 +510,36 @@ impl CdcSupervisor {
             )));
         }
 
-        let committed_envelopes = self
-            .archive
-            .read_change_envelopes()?
-            .into_iter()
-            .filter(|envelope| envelope.source_cursor <= starting_cursor)
-            .collect::<Vec<_>>();
-        let existing_change_ids = self
-            .archive
-            .read_change_envelopes()?
-            .into_iter()
-            .map(|envelope| envelope.change_id)
-            .collect::<BTreeSet<_>>();
-        let mut prior = BTreeMap::new();
-        for envelope in committed_envelopes {
-            prior.insert(
-                (envelope.subject_id, envelope.field),
-                envelope.after_event_id,
-            );
+        if pending.is_empty() {
+            let completed_at_utc = Timestamp::now_utc()?;
+            self.apply_lifecycle_if_due(&completed_at_utc)?;
+            let mut status = self
+                .status
+                .write()
+                .map_err(|_| DomainError("CDC status lock is poisoned".to_owned()))?;
+            status.state = "caught-up";
+            status.committed_cursor = starting_cursor;
+            status.available_records = records.len();
+            status.cycles += 1;
+            status.last_success_at_utc = Some(completed_at_utc);
+            status.last_error = None;
+            return Ok(CycleReport {
+                starting_cursor,
+                committed_cursor: starting_cursor,
+                accepted_changes: 0,
+                duplicate_changes: 0,
+                available_records: records.len(),
+            });
         }
+        let mut index = self
+            .index
+            .lock()
+            .map_err(|_| DomainError("CDC index lock is poisoned".to_owned()))?;
+        let mut prior = index.committed_prior.clone();
         let mut last_envelope = None;
         let mut accepted_changes = 0;
         let mut duplicate_changes = 0;
+        let mut affected_entities = BTreeSet::new();
         for record in pending {
             let received_at_utc = Timestamp::now_utc()?;
             let request_id = format!(
@@ -495,7 +568,8 @@ impl CdcSupervisor {
             let event = outcome
                 .events
                 .first()
-                .ok_or_else(|| DomainError("accepted intake event is missing".to_owned()))?;
+                .ok_or_else(|| DomainError("accepted intake event is missing".to_owned()))?
+                .clone();
             if event.source_sequence != record.cursor {
                 return Err(DomainError(
                     "canonical source cursor changed during intake".to_owned(),
@@ -525,7 +599,7 @@ impl CdcSupervisor {
                 outcome.raw_object.sha256,
                 self.fingerprints.clone(),
             );
-            if existing_change_ids.contains(&envelope.change_id) {
+            if index.change_ids.contains(&envelope.change_id) {
                 duplicate_changes += 1;
             }
             self.archive.write_change_envelope(
@@ -533,6 +607,20 @@ impl CdcSupervisor {
                 self.config.hot_retention_days > 0,
                 self.config.cold_after_days == 0,
             )?;
+            index.change_ids.insert(envelope.change_id.clone());
+            affected_entities.insert(event.subject_id.clone());
+            {
+                let mut events = self
+                    .events
+                    .write()
+                    .map_err(|_| DomainError("CDC event index lock is poisoned".to_owned()))?;
+                if let Some(existing) = events.get_mut(&event.event_id) {
+                    existing.merge_receipt(&event)?;
+                } else {
+                    events.insert(event.event_id.clone(), event.clone());
+                    self.event_generation.fetch_add(1, Ordering::AcqRel);
+                }
+            }
             prior.insert(key, event.event_id.clone());
             accepted_changes += 1;
             if fail_after_envelopes == Some(accepted_changes) {
@@ -547,22 +635,25 @@ impl CdcSupervisor {
         // before the source checkpoint so a crash can never advance the cursor
         // beyond the replay material needed by the UI.
         if accepted_changes > 0 {
+            let source_caught_up = last_envelope
+                .as_ref()
+                .is_some_and(|envelope| envelope.source_cursor as usize >= records.len());
             let mut by_date = BTreeMap::<String, Vec<_>>::new();
-            for event in self
-                .archive
-                .read_intake_events()?
-                .into_iter()
-                .filter(|event| event.source_url == self.config.source_url)
-            {
+            for event in self.canonical_events_snapshot()? {
                 by_date
                     .entry(event.first_seen_at_utc.date().to_owned())
                     .or_default()
                     .push(event);
             }
             for (date, events) in by_date {
-                self.archive.write_replay_pack(&date, &events)?;
+                if source_caught_up {
+                    self.archive.write_replay_pack(&date, &events)?;
+                }
                 let mut partitions = BTreeMap::<(String, String), Vec<CanonicalEvent>>::new();
-                for event in events {
+                for event in events
+                    .into_iter()
+                    .filter(|event| affected_entities.contains(&event.subject_id))
+                {
                     partitions
                         .entry((event.subject_id.clone(), "market-observation".to_owned()))
                         .or_default()
@@ -577,6 +668,11 @@ impl CdcSupervisor {
                     )?;
                 }
             }
+            let counts = self.archive.storage_tier_counts()?;
+            *self
+                .tier_counts
+                .write()
+                .map_err(|_| DomainError("storage counter lock is poisoned".to_owned()))? = counts;
         }
 
         let mut committed_cursor = starting_cursor;
@@ -596,12 +692,16 @@ impl CdcSupervisor {
             );
             self.archive.write_source_checkpoint(&checkpoint)?;
             last_checkpoint_id = Some(checkpoint.checkpoint_id);
+            index.committed_prior = prior;
         }
         let state = if committed_cursor as usize >= records.len() {
             "caught-up"
         } else {
             "running"
         };
+        if state == "caught-up" {
+            self.apply_lifecycle_if_due(&committed_at_utc)?;
+        }
         {
             let mut status = self
                 .status
@@ -627,6 +727,36 @@ impl CdcSupervisor {
             duplicate_changes,
             available_records: records.len(),
         })
+    }
+
+    fn apply_lifecycle_if_due(&self, ran_at_utc: &Timestamp) -> Result<(), DomainError> {
+        let date = ran_at_utc.date();
+        {
+            let last_date = self
+                .last_lifecycle_date
+                .read()
+                .map_err(|_| DomainError("lifecycle date lock is poisoned".to_owned()))?;
+            if last_date.as_deref() == Some(date) {
+                return Ok(());
+            }
+        }
+        self.archive.apply_cdc_lifecycle(
+            ran_at_utc,
+            self.config.hot_retention_days,
+            self.config.warm_retention_days,
+            self.config.cold_after_days,
+        )?;
+        let counts = self.archive.storage_tier_counts()?;
+        *self
+            .tier_counts
+            .write()
+            .map_err(|_| DomainError("storage counter lock is poisoned".to_owned()))? = counts;
+        *self
+            .last_lifecycle_date
+            .write()
+            .map_err(|_| DomainError("lifecycle date lock is poisoned".to_owned()))? =
+            Some(date.to_owned());
+        Ok(())
     }
 }
 
@@ -1103,6 +1233,7 @@ mod tests {
                 "source_url=https://test.example.invalid/stream\n",
                 "fixture_path=archives/fixtures/stream.txt\n",
                 "poll_interval_ms=250\n",
+                "caught_up_poll_interval_ms=2000\n",
                 "max_batch_records=2\n",
                 "hot_retention_days=7\n",
                 "warm_retention_days=365\n",
@@ -1163,7 +1294,9 @@ mod tests {
         assert_eq!(checkpoint.source_cursor, 3);
         let counts = supervisor.archive.storage_tier_counts().unwrap();
         assert_eq!((counts.hot_objects, counts.warm_objects), (3, 3));
-        assert_eq!(counts.replay_packs, 4);
+        // Entity replay is refreshed for each affected batch; the global day
+        // checkpoint is sealed only when the source reaches its live edge.
+        assert_eq!(counts.replay_packs, 3);
 
         let restarted = configured_supervisor(&root, &archive_root).unwrap();
         assert_eq!(restarted.run_cycle().unwrap().accepted_changes, 0);

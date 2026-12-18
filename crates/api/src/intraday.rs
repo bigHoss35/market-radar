@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::fs;
-use std::path::Path;
 
+use market_radar_config::{number, parse_exact_config, required};
 use market_radar_domain::{
     CanonicalEvent, DomainError, Fingerprints, Timestamp, encode_fields, sha256_hex,
 };
@@ -25,10 +24,9 @@ pub struct SemanticStatePolicy {
 }
 
 impl SemanticStatePolicy {
-    pub fn load(repo_root: &Path) -> Result<Self, DomainError> {
-        let text = fs::read_to_string(repo_root.join("config/v2-market-states.conf"))?;
+    pub fn parse(text: &str) -> Result<Self, DomainError> {
         let values = parse_exact_config(
-            &text,
+            text,
             &[
                 "semantic_state_version",
                 "lookback_points",
@@ -157,15 +155,13 @@ pub fn project_intraday_points(
         let window = &raw[start..=index];
         let first_price = window[0].1;
         let trend_basis_points = signed_basis_points(*price, first_price);
-        let returns = window
+        let (return_sum, return_count) = window
             .windows(2)
             .map(|pair| signed_basis_points(pair[1].1, pair[0].1).unsigned_abs())
-            .collect::<Vec<_>>();
-        let volatility_basis_points = if returns.is_empty() {
-            0
-        } else {
-            returns.iter().sum::<u64>() / returns.len() as u64
-        };
+            .fold((0_u64, 0_u64), |(sum, count), value| {
+                (sum.saturating_add(value), count + 1)
+            });
+        let volatility_basis_points = return_sum.checked_div(return_count).unwrap_or(0);
         let consecutive_declines = window
             .windows(2)
             .rev()
@@ -177,16 +173,16 @@ pub fn project_intraday_points(
                     .ok()?,
             )
         });
-        let prior_volumes = window
+        let (prior_volume_sum, prior_volume_count) = window
             .iter()
             .take(window.len().saturating_sub(1))
             .filter_map(|item| item.4)
-            .collect::<Vec<_>>();
-        let average_volume = if prior_volumes.is_empty() {
-            0
-        } else {
-            prior_volumes.iter().sum::<u64>() / prior_volumes.len() as u64
-        };
+            .fold((0_u64, 0_u64), |(sum, count), value| {
+                (sum.saturating_add(value), count + 1)
+            });
+        let average_volume = prior_volume_sum
+            .checked_div(prior_volume_count)
+            .unwrap_or(0);
         let volume_surge = volume.is_some_and(|current| {
             average_volume > 0
                 && u128::from(current) * 10_000
@@ -304,10 +300,9 @@ pub struct StrategyLabConfig {
 }
 
 impl StrategyLabConfig {
-    pub fn load(repo_root: &Path) -> Result<Self, DomainError> {
-        let text = fs::read_to_string(repo_root.join("config/v2-strategy-lab.conf"))?;
+    pub fn parse(text: &str) -> Result<Self, DomainError> {
         let values = parse_exact_config(
-            &text,
+            text,
             &[
                 "strategy_lab_version",
                 "lookback_points",
@@ -386,12 +381,14 @@ impl PaperStrategy for CoordinatedTeachingStrategy {
         let momentum = signed_basis_points(mid, first);
         let average = history.iter().copied().sum::<u64>() / history.len() as u64;
         let below_average = signed_basis_points(mid, average);
-        let ordered_history = history.iter().copied().collect::<Vec<_>>();
-        let volatility = ordered_history
-            .windows(2)
-            .map(|pair| signed_basis_points(pair[1], pair[0]).unsigned_abs())
-            .max()
-            .unwrap_or(0);
+        let mut prior = None;
+        let mut volatility = 0;
+        for current in history.iter().copied() {
+            if let Some(previous) = prior {
+                volatility = volatility.max(signed_basis_points(current, previous).unsigned_abs());
+            }
+            prior = Some(current);
+        }
         if volatility >= self.config.volatility_veto_basis_points {
             return None;
         }
@@ -438,16 +435,13 @@ impl PaperStrategy for CoordinatedTeachingStrategy {
     }
 }
 
-pub fn run_strategy_lab(
+pub fn run_strategy_lab_configured(
     events: &[CanonicalEvent],
     instruments: &BTreeMap<String, String>,
-    repo_root: &Path,
+    config: StrategyLabConfig,
+    paper: ConfiguredPaperSimulation,
     input_fingerprints: &Fingerprints,
 ) -> Result<PaperSimulationReport, DomainError> {
-    let config = StrategyLabConfig::load(repo_root)?;
-    let paper = ConfiguredPaperSimulation::parse(&fs::read_to_string(
-        repo_root.join("config/v2-paper-simulation.conf"),
-    )?)?;
     let mut buckets = BTreeMap::<(Timestamp, String), ObservationBucket>::new();
     for event in events {
         let Some(listing) = instruments.get(&event.subject_id) else {
@@ -518,52 +512,6 @@ pub fn run_strategy_lab(
         last_positions: BTreeMap::new(),
     };
     run_paper_simulation(&quotes, &mut strategy, &paper.policy, input_fingerprints)
-}
-
-fn parse_exact_config(
-    text: &str,
-    expected: &[&str],
-    label: &str,
-) -> Result<BTreeMap<String, String>, DomainError> {
-    let mut values = BTreeMap::new();
-    for (index, raw_line) in text.lines().enumerate() {
-        let line = raw_line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let (key, value) = line
-            .split_once('=')
-            .ok_or_else(|| DomainError(format!("{label} config line {} lacks '='", index + 1)))?;
-        if !expected.contains(&key) {
-            return Err(DomainError(format!("unknown {label} config key: {key}")));
-        }
-        if values.insert(key.to_owned(), value.to_owned()).is_some() {
-            return Err(DomainError(format!("duplicate {label} config key: {key}")));
-        }
-    }
-    if values.len() != expected.len() {
-        return Err(DomainError(format!(
-            "{label} config does not contain every required key"
-        )));
-    }
-    Ok(values)
-}
-
-fn required<'a>(values: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, DomainError> {
-    values
-        .get(key)
-        .map(String::as_str)
-        .ok_or_else(|| DomainError(format!("missing config value: {key}")))
-}
-
-fn number<T>(values: &BTreeMap<String, String>, key: &str) -> Result<T, DomainError>
-where
-    T: std::str::FromStr,
-    T::Err: std::fmt::Display,
-{
-    required(values, key)?
-        .parse::<T>()
-        .map_err(|error| DomainError(format!("invalid config number {key}: {error}")))
 }
 
 fn parse_allowed_transitions(value: &str) -> Result<BTreeSet<(String, String)>, DomainError> {

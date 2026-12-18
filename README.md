@@ -39,6 +39,11 @@ bundles go under ignored `audits/generated/`. The read-only API defaults to
 field-fusion, market replay, dashboard, simulation-only paper lab, and active-config metadata over
 fictional data.
 
+The runtime uses a fixed HTTP worker pool with a bounded queue. Fingerprinted
+entity projections, dashboard responses and paper reports are cached, and JSON
+responses carry ETags so unchanged browser polls can be revalidated without
+retransmitting the body.
+
 ## Open the guided v2 UI
 
 Node.js 24+ is required for the frontend toolchain. Run the fictional slice and
@@ -78,9 +83,13 @@ scripts/v2.sh serve --allow-config-edits true
 
 Editable mode is restricted to a numeric loopback bind. Every candidate is
 parsed and exercised against the full fictional event tape, activation requires
-the reviewed base fingerprint, and the session exposes its config audit. Changes
-are memory-only and restart restores the committed files; this is intentional
-until authenticated, durable config promotion is implemented.
+the reviewed base fingerprint, and the UI exposes one configuration family at a
+time. Source arbitration, runtime capacity, evidence states, market states,
+strategy rules and paper-simulation limits hot reload. Ingestion/storage policy
+is saved with an explicit controlled-restart marker. Every activation creates an
+immutable, fingerprinted snapshot and durable audit entry under the ignored
+local archive. Public deployments remain read-only; authenticated GitOps
+promotion is still required before remote administration.
 
 The always-on target separates a public read-only showcase from a private
 ingestion/admin plane. Connector configuration stores only projected-file
@@ -106,6 +115,12 @@ projection is a content-addressed event tape compressed with the bounded,
 dependency-free `mrlzss-v1` milestone codec and verified by SHA-256 sidecars.
 Replay projections are additionally partitioned by UTC knowledge date, entity
 and data type, while a global pack remains available for whole-session restore.
+The supervisor keeps an incremental change/event index instead of rescanning the
+archive every poll, slows its polling cadence after it catches up, and runs the
+storage lifecycle once per UTC day. Hot data can expire independently; warm data
+is copied and byte-verified in cold storage before it can be removed, and each
+lifecycle run emits an immutable JSON audit. A catalog beside every replay
+projection makes the latest pack an indexed lookup rather than a directory scan.
 This internal pack format does not claim Parquet, Zstandard, browser-native
 compression, S3, or a real market connection. The dashboard labels the source
 as a spoofed fictional feed until an Alpaca paper market-data adapter is enabled.
@@ -141,6 +156,7 @@ cargo test --locked --workspace
 scripts/web.sh check
 scripts/web.sh e2e
 scripts/test-v2-deep.sh
+python3 scripts/load-audit.py
 ```
 
 See [the v2 architecture program](docs/architecture/README.md) and

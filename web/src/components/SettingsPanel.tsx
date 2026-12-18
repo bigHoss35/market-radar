@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { activateConfig, validateConfig } from "../api";
 import type {
+  ConfigKind,
   ConfigValidationResponse,
   DemoBundle,
   RuntimeConfigResponse
@@ -14,6 +15,40 @@ interface SettingsPanelProps {
 }
 
 type SourcePreference = "filing" | "broadcast";
+
+const CONFIG_PRESENTATION: Record<
+  ConfigKind,
+  { label: string; help: string }
+> = {
+  "fusion-policy": {
+    label: "Source arbitration",
+    help: "Controls which source is projected first for each field while preserving every claim."
+  },
+  runtime: {
+    label: "Runtime capacity",
+    help: "Controls bounded local worker capacity."
+  },
+  "state-machine": {
+    label: "Evidence state rules",
+    help: "Maps accepted observation types into ontology-constrained state atoms."
+  },
+  "market-states": {
+    label: "Semantic market states",
+    help: "Tunes rolling boundaries and the allowed state-transition graph."
+  },
+  "strategy-lab": {
+    label: "Simulation strategies",
+    help: "Tunes teaching algorithms used only inside the paper simulation lab."
+  },
+  "paper-simulation": {
+    label: "Paper simulation limits",
+    help: "Controls fictional cash, quantities, costs, and hard risk caps."
+  },
+  ingestion: {
+    label: "Ingestion and storage",
+    help: "Controls fictional connector cadence, batches, retention, and compression. A restart is required."
+  }
+};
 
 export function SettingsPanel({
   config,
@@ -29,8 +64,17 @@ export function SettingsPanel({
   const [sourcePreference, setSourcePreference] =
     useState<SourcePreference>(currentPreference);
   const [workers, setWorkers] = useState(config.max_workers);
-  const [stateMachineText, setStateMachineText] = useState(
-    config.state_machine.text
+  const advancedDocuments = config.documents.filter(
+    (document) => document.kind !== "fusion-policy" && document.kind !== "runtime"
+  );
+  const initialAdvanced =
+    advancedDocuments.find((document) => document.kind === "market-states") ??
+    advancedDocuments[0];
+  const [advancedKind, setAdvancedKind] = useState<ConfigKind>(
+    initialAdvanced?.kind ?? "state-machine"
+  );
+  const [advancedText, setAdvancedText] = useState(
+    initialAdvanced?.text ?? config.state_machine.text
   );
   const [review, setReview] = useState<ConfigValidationResponse[]>([]);
   const [message, setMessage] = useState("");
@@ -97,7 +141,7 @@ export function SettingsPanel({
       setMessage(
         active.scope === "browser-preview"
           ? "Updated in this browser preview. Reloading restores the committed configuration."
-          : "The new configuration is active for this server session."
+          : "The new configuration is active, durable, and attached to subsequent lineage."
       );
       setReview([]);
     } catch (error) {
@@ -107,10 +151,23 @@ export function SettingsPanel({
     }
   }
 
-  async function validateAdvancedState() {
+  const advancedDocument = config.documents.find(
+    (document) => document.kind === advancedKind
+  );
+  const advancedReview = review.find((item) => item.kind === advancedKind);
+
+  function chooseAdvanced(kind: ConfigKind) {
+    const document = config.documents.find((item) => item.kind === kind);
+    setAdvancedKind(kind);
+    setAdvancedText(document?.text ?? "");
+    setReview([]);
+    setMessage("");
+  }
+
+  async function validateAdvancedConfig() {
     setBusy(true);
     try {
-      const result = await validateConfig("state-machine", stateMachineText, mode);
+      const result = await validateConfig(advancedKind, advancedText, mode);
       setReview([result]);
       setMessage(result.messages.join(" "));
     } catch (error) {
@@ -120,18 +177,22 @@ export function SettingsPanel({
     }
   }
 
-  async function activateAdvancedState() {
-    if (!review[0]?.valid || review[0].kind !== "state-machine") return;
+  async function activateAdvancedConfig() {
+    if (!advancedReview?.valid || !advancedDocument) return;
     setBusy(true);
     try {
       const active = await activateConfig(
-        "state-machine",
-        stateMachineText,
-        config.state_machine.fingerprint,
+        advancedKind,
+        advancedText,
+        advancedDocument.fingerprint,
         mode
       );
       await onActivated(active);
-      setMessage("The validated state rules are active for this runtime session.");
+      setMessage(
+        advancedDocument.reload_class === "drain-restart"
+          ? "Saved and audited. This change takes effect after a controlled restart."
+          : "The validated configuration is active and its snapshot is now part of the lineage."
+      );
       setReview([]);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Activation failed.");
@@ -167,6 +228,13 @@ export function SettingsPanel({
           <div className="notice notice-neutral">
             This server is in read-only mode. Restart it with the reviewed local
             configuration-edit flag to activate changes.
+          </div>
+        )}
+
+        {config.pending_restart && (
+          <div className="notice notice-neutral">
+            A reviewed ingestion or storage change is saved and will take effect at
+            the next controlled restart.
           </div>
         )}
 
@@ -262,37 +330,58 @@ export function SettingsPanel({
         </div>
 
         <details className="advanced-settings">
-          <summary>Advanced: inspect state rules</summary>
+          <summary>Advanced: configuration library</summary>
           <p>
-            These rules are still constrained by the ontology. An invalid state
-            transition cannot be activated.
+            Open one configuration at a time. Every candidate is checked before it
+            can become an immutable, versioned snapshot.
           </p>
-          <label htmlFor="state-machine-text">State-machine configuration</label>
-          <textarea
-            id="state-machine-text"
-            rows={7}
-            value={stateMachineText}
+          <label htmlFor="advanced-config-kind">Configuration</label>
+          <select
+            id="advanced-config-kind"
+            value={advancedKind}
             disabled={!canEdit || busy}
-            onChange={(event) => setStateMachineText(event.target.value)}
+            onChange={(event) => chooseAdvanced(event.target.value as ConfigKind)}
+          >
+            {advancedDocuments.map((document) => (
+              <option key={document.kind} value={document.kind}>
+                {CONFIG_PRESENTATION[document.kind].label}
+              </option>
+            ))}
+          </select>
+          <p className="setting-help">{CONFIG_PRESENTATION[advancedKind].help}</p>
+          {advancedDocument && (
+            <p className="setting-help">
+              Revision {advancedDocument.revision} · {advancedDocument.reload_class === "hot" ? "updates at runtime" : "controlled restart required"}
+            </p>
+          )}
+          <label htmlFor="advanced-config-text">
+            {CONFIG_PRESENTATION[advancedKind].label} configuration
+          </label>
+          <textarea
+            id="advanced-config-text"
+            rows={10}
+            value={advancedText}
+            disabled={!canEdit || busy}
+            onChange={(event) => setAdvancedText(event.target.value)}
           />
           <div className="inline-actions">
             <button
               className="button button-secondary"
               type="button"
               disabled={!canEdit || busy}
-              onClick={validateAdvancedState}
+              onClick={validateAdvancedConfig}
             >
-              Validate state rules
+              Review configuration
             </button>
             <button
               className="button button-primary"
               type="button"
               disabled={
-                !canEdit || busy || !review[0]?.valid || review[0].kind !== "state-machine"
+                !canEdit || busy || !advancedReview?.valid || !advancedDocument
               }
-              onClick={activateAdvancedState}
+              onClick={activateAdvancedConfig}
             >
-              Activate validated rules
+              Activate validated configuration
             </button>
           </div>
         </details>

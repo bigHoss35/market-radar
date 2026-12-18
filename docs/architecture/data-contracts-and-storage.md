@@ -130,8 +130,8 @@ receipts, change envelopes or the global replay contract.
 
 1. Freeze the envelope, timestamp meanings, ordering key and manifest schema as
    golden fixtures.
-2. Implement `ObjectStore`, `ManifestStore`, `EventLog` and `ProjectionStore`
-   traits in Rust, beginning with local filesystem implementations.
+2. Extend the implemented local `ObjectStore` seam with `ManifestStore`,
+   `EventLog` and `ProjectionStore` interfaces before adding a cloud adapter.
 3. Make the first fictional connector write raw bytes and a receipt, then parse,
    validate and append one canonical event.
 4. Build a one-day tape and require byte-identical replay before adding S3.

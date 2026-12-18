@@ -84,17 +84,19 @@ read-only boundaries. Visual snapshots are reviewed, not blindly updated.
 
 ## Runtime config editing boundary
 
-The current local editor exposes only source-arbitration policy, semantic state
-rules and bounded worker count. It never exposes credentials, connector targets,
-risk settings or action controls. The service defaults to read-only and permits
-mutation only when `--allow-config-edits true` is passed on a numeric loopback
-bind. Validation executes the candidate against the fictional event tape;
-activation uses optimistic fingerprint comparison and appends a bounded session
-audit entry. The active configuration swaps in memory, so subsequent replay and
-fusion requests immediately use it. Restart rolls back to committed files.
+The local editor exposes seven credential-free policy families: source
+arbitration, bounded runtime capacity, evidence state rules, semantic market
+states, fictional strategy rules, paper-simulation limits, and
+ingestion/storage. It never accepts a secret or enables a broker. The service
+defaults to read-only and permits mutation only when `--allow-config-edits true`
+is passed on a numeric loopback bind. Validation executes the candidate against
+the fictional event tape; activation uses optimistic fingerprint comparison and
+persists an immutable snapshot plus audit record. Hot families swap immediately.
+Ingestion/storage changes are durable but explicitly wait for a controlled
+restart.
 
-This session editor is a development tool, not the production promotion model.
-Durable changes will be proposed as versioned config, reviewed in Git, and
+This editor is a local development tool, not the production promotion model.
+Remote changes will be proposed as versioned config, reviewed in Git, and
 deployed through CI/GitOps with authenticated authorization and immutable audit.
 
 ## Work in now

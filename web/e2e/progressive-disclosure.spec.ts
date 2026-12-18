@@ -74,7 +74,9 @@ test("reviews a runtime policy before activating it", async ({ page }) => {
   ).toBeEnabled();
   await dialog.getByRole("button", { name: "Activate for this session" }).click();
   await expect(
-    dialog.getByText(/Updated in this browser preview|active for this server session/)
+    dialog.getByText(
+      /Updated in this browser preview|active, durable|active for this server session/
+    )
   ).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Show me why" }).click();

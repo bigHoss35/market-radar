@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 market-radar-archive = { path = "../archive" }
+market-radar-config = { path = "../config" }
 market-radar-domain = { path = "../domain" }
 market-radar-intake = { path = "../intake" }
 

@@ -115,6 +115,7 @@ fn print_help() {
         "[--bind 127.0.0.1:8787] [--max-connections 16] ",
         "[--allow-config-edits false]\n\n",
         "The server serves only the committed fictional dataset. Runtime config edits are ",
-        "off by default, loopback-only when enabled, audited in memory, and reset at restart.\n"
+        "off by default and loopback-only when enabled. Validated snapshots and their audit ",
+        "history are durable; ingestion/storage changes wait for a controlled restart.\n"
     ));
 }

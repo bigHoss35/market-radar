@@ -153,6 +153,32 @@ fn civil_date_from_unix_days(days: i64) -> (i64, i64, i64) {
     (year, month, day)
 }
 
+/// Convert a validated UTC calendar date to its signed day number relative to
+/// the Unix epoch. Storage lifecycle code uses this instead of locale-aware
+/// clocks so partition aging is deterministic on every host.
+pub fn utc_date_day_number(value: &str) -> Result<i64, DomainError> {
+    if value.len() != 10 {
+        return Err(DomainError(format!("invalid UTC date: {value}")));
+    }
+    Timestamp::parse(&format!("{value}T00:00:00Z"))?;
+    let year = value[0..4]
+        .parse::<i64>()
+        .map_err(|error| DomainError(format!("invalid UTC date year: {error}")))?;
+    let month = value[5..7]
+        .parse::<i64>()
+        .map_err(|error| DomainError(format!("invalid UTC date month: {error}")))?;
+    let day = value[8..10]
+        .parse::<i64>()
+        .map_err(|error| DomainError(format!("invalid UTC date day: {error}")))?;
+    let adjusted_year = year - i64::from(month <= 2);
+    let era = adjusted_year.div_euclid(400);
+    let year_of_era = adjusted_year - era * 400;
+    let adjusted_month = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    Ok(era * 146_097 + day_of_era - 719_468)
+}
+
 impl Display for Timestamp {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(&self.0)
@@ -1295,6 +1321,10 @@ mod tests {
         assert_eq!(civil_date_from_unix_days(0), (1970, 1, 1));
         assert_eq!(civil_date_from_unix_days(19_782), (2024, 2, 29));
         assert_eq!(civil_date_from_unix_days(20_438), (2025, 12, 16));
+        assert_eq!(utc_date_day_number("1970-01-01").unwrap(), 0);
+        assert_eq!(utc_date_day_number("2024-02-29").unwrap(), 19_782);
+        assert_eq!(utc_date_day_number("2025-12-16").unwrap(), 20_438);
+        assert!(utc_date_day_number("2025-02-29").is_err());
         assert!(Timestamp::now_utc().unwrap().as_str().ends_with('Z'));
     }
 

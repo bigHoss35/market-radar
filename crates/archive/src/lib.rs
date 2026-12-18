@@ -5,14 +5,17 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use market_radar_domain::{
     CanonicalEvent, ChangeEnvelope, DomainError, Fingerprints, QualityReport, SourceCheckpoint,
-    TAPE_MAGIC, Timestamp, encode_fields, is_sha256_identifier, json_escape, sha256_hex,
+    TAPE_MAGIC, Timestamp, decode_fields, encode_fields, is_sha256_identifier, json_escape,
+    sha256_hex, utc_date_day_number,
 };
 
 static TEMPORARY_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 const REPLAY_PACK_MAGIC: &[u8; 8] = b"MRLZSS1\0";
+const REPLAY_CATALOG_MAGIC: &[u8; 8] = b"MRCAT1\0\0";
 const MAX_REPLAY_PACK_BYTES: usize = 64 * 1024 * 1024;
 const MAX_MATCH_LENGTH: usize = u8::MAX as usize;
 const MAX_MATCH_CANDIDATES: usize = 64;
@@ -40,6 +43,111 @@ pub struct StoredObject {
     pub byte_length: u64,
     pub sha256: String,
     pub record_count: usize,
+}
+
+/// Minimal immutable object boundary shared by local and future S3-compatible
+/// adapters. Domain services address logical keys and never depend on local
+/// filesystem paths or overwrite semantics.
+pub trait ObjectStore: Send + Sync {
+    fn put_immutable_object(
+        &self,
+        key: &Path,
+        bytes: &[u8],
+        media_type: &str,
+        record_count: usize,
+    ) -> Result<StoredObject, DomainError>;
+
+    fn get_object(&self, key: &Path) -> Result<Option<Vec<u8>>, DomainError>;
+
+    fn verify_stored_object(&self, object: &StoredObject) -> Result<(), DomainError>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ReplayCatalogEntry {
+    knowledge_date: String,
+    relative_path: PathBuf,
+    media_type: String,
+    byte_length: u64,
+    stored_sha256: String,
+    record_count: usize,
+    uncompressed_byte_length: u64,
+    content_sha256: String,
+}
+
+impl ReplayCatalogEntry {
+    fn from_pack(pack: &ReplayPack) -> Result<Self, DomainError> {
+        Ok(Self {
+            knowledge_date: replay_pack_knowledge_date(&pack.object.relative_path)?.to_owned(),
+            relative_path: pack.object.relative_path.clone(),
+            media_type: pack.object.media_type.clone(),
+            byte_length: pack.object.byte_length,
+            stored_sha256: format!("sha256:{}", pack.object.sha256),
+            record_count: pack.object.record_count,
+            uncompressed_byte_length: pack.uncompressed_byte_length,
+            content_sha256: format!("sha256:{}", pack.content_sha256),
+        })
+    }
+
+    fn ordering_key(&self) -> (&str, usize, &Path) {
+        (&self.knowledge_date, self.record_count, &self.relative_path)
+    }
+
+    fn to_record(&self) -> Vec<u8> {
+        let mut bytes = REPLAY_CATALOG_MAGIC.to_vec();
+        let relative_path = self.relative_path.to_string_lossy();
+        let byte_length = self.byte_length.to_string();
+        let record_count = self.record_count.to_string();
+        let uncompressed_byte_length = self.uncompressed_byte_length.to_string();
+        bytes.extend_from_slice(&encode_fields(&[
+            &self.knowledge_date,
+            &relative_path,
+            &self.media_type,
+            &byte_length,
+            &self.stored_sha256,
+            &record_count,
+            &uncompressed_byte_length,
+            &self.content_sha256,
+        ]));
+        bytes
+    }
+
+    fn from_record(bytes: &[u8]) -> Result<Self, DomainError> {
+        if !bytes.starts_with(REPLAY_CATALOG_MAGIC) {
+            return Err(DomainError("replay catalog magic is invalid".to_owned()));
+        }
+        let fields = decode_fields(&bytes[REPLAY_CATALOG_MAGIC.len()..], 8)?;
+        let entry = Self {
+            knowledge_date: safe_date(&fields[0])?,
+            relative_path: PathBuf::from(&fields[1]),
+            media_type: fields[2].clone(),
+            byte_length: fields[3].parse().map_err(|error| {
+                DomainError(format!("replay catalog byte length is invalid: {error}"))
+            })?,
+            stored_sha256: fields[4].clone(),
+            record_count: fields[5].parse().map_err(|error| {
+                DomainError(format!("replay catalog record count is invalid: {error}"))
+            })?,
+            uncompressed_byte_length: fields[6].parse().map_err(|error| {
+                DomainError(format!(
+                    "replay catalog uncompressed length is invalid: {error}"
+                ))
+            })?,
+            content_sha256: fields[7].clone(),
+        };
+        validate_relative_path(&entry.relative_path)?;
+        if entry.media_type != "application/vnd.market-radar.event-tape-v1+mrlzss"
+            || !is_sha256_identifier(&entry.stored_sha256)
+            || !is_sha256_identifier(&entry.content_sha256)
+            || entry.record_count == 0
+            || entry.uncompressed_byte_length == 0
+            || entry.uncompressed_byte_length > MAX_REPLAY_PACK_BYTES as u64
+        {
+            return Err(DomainError(
+                "replay catalog entry violates the storage contract".to_owned(),
+            ));
+        }
+        Ok(entry)
+    }
 }
 
 impl StoredObject {
@@ -94,6 +202,7 @@ impl Receipt {
 #[derive(Debug, Clone)]
 pub struct LocalArchive {
     root: PathBuf,
+    catalog_lock: Arc<Mutex<()>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -105,11 +214,48 @@ pub struct StorageTierCounts {
     pub replay_packs: usize,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StorageLifecycleReport {
+    pub ran_at_utc: Timestamp,
+    pub copied_to_cold: usize,
+    pub copied_bytes: u64,
+    pub removed_from_hot: usize,
+    pub removed_hot_bytes: u64,
+    pub removed_from_warm: usize,
+    pub removed_warm_bytes: u64,
+    pub deferred_warm_expiry: usize,
+}
+
+impl StorageLifecycleReport {
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        format!(
+            concat!(
+                "{{\"ran_at_utc\":\"{}\",\"copied_to_cold\":{},",
+                "\"copied_bytes\":{},\"removed_from_hot\":{},",
+                "\"removed_hot_bytes\":{},\"removed_from_warm\":{},",
+                "\"removed_warm_bytes\":{},\"deferred_warm_expiry\":{}}}\n"
+            ),
+            self.ran_at_utc,
+            self.copied_to_cold,
+            self.copied_bytes,
+            self.removed_from_hot,
+            self.removed_hot_bytes,
+            self.removed_from_warm,
+            self.removed_warm_bytes,
+            self.deferred_warm_expiry
+        )
+    }
+}
+
 impl LocalArchive {
     pub fn new(root: impl Into<PathBuf>) -> Result<Self, DomainError> {
         let root = root.into();
         fs::create_dir_all(&root)?;
-        Ok(Self { root })
+        Ok(Self {
+            root,
+            catalog_lock: Arc::new(Mutex::new(())),
+        })
     }
 
     #[must_use]
@@ -276,16 +422,21 @@ impl LocalArchive {
 
     pub fn read_change_envelopes(&self) -> Result<Vec<ChangeEnvelope>, DomainError> {
         let mut paths = Vec::new();
-        let root = self.root.join("warm/cdc");
-        if !root.exists() {
-            return Ok(Vec::new());
+        for tier in ["warm/cdc", "cold/cdc"] {
+            let root = self.root.join(tier);
+            if root.exists() {
+                collect_extension_files(&root, "mrcdc", &mut paths)?;
+            }
         }
-        collect_extension_files(&root, "mrcdc", &mut paths)?;
         paths.sort();
-        paths
-            .iter()
-            .map(|path| ChangeEnvelope::from_record(&fs::read(path)?))
-            .collect()
+        let mut envelopes = BTreeMap::<(String, String), ChangeEnvelope>::new();
+        for path in paths {
+            let envelope = ChangeEnvelope::from_record(&fs::read(path)?)?;
+            envelopes
+                .entry((envelope.change_id.clone(), envelope.receipt_id.clone()))
+                .or_insert(envelope);
+        }
+        Ok(envelopes.into_values().collect())
     }
 
     pub fn write_source_checkpoint(
@@ -342,6 +493,98 @@ impl LocalArchive {
             )?,
             replay_packs: count_extension_if_present(&self.root.join("warm/replay"), "mrlz")?,
         })
+    }
+
+    pub fn apply_cdc_lifecycle(
+        &self,
+        ran_at_utc: &Timestamp,
+        hot_retention_days: u32,
+        warm_retention_days: u32,
+        cold_after_days: u32,
+    ) -> Result<StorageLifecycleReport, DomainError> {
+        if hot_retention_days == 0 || warm_retention_days < hot_retention_days {
+            return Err(DomainError(
+                "storage lifecycle thresholds violate safe tier ordering".to_owned(),
+            ));
+        }
+        let today = utc_date_day_number(ran_at_utc.date())?;
+        let mut report = StorageLifecycleReport {
+            ran_at_utc: ran_at_utc.clone(),
+            copied_to_cold: 0,
+            copied_bytes: 0,
+            removed_from_hot: 0,
+            removed_hot_bytes: 0,
+            removed_from_warm: 0,
+            removed_warm_bytes: 0,
+            deferred_warm_expiry: 0,
+        };
+
+        let mut hot_paths = Vec::new();
+        let hot_root = self.root.join("hot/cdc");
+        if hot_root.exists() {
+            collect_extension_files(&hot_root, "mrcdc", &mut hot_paths)?;
+        }
+        for path in hot_paths {
+            let age = partition_age_days(&path, today)?;
+            if age >= i64::from(hot_retention_days) {
+                let bytes = fs::metadata(&path)?.len();
+                fs::remove_file(path)?;
+                report.removed_from_hot += 1;
+                report.removed_hot_bytes = report.removed_hot_bytes.saturating_add(bytes);
+            }
+        }
+
+        let mut warm_paths = Vec::new();
+        let warm_root = self.root.join("warm/cdc");
+        if warm_root.exists() {
+            collect_extension_files(&warm_root, "mrcdc", &mut warm_paths)?;
+        }
+        for path in warm_paths {
+            let age = partition_age_days(&path, today)?;
+            let relative = path.strip_prefix(&self.root).map_err(|error| {
+                DomainError(format!("warm lifecycle path escaped archive: {error}"))
+            })?;
+            let suffix = relative.strip_prefix("warm").map_err(|error| {
+                DomainError(format!("warm lifecycle path has the wrong tier: {error}"))
+            })?;
+            let cold_relative = PathBuf::from("cold").join(suffix);
+            let cold_path = self.root.join(&cold_relative);
+            if cold_after_days == 0 || age >= i64::from(cold_after_days) {
+                let bytes = fs::read(&path)?;
+                let existed = cold_path.exists();
+                self.write_immutable(&cold_relative, &bytes)?;
+                if !existed {
+                    report.copied_to_cold += 1;
+                    report.copied_bytes = report
+                        .copied_bytes
+                        .saturating_add(u64::try_from(bytes.len()).unwrap_or(u64::MAX));
+                }
+            }
+            if age >= i64::from(warm_retention_days) {
+                if !cold_path.exists() {
+                    report.deferred_warm_expiry += 1;
+                    continue;
+                }
+                if fs::read(&cold_path)? != fs::read(&path)? {
+                    return Err(DomainError(
+                        "warm CDC object cannot expire before its cold copy is verified".to_owned(),
+                    ));
+                }
+                let bytes = fs::metadata(&path)?.len();
+                fs::remove_file(path)?;
+                report.removed_from_warm += 1;
+                report.removed_warm_bytes = report.removed_warm_bytes.saturating_add(bytes);
+            }
+        }
+
+        let report_json = report.to_json();
+        let report_path = PathBuf::from(format!(
+            "lifecycle/run_date={}/{}.json",
+            ran_at_utc.date(),
+            sha256_hex(report_json.as_bytes())
+        ));
+        self.write_immutable(&report_path, report_json.as_bytes())?;
+        Ok(report)
     }
 
     pub fn read_intake_events(&self) -> Result<Vec<CanonicalEvent>, DomainError> {
@@ -451,16 +694,22 @@ impl LocalArchive {
             ordered.len(),
         )?;
         self.write_sidecar_hash(&object)?;
-        Ok(ReplayPack {
+        let pack = ReplayPack {
             object,
             uncompressed_byte_length: tape.len() as u64,
             content_sha256,
             events: ordered,
-        })
+        };
+        self.update_replay_catalog(&root, &pack)?;
+        Ok(pack)
     }
 
     pub fn read_latest_replay_pack(&self) -> Result<Option<ReplayPack>, DomainError> {
         self.read_latest_replay_pack_at(self.root.join("warm/replay"), true)
+    }
+
+    pub fn latest_replay_content_fingerprint(&self) -> Result<Option<String>, DomainError> {
+        self.latest_replay_content_fingerprint_at(self.root.join("warm/replay"), true)
     }
 
     pub fn read_latest_entity_replay_pack(
@@ -476,6 +725,35 @@ impl LocalArchive {
         self.read_latest_replay_pack_at(root, false)
     }
 
+    pub fn latest_entity_replay_content_fingerprint(
+        &self,
+        entity_id: &str,
+        data_type: &str,
+    ) -> Result<Option<String>, DomainError> {
+        let root = self.root.join(format!(
+            "warm/replay/entity={}/data_type={}",
+            partition_segment(entity_id)?,
+            safe_segment(data_type)?
+        ));
+        self.latest_replay_content_fingerprint_at(root, false)
+    }
+
+    fn latest_replay_content_fingerprint_at(
+        &self,
+        root: PathBuf,
+        exclude_entity_partitions: bool,
+    ) -> Result<Option<String>, DomainError> {
+        if !root.exists() {
+            return Ok(None);
+        }
+        if let Some(entry) = self.read_replay_catalog(&root)? {
+            return Ok(Some(entry.content_sha256));
+        }
+        Ok(self
+            .read_latest_replay_pack_at(root, exclude_entity_partitions)?
+            .map(|pack| format!("sha256:{}", pack.content_sha256)))
+    }
+
     fn read_latest_replay_pack_at(
         &self,
         root: PathBuf,
@@ -483,6 +761,9 @@ impl LocalArchive {
     ) -> Result<Option<ReplayPack>, DomainError> {
         if !root.exists() {
             return Ok(None);
+        }
+        if let Some(entry) = self.read_replay_catalog(&root)? {
+            return self.read_cataloged_replay_pack(&root, entry).map(Some);
         }
         let mut paths = Vec::new();
         collect_extension_files(&root, "mrlz", &mut paths)?;
@@ -536,7 +817,115 @@ impl LocalArchive {
                 selected = Some(candidate);
             }
         }
+        if let Some(pack) = &selected {
+            let relative_root = root.strip_prefix(&self.root).map_err(|error| {
+                DomainError(format!("replay root escaped the archive: {error}"))
+            })?;
+            self.update_replay_catalog(relative_root, pack)?;
+        }
         Ok(selected)
+    }
+
+    fn replay_catalog_path(root: &Path) -> PathBuf {
+        root.join("_catalog/latest.mrcatalog")
+    }
+
+    fn read_replay_catalog(
+        &self,
+        absolute_root: &Path,
+    ) -> Result<Option<ReplayCatalogEntry>, DomainError> {
+        let path = Self::replay_catalog_path(absolute_root);
+        if !path.exists() {
+            return Ok(None);
+        }
+        ReplayCatalogEntry::from_record(&fs::read(path)?).map(Some)
+    }
+
+    fn update_replay_catalog(
+        &self,
+        relative_root: &Path,
+        pack: &ReplayPack,
+    ) -> Result<(), DomainError> {
+        validate_relative_path(relative_root)?;
+        let _guard = self
+            .catalog_lock
+            .lock()
+            .map_err(|_| DomainError("replay catalog lock is poisoned".to_owned()))?;
+        let absolute_root = self.root.join(relative_root);
+        let candidate = ReplayCatalogEntry::from_pack(pack)?;
+        if !candidate.relative_path.starts_with(relative_root) {
+            return Err(DomainError(
+                "replay catalog entry is outside its partition root".to_owned(),
+            ));
+        }
+        let catalog_path = Self::replay_catalog_path(&absolute_root);
+        let replace = if catalog_path.exists() {
+            let current = ReplayCatalogEntry::from_record(&fs::read(&catalog_path)?)?;
+            candidate.ordering_key() > current.ordering_key()
+        } else {
+            true
+        };
+        if replace {
+            let relative_catalog = catalog_path.strip_prefix(&self.root).map_err(|error| {
+                DomainError(format!("replay catalog path escaped the archive: {error}"))
+            })?;
+            self.write_replace_atomic(relative_catalog, &candidate.to_record())?;
+        }
+        Ok(())
+    }
+
+    fn read_cataloged_replay_pack(
+        &self,
+        absolute_root: &Path,
+        entry: ReplayCatalogEntry,
+    ) -> Result<ReplayPack, DomainError> {
+        let relative_root = absolute_root
+            .strip_prefix(&self.root)
+            .map_err(|error| DomainError(format!("replay root escaped the archive: {error}")))?;
+        if !entry.relative_path.starts_with(relative_root) {
+            return Err(DomainError(
+                "replay catalog points outside its partition root".to_owned(),
+            ));
+        }
+        let path = self.root.join(&entry.relative_path);
+        self.verify_sidecar(&path)?;
+        let packed = fs::read(&path)?;
+        if packed.len() as u64 != entry.byte_length
+            || sha256_hex(&packed) != entry.stored_sha256.trim_start_matches("sha256:")
+        {
+            return Err(DomainError(
+                "cataloged replay object does not match its manifest".to_owned(),
+            ));
+        }
+        let tape = lzss_decompress(&packed)?;
+        if tape.len() as u64 != entry.uncompressed_byte_length
+            || sha256_hex(&tape) != entry.content_sha256.trim_start_matches("sha256:")
+        {
+            return Err(DomainError(
+                "cataloged replay content does not match its manifest".to_owned(),
+            ));
+        }
+        let events = decode_event_tape(&tape)?;
+        if events.len() != entry.record_count {
+            return Err(DomainError(
+                "cataloged replay record count does not match its manifest".to_owned(),
+            ));
+        }
+        Ok(ReplayPack {
+            object: StoredObject {
+                relative_path: entry.relative_path,
+                media_type: entry.media_type,
+                byte_length: entry.byte_length,
+                sha256: entry.stored_sha256.trim_start_matches("sha256:").to_owned(),
+                record_count: entry.record_count,
+            },
+            uncompressed_byte_length: entry.uncompressed_byte_length,
+            content_sha256: entry
+                .content_sha256
+                .trim_start_matches("sha256:")
+                .to_owned(),
+            events,
+        })
     }
 
     pub fn write_state_projection(
@@ -758,6 +1147,32 @@ impl LocalArchive {
     }
 }
 
+impl ObjectStore for LocalArchive {
+    fn put_immutable_object(
+        &self,
+        key: &Path,
+        bytes: &[u8],
+        media_type: &str,
+        record_count: usize,
+    ) -> Result<StoredObject, DomainError> {
+        self.write_bytes(key, bytes, media_type, record_count)
+    }
+
+    fn get_object(&self, key: &Path) -> Result<Option<Vec<u8>>, DomainError> {
+        validate_relative_path(key)?;
+        let path = self.root.join(key);
+        match fs::read(path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn verify_stored_object(&self, object: &StoredObject) -> Result<(), DomainError> {
+        self.verify_object(object)
+    }
+}
+
 fn replay_pack_knowledge_date(path: &Path) -> Result<&str, DomainError> {
     path.components()
         .filter_map(|component| match component {
@@ -766,6 +1181,30 @@ fn replay_pack_knowledge_date(path: &Path) -> Result<&str, DomainError> {
         })
         .find_map(|component| component.strip_prefix("knowledge_date="))
         .ok_or_else(|| DomainError("replay pack path lacks a knowledge-date partition".to_owned()))
+}
+
+fn partition_age_days(path: &Path, today: i64) -> Result<i64, DomainError> {
+    let date = path
+        .components()
+        .filter_map(|component| match component {
+            Component::Normal(value) => value.to_str(),
+            _ => None,
+        })
+        .find_map(|component| component.strip_prefix("knowledge_date="))
+        .ok_or_else(|| {
+            DomainError(format!(
+                "CDC object lacks a knowledge-date partition: {}",
+                path.display()
+            ))
+        })?;
+    let partition_day = utc_date_day_number(date)?;
+    if partition_day > today {
+        return Err(DomainError(format!(
+            "CDC object is partitioned in the future: {}",
+            path.display()
+        )));
+    }
+    Ok(today - partition_day)
 }
 
 fn encode_event_tape(events: &[CanonicalEvent]) -> Result<Vec<u8>, DomainError> {
@@ -1381,6 +1820,69 @@ mod tests {
     fn path_traversal_is_rejected() {
         assert!(validate_relative_path(Path::new("../escape")).is_err());
         assert!(safe_segment("bad/source").is_err());
+    }
+
+    #[test]
+    fn lifecycle_copies_before_expiry_and_records_an_immutable_audit() {
+        let root = temporary_directory("lifecycle");
+        let _ = fs::remove_dir_all(&root);
+        let archive = LocalArchive::new(&root).unwrap();
+        let hot = Path::new("hot/cdc/knowledge_date=2026-01-01/source_id=fictional/change.mrcdc");
+        let warm = Path::new("warm/cdc/knowledge_date=2026-01-01/source_id=fictional/change.mrcdc");
+        archive.write_immutable(hot, b"hot projection").unwrap();
+        archive.write_immutable(warm, b"canonical change").unwrap();
+
+        let report = archive
+            .apply_cdc_lifecycle(
+                &Timestamp::parse("2026-04-02T00:00:00Z").unwrap(),
+                7,
+                90,
+                90,
+            )
+            .unwrap();
+
+        assert_eq!(report.removed_from_hot, 1);
+        assert_eq!(report.copied_to_cold, 1);
+        assert_eq!(report.removed_from_warm, 1);
+        assert!(!root.join(hot).exists());
+        assert!(!root.join(warm).exists());
+        assert_eq!(
+            fs::read(
+                root.join("cold/cdc/knowledge_date=2026-01-01/source_id=fictional/change.mrcdc")
+            )
+            .unwrap(),
+            b"canonical change"
+        );
+        assert_eq!(
+            count_extension_if_present(&root.join("lifecycle/run_date=2026-04-02"), "json")
+                .unwrap(),
+            1
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn lifecycle_defers_warm_expiry_until_a_later_cold_threshold() {
+        let root = temporary_directory("lifecycle-deferred");
+        let _ = fs::remove_dir_all(&root);
+        let archive = LocalArchive::new(&root).unwrap();
+        let warm = Path::new("warm/cdc/knowledge_date=2026-01-01/source_id=fictional/change.mrcdc");
+        archive.write_immutable(warm, b"canonical change").unwrap();
+
+        let report = archive
+            .apply_cdc_lifecycle(
+                &Timestamp::parse("2026-04-02T00:00:00Z").unwrap(),
+                7,
+                90,
+                365,
+            )
+            .unwrap();
+
+        assert_eq!(report.deferred_warm_expiry, 1);
+        assert_eq!(report.removed_from_warm, 0);
+        assert!(root.join(warm).exists());
+        assert!(!root.join("cold/cdc").exists());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

@@ -6,6 +6,7 @@ import {
 } from "./data/fictionalDemo";
 import type {
   ConfigAuditEntry,
+  ConfigKind,
   ConfigValidationResponse,
   DemoBundle,
   DisclosureLevel,
@@ -111,12 +112,20 @@ export async function activateConfig(
     if (!validation.valid) {
       throw new Error(validation.messages.join(" "));
     }
-    const prior =
+    const document = previewConfig.documents.find((item) => item.kind === kind);
+    const expectedBase =
       kind === "fusion-policy"
         ? previewConfig.fusion_policy.fingerprint
         : kind === "state-machine"
           ? previewConfig.state_machine.fingerprint
-          : `runtime-workers:${previewConfig.max_workers}`;
+          : kind === "runtime"
+            ? `runtime-workers:${previewConfig.max_workers}`
+            : document?.fingerprint ?? baseFingerprint;
+    if (baseFingerprint !== expectedBase) {
+      throw new Error("Configuration changed after review; reload and review again.");
+    }
+    const activatedAt = new Date().toISOString();
+    const prior = document?.fingerprint ?? expectedBase;
     previewConfig.revision += 1;
     if (kind === "fusion-policy") {
       previewFusionPolicy = text;
@@ -131,16 +140,32 @@ export async function activateConfig(
         version: configValue(text, "state_machine_version") ?? "1.0.0",
         text
       };
-    } else {
+    } else if (kind === "runtime") {
       previewConfig.max_workers = Number(configValue(text, "max_workers"));
     }
+    const nextDocument = {
+      kind,
+      revision: (document?.revision ?? 0) + 1,
+      fingerprint: validation.candidate_fingerprint,
+      parent_fingerprint: prior,
+      activated_at_utc: activatedAt,
+      actor: "browser-preview",
+      reload_class: kind === "ingestion" ? ("drain-restart" as const) : ("hot" as const),
+      text
+    };
+    previewConfig.documents = [
+      ...previewConfig.documents.filter((item) => item.kind !== kind),
+      nextDocument
+    ];
+    previewConfig.pending_restart ||= kind === "ingestion";
     const entry: ConfigAuditEntry = {
       revision: previewConfig.revision,
       kind,
       prior_fingerprint: prior,
       active_fingerprint: validation.candidate_fingerprint,
-      activated_at_utc: new Date().toISOString(),
-      actor: "browser-preview"
+      activated_at_utc: activatedAt,
+      actor: "browser-preview",
+      reload_class: nextDocument.reload_class
     };
     previewConfig.audit = [...previewConfig.audit, entry];
     return structuredClone(previewConfig);
@@ -207,6 +232,7 @@ export async function loadIngestionHealth(
         source_id: "fictional-market-stream",
         source_url: "https://stream.example.invalid/v1/trades",
         poll_interval_ms: 1000,
+        caught_up_poll_interval_ms: 5000,
         max_batch_records: 2
       },
       cursor: { committed: 5, available: 5, lag: 0 },
@@ -241,36 +267,29 @@ export async function loadIngestionHealth(
 }
 
 export async function loadMarketDashboard(
-  mode: DemoBundle["mode"]
+  mode: DemoBundle["mode"],
+  signal?: AbortSignal
 ): Promise<MarketDashboardSnapshot> {
   if (forceDemo || mode === "snapshot") return fictionalMarketSnapshot();
-  try {
-    return await fetchJson<MarketDashboardSnapshot>("/v1/market-dashboard");
-  } catch {
-    return fictionalMarketSnapshot();
-  }
+  return fetchJson<MarketDashboardSnapshot>("/v1/market-dashboard", { signal });
 }
 
 export async function loadMarketReplay(
   mode: DemoBundle["mode"],
-  entity = "issuer:ASTER"
+  entity = "issuer:ASTER",
+  signal?: AbortSignal
 ): Promise<MarketReplayResponse> {
   if (forceDemo || mode === "snapshot") return fictionalMarketReplay();
-  try {
-    const query = new URLSearchParams({ entity, limit: "2000" });
-    return await fetchJson<MarketReplayResponse>(`/v1/market-replay?${query}`);
-  } catch {
-    return fictionalMarketReplay();
-  }
+  const query = new URLSearchParams({ entity, limit: "2000" });
+  return fetchJson<MarketReplayResponse>(`/v1/market-replay?${query}`, { signal });
 }
 
-export async function loadPaperLab(mode: DemoBundle["mode"]): Promise<PaperLabResponse> {
+export async function loadPaperLab(
+  mode: DemoBundle["mode"],
+  signal?: AbortSignal
+): Promise<PaperLabResponse> {
   if (forceDemo || mode === "snapshot") return fictionalPaperLab();
-  try {
-    return await fetchJson<PaperLabResponse>("/v1/paper-lab");
-  } catch {
-    return fictionalPaperLab();
-  }
+  return fetchJson<PaperLabResponse>("/v1/paper-lab", { signal });
 }
 
 export async function storeFictionalObservation(
@@ -351,7 +370,7 @@ function fixtureFromDraft(draft: IntakeDraft): string {
 }
 
 async function validatePreview(
-  kind: ConfigValidationResponse["kind"],
+  kind: ConfigKind,
   text: string
 ): Promise<ConfigValidationResponse> {
   const messages: string[] = [];
@@ -381,6 +400,34 @@ async function validatePreview(
     ];
     if (!required.every((line) => text.includes(line))) {
       messages.push("A state mapping conflicts with the current ontology contract.");
+    }
+  }
+  if (kind === "market-states") {
+    for (const key of [
+      "lookback_points",
+      "bull_return_basis_points",
+      "bear_return_basis_points",
+      "allowed_transitions"
+    ]) {
+      if (configValue(text, key) === undefined) {
+        messages.push(`Market-state configuration is missing ${key}.`);
+      }
+    }
+  }
+  if (kind === "strategy-lab" && configValue(text, "lookback_points") === undefined) {
+    messages.push("Strategy configuration is missing lookback_points.");
+  }
+  if (kind === "paper-simulation") {
+    for (const key of ["allow_margin", "allow_shorting", "allow_options", "broker_routing"]) {
+      if (configValue(text, key) !== "false") {
+        messages.push(`${key} must remain false.`);
+      }
+    }
+  }
+  if (kind === "ingestion") {
+    const sourceUrl = configValue(text, "source_url");
+    if (!sourceUrl?.startsWith("https://") || !sourceUrl.includes(".example.invalid/")) {
+      messages.push("The preview ingestion source must remain fictional and non-resolving.");
     }
   }
   const fingerprint = await sha256Identifier(text);
