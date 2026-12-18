@@ -542,6 +542,21 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
     );
     assert!(live_health.body.contains("\"gap_backfill_attempts\":0"));
     assert!(live_health.body.contains("\"sealed_replay_events\":0"));
+    let recorder = public.route("GET", "/v1/live-market/recorder");
+    assert_eq!(recorder.status, 200, "{}", recorder.body);
+    assert!(recorder.body.contains("\"enabled\":true"));
+    assert!(
+        recorder
+            .body
+            .contains("\"timestamp_resolution\":\"microsecond\"")
+    );
+    assert!(recorder.body.contains("\"orders_permitted\":false"));
+    assert_eq!(
+        public
+            .route_with_body("PUT", "/v1/live-market/recorder", "enabled=false")
+            .status,
+        403
+    );
     assert_eq!(
         public
             .route_with_body("POST", "/v1/live-market/replay/publish", "")

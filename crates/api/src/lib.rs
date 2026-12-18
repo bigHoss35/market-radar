@@ -1,6 +1,7 @@
 //! End-to-end v2 vertical-slice orchestration and read-only HTTP routing.
 
 mod intraday;
+mod market_recorder;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -46,6 +47,7 @@ use crate::intraday::{
     IntradayPoint, SemanticStatePolicy, StrategyLabConfig, fingerprints_with_market_tape,
     project_intraday_points, run_strategy_lab_configured,
 };
+use crate::market_recorder::MarketSessionRecorder;
 
 #[derive(Debug, Clone)]
 pub struct SliceConfig {
@@ -915,6 +917,7 @@ pub struct ApiState {
     security_master: Arc<RwLock<SecurityMasterRuntime>>,
     local_credential_vault: MacOsKeychainVault,
     live_market: LiveMarketSupervisor,
+    market_recorder: MarketSessionRecorder,
     repo_root: PathBuf,
     config_edits_enabled: bool,
 }
@@ -1224,6 +1227,13 @@ impl ApiState {
             repo_root.join("scripts/fetch-alpaca-market-history.py"),
             fingerprints.clone(),
         );
+        let local_credential_vault = MacOsKeychainVault;
+        let market_recorder = MarketSessionRecorder::load(
+            repo_root,
+            archive.clone(),
+            live_market.clone(),
+            local_credential_vault.clone(),
+        )?;
         Ok(Self {
             events,
             fingerprints,
@@ -1253,8 +1263,9 @@ impl ApiState {
             security_master_source,
             security_master_ingestion,
             security_master: Arc::new(RwLock::new(security_master_runtime)),
-            local_credential_vault: MacOsKeychainVault,
+            local_credential_vault,
             live_market,
+            market_recorder,
             repo_root: repo_root.to_path_buf(),
             config_edits_enabled,
         })
@@ -1272,6 +1283,7 @@ impl ApiState {
     pub fn start_automated_ingestion(&self) -> Result<(), DomainError> {
         if self.config_edits_enabled {
             self.cdc.start()?;
+            self.market_recorder.start()?;
         }
         Ok(())
     }
@@ -1304,6 +1316,9 @@ impl ApiState {
         }
         if path == "/v1/live-market" {
             return self.route_live_market(method);
+        }
+        if path == "/v1/live-market/recorder" {
+            return self.route_market_recorder(method, body);
         }
         if path == "/v1/live-market/credentials" {
             return self.route_live_market_credentials(method, body);
@@ -1492,6 +1507,34 @@ impl ApiState {
         };
         match self.live_market.health_json(configured) {
             Ok(body) => HttpResponse::json(200, &body),
+            Err(error) => HttpResponse::error(500, &error.0),
+        }
+    }
+
+    fn route_market_recorder(&self, method: &str, body: &str) -> HttpResponse {
+        if method == "PUT" {
+            if !self.config_edits_enabled {
+                return HttpResponse::error(
+                    403,
+                    "market recorder configuration is disabled on the public read-only service",
+                );
+            }
+            if let Err(error) = self.market_recorder.update_config(body) {
+                return HttpResponse::error(400, &error.0);
+            }
+        } else if method != "GET" {
+            return HttpResponse::error(
+                405,
+                "GET or PUT is required for the market session recorder",
+            );
+        }
+        let configured = self.config_edits_enabled
+            && self.local_credential_vault.is_configured().unwrap_or(false);
+        match self
+            .market_recorder
+            .health_json(configured, self.config_edits_enabled)
+        {
+            Ok(response) => HttpResponse::json(200, &response),
             Err(error) => HttpResponse::error(500, &error.0),
         }
     }

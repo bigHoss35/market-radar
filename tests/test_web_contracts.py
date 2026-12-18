@@ -48,6 +48,7 @@ class WebContractTests(unittest.TestCase):
             "/v1/market-replay",
             "/v1/paper-lab",
             "/v1/live-market",
+            "/v1/live-market/recorder",
             "/v1/live-market/credentials",
             "/v1/live-market/replay/publish",
         ):

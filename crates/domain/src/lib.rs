@@ -32,15 +32,17 @@ pub struct Timestamp(String);
 
 impl Timestamp {
     /// Parse the deliberately narrow v1 timestamp contract and normalize it to
-    /// millisecond precision. The fixed-width result sorts chronologically.
+    /// microsecond precision. The fixed-width result sorts chronologically.
+    /// Inputs with greater precision are truncated, never rounded, so a stored
+    /// knowledge time cannot move later than the instant supplied by a source.
     pub fn parse(value: &str) -> Result<Self, DomainError> {
         if !value.ends_with('Z') {
             return Err(DomainError(format!("timestamp is not UTC: {value}")));
         }
         let without_z = &value[..value.len() - 1];
-        let (base, fractional) = match without_z.split_once('.') {
-            Some((base, fractional)) => (base, fractional),
-            None => (without_z, ""),
+        let (base, fractional, has_fraction) = match without_z.split_once('.') {
+            Some((base, fractional)) => (base, fractional, true),
+            None => (without_z, "", false),
         };
         if base.len() != 19
             || base.as_bytes()[4] != b'-'
@@ -63,9 +65,12 @@ impl Timestamp {
                 "timestamp contains invalid digits: {value}"
             )));
         }
-        if fractional.len() > 3 || !fractional.bytes().all(|byte| byte.is_ascii_digit()) {
+        if (has_fraction && fractional.is_empty())
+            || fractional.len() > 9
+            || !fractional.bytes().all(|byte| byte.is_ascii_digit())
+        {
             return Err(DomainError(format!(
-                "timestamp precision must be zero to three digits: {value}"
+                "timestamp precision must be zero to nine digits: {value}"
             )));
         }
 
@@ -88,11 +93,11 @@ impl Timestamp {
             )));
         }
 
-        let mut millis = fractional.to_owned();
-        while millis.len() < 3 {
-            millis.push('0');
+        let mut micros = fractional.chars().take(6).collect::<String>();
+        while micros.len() < 6 {
+            micros.push('0');
         }
-        Ok(Self(format!("{base}.{millis}Z")))
+        Ok(Self(format!("{base}.{micros}Z")))
     }
 
     /// Capture server-owned UTC knowledge time without relying on a locale or
@@ -111,8 +116,8 @@ impl Timestamp {
         let minute = (second_of_day % 3_600) / 60;
         let second = second_of_day % 60;
         Self::parse(&format!(
-            "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{:03}Z",
-            elapsed.subsec_millis()
+            "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{:06}Z",
+            elapsed.subsec_micros()
         ))
     }
 
@@ -177,6 +182,16 @@ pub fn utc_date_day_number(value: &str) -> Result<i64, DomainError> {
     let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
     let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
     Ok(era * 146_097 + day_of_era - 719_468)
+}
+
+/// Convert a signed Unix day number back to a validated UTC date. Scheduling
+/// code uses this pair with `utc_date_day_number` without consulting locale or
+/// host time-zone state.
+pub fn utc_date_from_day_number(days: i64) -> Result<String, DomainError> {
+    let (year, month, day) = civil_date_from_unix_days(days);
+    let value = format!("{year:04}-{month:02}-{day:02}");
+    Timestamp::parse(&format!("{value}T00:00:00Z"))?;
+    Ok(value)
 }
 
 impl Display for Timestamp {
@@ -460,13 +475,42 @@ impl CanonicalEvent {
             value: event.value.clone(),
         };
         let expected = format!("sha256:{}", sha256_hex(&identity.identity_bytes()));
-        if event.event_id != expected {
+        let legacy_expected = legacy_millisecond_event_identity(&identity);
+        if event.event_id != expected && event.event_id != legacy_expected {
             return Err(DomainError(
                 "event identity does not match content".to_owned(),
             ));
         }
         Ok(event)
     }
+}
+
+fn legacy_millisecond_event_identity(draft: &EventDraft) -> String {
+    let occurred = draft
+        .occurred_at_utc
+        .as_ref()
+        .map_or_else(String::new, legacy_millisecond_timestamp);
+    let published = draft
+        .published_at_utc
+        .as_ref()
+        .map_or_else(String::new, legacy_millisecond_timestamp);
+    format!(
+        "sha256:{}",
+        sha256_hex(&encode_fields(&[
+            draft.kind.token(),
+            &draft.subject_id,
+            &occurred,
+            &published,
+            &draft.source_sequence.to_string(),
+            &draft.source_url,
+            &draft.measure,
+            &draft.value,
+        ]))
+    )
+}
+
+fn legacy_millisecond_timestamp(value: &Timestamp) -> String {
+    format!("{}.{}Z", &value.as_str()[..19], &value.as_str()[20..23])
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -806,19 +850,27 @@ impl SourceCheckpoint {
 
     #[must_use]
     pub fn identity_is_valid(&self) -> bool {
+        let current = checkpoint_identity(
+            &self.connector_id,
+            &self.source_id,
+            self.source_cursor,
+            &self.committed_at_utc,
+            &self.last_change_id,
+            &self.configuration_fingerprint,
+        );
+        let legacy = checkpoint_identity_with_timestamp(
+            &self.connector_id,
+            &self.source_id,
+            self.source_cursor,
+            &legacy_millisecond_timestamp(&self.committed_at_utc),
+            &self.last_change_id,
+            &self.configuration_fingerprint,
+        );
         self.schema_version == CHECKPOINT_SCHEMA_VERSION
             && self.fictional
             && is_sha256_identifier(&self.last_change_id)
             && is_sha256_identifier(&self.configuration_fingerprint)
-            && self.checkpoint_id
-                == checkpoint_identity(
-                    &self.connector_id,
-                    &self.source_id,
-                    self.source_cursor,
-                    &self.committed_at_utc,
-                    &self.last_change_id,
-                    &self.configuration_fingerprint,
-                )
+            && (self.checkpoint_id == current || self.checkpoint_id == legacy)
     }
 
     #[must_use]
@@ -872,6 +924,24 @@ fn checkpoint_identity(
     last_change_id: &str,
     configuration_fingerprint: &str,
 ) -> String {
+    checkpoint_identity_with_timestamp(
+        connector_id,
+        source_id,
+        source_cursor,
+        committed_at_utc.as_str(),
+        last_change_id,
+        configuration_fingerprint,
+    )
+}
+
+fn checkpoint_identity_with_timestamp(
+    connector_id: &str,
+    source_id: &str,
+    source_cursor: u64,
+    committed_at_utc: &str,
+    last_change_id: &str,
+    configuration_fingerprint: &str,
+) -> String {
     format!(
         "sha256:{}",
         sha256_hex(&encode_fields(&[
@@ -879,7 +949,7 @@ fn checkpoint_identity(
             connector_id,
             source_id,
             &source_cursor.to_string(),
-            committed_at_utc.as_str(),
+            committed_at_utc,
             last_change_id,
             configuration_fingerprint,
         ]))
@@ -1387,8 +1457,12 @@ mod tests {
     fn timestamps_normalize_and_sort() {
         let first = Timestamp::parse("2026-12-16T14:30:01Z").unwrap();
         let second = Timestamp::parse("2026-12-16T14:30:01.010Z").unwrap();
-        assert_eq!(first.as_str(), "2026-12-16T14:30:01.000Z");
+        let precise = Timestamp::parse("2026-12-16T14:30:01.010234987Z").unwrap();
+        assert_eq!(first.as_str(), "2026-12-16T14:30:01.000000Z");
+        assert_eq!(second.as_str(), "2026-12-16T14:30:01.010000Z");
+        assert_eq!(precise.as_str(), "2026-12-16T14:30:01.010234Z");
         assert!(first < second);
+        assert!(Timestamp::parse("2026-12-16T14:30:01.Z").is_err());
         assert!(Timestamp::parse("2026-02-29T00:00:00Z").is_err());
     }
 
@@ -1398,6 +1472,8 @@ mod tests {
         assert_eq!(civil_date_from_unix_days(19_782), (2024, 2, 29));
         assert_eq!(civil_date_from_unix_days(20_438), (2025, 12, 16));
         assert_eq!(utc_date_day_number("1970-01-01").unwrap(), 0);
+        assert_eq!(utc_date_from_day_number(0).unwrap(), "1970-01-01");
+        assert_eq!(utc_date_from_day_number(19_782).unwrap(), "2024-02-29");
         assert_eq!(utc_date_day_number("2024-02-29").unwrap(), 19_782);
         assert_eq!(utc_date_day_number("2025-12-16").unwrap(), 20_438);
         assert!(utc_date_day_number("2025-02-29").is_err());
@@ -1446,6 +1522,35 @@ mod tests {
     }
 
     #[test]
+    fn legacy_millisecond_event_identity_survives_microsecond_normalization() {
+        let draft = EventDraft {
+            kind: ObservationKind::Trade,
+            subject_id: "issuer:LEGACY".to_owned(),
+            occurred_at_utc: Some(Timestamp::parse("2026-12-16T14:30:00.123Z").unwrap()),
+            published_at_utc: None,
+            source_sequence: 7,
+            source_url: "https://feed.example.invalid/legacy".to_owned(),
+            measure: "last_price_usd".to_owned(),
+            value: "10.00".to_owned(),
+        };
+        let legacy_id = legacy_millisecond_event_identity(&draft);
+        let mut event = CanonicalEvent::from_draft(
+            draft,
+            format!("sha256:{}", sha256_hex(b"legacy-raw")),
+            format!("sha256:{}", sha256_hex(b"legacy-receipt")),
+            Timestamp::parse("2026-12-16T14:30:01.456Z").unwrap(),
+            Fingerprints::default(),
+        );
+        event.event_id = legacy_id;
+        assert_eq!(
+            CanonicalEvent::from_record(&event.to_record())
+                .unwrap()
+                .event_id,
+            event.event_id
+        );
+    }
+
+    #[test]
     fn change_and_checkpoint_records_are_self_validating() {
         let mut fingerprints = Fingerprints::default();
         fingerprints.insert_sha256("configuration", sha256_hex(b"configuration"));
@@ -1483,6 +1588,19 @@ mod tests {
         assert_eq!(
             SourceCheckpoint::from_record(&checkpoint.to_record()).unwrap(),
             checkpoint
+        );
+        let mut legacy_checkpoint = checkpoint.clone();
+        legacy_checkpoint.checkpoint_id = checkpoint_identity_with_timestamp(
+            &legacy_checkpoint.connector_id,
+            &legacy_checkpoint.source_id,
+            legacy_checkpoint.source_cursor,
+            &legacy_millisecond_timestamp(&legacy_checkpoint.committed_at_utc),
+            &legacy_checkpoint.last_change_id,
+            &legacy_checkpoint.configuration_fingerprint,
+        );
+        assert!(
+            SourceCheckpoint::from_record(&legacy_checkpoint.to_record()).is_ok(),
+            "legacy millisecond checkpoint IDs must survive timestamp normalization"
         );
     }
 }

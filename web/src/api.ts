@@ -22,6 +22,7 @@ import type {
   ManifestResponse,
   MarketDashboardSnapshot,
   MarketReplayResponse,
+  MarketSessionRecorderHealth,
   PaperLabResponse,
   RuntimeConfigResponse,
   SecurityMasterSnapshot,
@@ -437,6 +438,33 @@ export async function loadExternalMarketReplay(
   return fetchJson<ExternalMarketReplay>(`/v1/live-market/replay?${query}`);
 }
 
+export async function loadMarketSessionRecorder(
+  mode: DemoBundle["mode"],
+  signal?: AbortSignal
+): Promise<MarketSessionRecorderHealth> {
+  if (forceDemo || mode === "snapshot") return previewMarketSessionRecorder();
+  return fetchJson<MarketSessionRecorderHealth>("/v1/live-market/recorder", { signal });
+}
+
+export async function setMarketSessionRecorderEnabled(
+  mode: DemoBundle["mode"],
+  recorder: MarketSessionRecorderHealth,
+  enabled: boolean
+): Promise<MarketSessionRecorderHealth> {
+  if (forceDemo || mode === "snapshot") {
+    throw new Error("A private local service is required to change the session recorder.");
+  }
+  const configuration = recorder.configuration_text.replace(
+    /^enabled=(?:true|false)$/m,
+    `enabled=${enabled}`
+  );
+  return fetchJson<MarketSessionRecorderHealth>("/v1/live-market/recorder", {
+    method: "PUT",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    body: configuration
+  });
+}
+
 function previewLiveMarket(): LiveMarketHealth {
   return {
     provider_id: "alpaca-market-data",
@@ -478,6 +506,36 @@ function previewLiveMarket(): LiveMarketHealth {
     orders_permitted: false,
     truth_status: "external-source-observations-not-canonical-truth",
     recent: []
+  };
+}
+
+function previewMarketSessionRecorder(): MarketSessionRecorderHealth {
+  return {
+    schema_version: "market-session-recorder-v1",
+    enabled: false,
+    editable: false,
+    scheduler_running: false,
+    state: "not-started",
+    credentials_configured: false,
+    feed: "iex",
+    symbols: ["SPY", "AAPL", "MSFT"],
+    timezone: "America/New_York",
+    calendar_source_url: "https://www.nyse.com/trade/hours-calendars",
+    calendar_valid_from: "2026-01-01",
+    calendar_valid_through: "2028-12-31",
+    configuration_fingerprint: "sha256:preview",
+    configuration_text: "",
+    timestamp_resolution: "microsecond",
+    evaluated_at_utc: null,
+    current_window: null,
+    next_window: null,
+    owned_session_date: null,
+    last_action_at_utc: null,
+    last_summary_fingerprint: null,
+    last_summary_at_utc: null,
+    last_replay_fingerprint: null,
+    last_error: null,
+    orders_permitted: false
   };
 }
 

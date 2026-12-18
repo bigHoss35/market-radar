@@ -39,6 +39,17 @@ connector milestone is provider-symbol arbitration against the reviewed
 security master and prospective recovery testing with the owner's entitlement,
 not a broker endpoint.
 
+The private always-on recorder is implemented around that connector. A strict,
+fingerprinted config schedules the initial SPY/AAPL/MSFT IEX watchlist only for
+NYSE core sessions, including reviewed 2026-2028 holidays, early closes and
+America/New_York DST. It fails closed after calendar coverage rather than
+guessing. At close it safely stops the observer, publishes the compressed
+external replay and records an immutable session audit. Normalized provider,
+receipt, computation and audit timestamps use fixed-width microsecond UTC;
+original provider timestamp text remains a separate evidence field. The next
+calendar step is an authenticated, receipt-first refresh from Alpaca's read-only
+calendar endpoint with human review before activation.
+
 The first external security-master source is also implemented. The local admin
 UI can retrieve the SEC company/ticker/exchange association file from the fixed
 official URL. Raw bytes and receipt are stored before parsing, malformed input
@@ -64,6 +75,8 @@ Official references:
 - https://docs.alpaca.markets/us/docs/market-data-faq
 - https://docs.alpaca.markets/us/docs/streaming-market-data
 - https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data
+- https://docs.alpaca.markets/us/reference/legacycalendar
+- https://www.nyse.com/trade/hours-calendars
 - https://docs.alpaca.markets/us/reference/stocksnapshots-1
 - https://docs.alpaca.markets/us/reference/news-3
 - https://www.sec.gov/search-filings/edgar-application-programming-interfaces

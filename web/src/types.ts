@@ -412,6 +412,54 @@ export interface LiveMarketHealth {
   recent: LiveMarketObservation[];
 }
 
+export interface MarketSessionWindow {
+  session_date: string;
+  opens_at_utc: string;
+  closes_at_utc: string;
+  early_close: boolean;
+}
+
+export interface MarketSessionRecorderHealth {
+  schema_version: "market-session-recorder-v1";
+  enabled: boolean;
+  editable: boolean;
+  scheduler_running: boolean;
+  state:
+    | "not-started"
+    | "disabled"
+    | "closed-day"
+    | "waiting-for-open"
+    | "starting"
+    | "recording"
+    | "observer-in-use"
+    | "stopping"
+    | "sealing"
+    | "session-ended"
+    | "session-complete"
+    | "calendar-coverage-required"
+    | "degraded";
+  credentials_configured: boolean;
+  feed: "iex" | "sip" | "delayed_sip";
+  symbols: string[];
+  timezone: "America/New_York";
+  calendar_source_url: string;
+  calendar_valid_from: string;
+  calendar_valid_through: string;
+  configuration_fingerprint: string;
+  configuration_text: string;
+  timestamp_resolution: "microsecond";
+  evaluated_at_utc: string | null;
+  current_window: MarketSessionWindow | null;
+  next_window: MarketSessionWindow | null;
+  owned_session_date: string | null;
+  last_action_at_utc: string | null;
+  last_summary_fingerprint: string | null;
+  last_summary_at_utc: string | null;
+  last_replay_fingerprint: string | null;
+  last_error: string | null;
+  orders_permitted: false;
+}
+
 export interface ExternalReplayPublication {
   publication_fingerprint: string;
   published_at_utc: string;

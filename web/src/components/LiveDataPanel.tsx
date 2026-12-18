@@ -3,7 +3,9 @@ import {
   forgetAlpacaMarketCredentials,
   loadExternalMarketReplay,
   loadLiveMarket,
+  loadMarketSessionRecorder,
   publishLiveMarketReplay,
+  setMarketSessionRecorderEnabled,
   startLiveMarket,
   stopLiveMarket,
   storeAlpacaMarketCredentials
@@ -13,7 +15,8 @@ import type {
   DemoBundle,
   ExternalMarketReplay,
   LiveMarketHealth,
-  LiveMarketObservation
+  LiveMarketObservation,
+  MarketSessionRecorderHealth
 } from "../types";
 
 interface LiveDataPanelProps {
@@ -26,6 +29,7 @@ type Feed = "iex" | "sip" | "delayed_sip" | "test";
 
 export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
   const [health, setHealth] = useState<LiveMarketHealth | null>(null);
+  const [recorder, setRecorder] = useState<MarketSessionRecorderHealth | null>(null);
   const [keyId, setKeyId] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [feed, setFeed] = useState<Feed>("iex");
@@ -42,9 +46,13 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
     let controller = new AbortController();
     async function refresh() {
       try {
-        const next = await loadLiveMarket(mode, controller.signal);
+        const [next, nextRecorder] = await Promise.all([
+          loadLiveMarket(mode, controller.signal),
+          loadMarketSessionRecorder(mode, controller.signal)
+        ]);
         if (active) {
           setHealth(next);
+          setRecorder(nextRecorder);
           setError("");
         }
       } catch (caught) {
@@ -140,6 +148,21 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
     }
   }
 
+  async function toggleRecorder() {
+    if (!recorder) return;
+    setBusy(true);
+    setError("");
+    try {
+      setRecorder(
+        await setMarketSessionRecorderEnabled(mode, recorder, !recorder.enabled)
+      );
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function sealReplay() {
     const symbol = health?.symbols[0];
     if (!symbol) return;
@@ -224,6 +247,50 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
                 )}
               </section>
 
+              {recorder && (
+                <section className="live-setup session-recorder" aria-labelledby="session-recorder-title">
+                  <div className="section-heading-row">
+                    <div>
+                      <p className="step-label">Always-on recorder</p>
+                      <h3 id="session-recorder-title">{recorderLabel(recorder)}</h3>
+                    </div>
+                    <span>{recorder.enabled ? "On" : "Paused"}</span>
+                  </div>
+                  <p>{recorderCopy(recorder)}</p>
+                  {recorder.next_window && (
+                    <p className="plain-note">
+                      Next core session opens {formatSessionTime(recorder.next_window.opens_at_utc)} and closes {formatSessionTime(recorder.next_window.closes_at_utc)}.
+                    </p>
+                  )}
+                  {recorder.last_error && (
+                    <p className="notice notice-error" role="alert">{recorder.last_error}</p>
+                  )}
+                  {editable && (
+                    <button
+                      className={recorder.enabled ? "button button-quiet" : "button button-primary"}
+                      type="button"
+                      disabled={busy}
+                      onClick={toggleRecorder}
+                    >
+                      {recorder.enabled ? "Pause automatic recording" : "Resume automatic recording"}
+                    </button>
+                  )}
+                  <details className="technical-details flow-details">
+                    <summary>Show schedule evidence</summary>
+                    <dl className="detail-list">
+                      <div><dt>Watchlist</dt><dd>{recorder.symbols.join(", ")}</dd></div>
+                      <div><dt>Feed</dt><dd>{recorder.feed.toUpperCase()}</dd></div>
+                      <div><dt>Clock</dt><dd>UTC · microsecond representation</dd></div>
+                      <div><dt>Exchange zone</dt><dd>{recorder.timezone}</dd></div>
+                      <div><dt>Calendar coverage</dt><dd>{recorder.calendar_valid_from} through {recorder.calendar_valid_through}</dd></div>
+                      <div><dt>Policy</dt><dd><code>{compactFingerprint(recorder.configuration_fingerprint)}</code></dd></div>
+                      <div><dt>Last session audit</dt><dd><code>{recorder.last_summary_fingerprint ? compactFingerprint(recorder.last_summary_fingerprint) : "Not sealed yet"}</code></dd></div>
+                    </dl>
+                    <p className="plain-note">The scheduler observes NYSE core sessions only, accounts for configured holidays and early closes, and fails closed beyond reviewed calendar coverage. It can record and seal evidence; it cannot place orders.</p>
+                  </details>
+                </section>
+              )}
+
               {!editable && (
                 <p className="plain-note">
                   The public showcase cannot receive or use credentials. Open this panel on the private local admin service to configure observation.
@@ -261,42 +328,45 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
               )}
 
               {editable && health.credentials_configured && !health.running && (
-                <form className="live-setup" onSubmit={startObservation}>
-                  <p className="step-label">Step 2</p>
-                  <h3>Choose a small, reviewable stream</h3>
-                  <label htmlFor="live-feed">Market-data feed</label>
-                  <select
-                    id="live-feed"
-                    value={feed}
-                    onChange={(event) => {
-                      const next = event.target.value as Feed;
-                      setFeed(next);
-                      if (next === "test") setSymbols("FAKEPACA");
-                    }}
-                  >
-                    <option value="iex">IEX · basic account starting point</option>
-                    <option value="delayed_sip">Delayed SIP · consolidated, delayed</option>
-                    <option value="sip">SIP · subscription required</option>
-                    <option value="test">Alpaca test stream · FAKEPACA</option>
-                  </select>
-                  <label htmlFor="live-symbols">Ticker watchlist</label>
-                  <input
-                    id="live-symbols"
-                    value={symbols}
-                    onChange={(event) => setSymbols(event.target.value)}
-                    disabled={feed === "test"}
-                    spellCheck={false}
-                  />
-                  <small>1–30 unique tickers. Start small so gaps, rates, and storage are easy to inspect.</small>
-                  <div className="live-setup-actions">
-                    <button className="button button-primary" type="submit" disabled={busy}>
-                      {busy ? "Starting observer…" : "Start observing"}
-                    </button>
-                    <button className="button button-quiet" type="button" onClick={forgetCredentials} disabled={busy}>
-                      Forget Keychain credentials
-                    </button>
-                  </div>
-                </form>
+                <details className="technical-details flow-details" open={!recorder?.enabled}>
+                  <summary>{recorder?.enabled ? "Run a manual connection test" : "Choose a stream to observe"}</summary>
+                  <form className="live-setup" onSubmit={startObservation}>
+                    <p className="step-label">Manual observation</p>
+                    <h3>Choose a small, reviewable stream</h3>
+                    <label htmlFor="live-feed">Market-data feed</label>
+                    <select
+                      id="live-feed"
+                      value={feed}
+                      onChange={(event) => {
+                        const next = event.target.value as Feed;
+                        setFeed(next);
+                        if (next === "test") setSymbols("FAKEPACA");
+                      }}
+                    >
+                      <option value="iex">IEX · basic account starting point</option>
+                      <option value="delayed_sip">Delayed SIP · consolidated, delayed</option>
+                      <option value="sip">SIP · subscription required</option>
+                      <option value="test">Alpaca test stream · FAKEPACA</option>
+                    </select>
+                    <label htmlFor="live-symbols">Ticker watchlist</label>
+                    <input
+                      id="live-symbols"
+                      value={symbols}
+                      onChange={(event) => setSymbols(event.target.value)}
+                      disabled={feed === "test"}
+                      spellCheck={false}
+                    />
+                    <small>1–30 unique tickers. Start small so gaps, rates, and storage are easy to inspect.</small>
+                    <div className="live-setup-actions">
+                      <button className="button button-primary" type="submit" disabled={busy}>
+                        {busy ? "Starting observer…" : "Start observing"}
+                      </button>
+                      <button className="button button-quiet" type="button" onClick={forgetCredentials} disabled={busy}>
+                        Forget Keychain credentials
+                      </button>
+                    </div>
+                  </form>
+                </details>
               )}
 
               {(health.started_at_utc || health.recent.length > 0) && (
@@ -551,6 +621,43 @@ function statusCopy(health: LiveMarketHealth): string {
   if (!health.credentials_configured) return "Add an Alpaca market-data key when you are ready.";
   if (health.running) return "Raw frames, receipts, quality results, and CDC records are being preserved.";
   return "The key is available to the private observer, but no connection is active.";
+}
+
+function recorderLabel(recorder: MarketSessionRecorderHealth): string {
+  const labels: Record<MarketSessionRecorderHealth["state"], string> = {
+    "not-started": "Schedule is ready",
+    disabled: "Automatic recording is paused",
+    "closed-day": "The market is closed today",
+    "waiting-for-open": "Waiting for the opening bell",
+    starting: "Starting the session recorder",
+    recording: "Recording this market session",
+    "observer-in-use": "A manual observation is active",
+    stopping: "Closing the session safely",
+    sealing: "Sealing replay and audit evidence",
+    "session-ended": "Today’s session has ended",
+    "session-complete": "Today’s session is sealed",
+    "calendar-coverage-required": "Calendar review is required",
+    degraded: "Recorder needs review"
+  };
+  return labels[recorder.state];
+}
+
+function recorderCopy(recorder: MarketSessionRecorderHealth): string {
+  if (!recorder.enabled) return "Resume it when you want core-session observations to start and stop automatically.";
+  if (!recorder.credentials_configured) return "The schedule is active, but it will remain safely disconnected until Keychain credentials are available.";
+  if (recorder.state === "recording") return "Provider frames are being receipted and UTC-partitioned now.";
+  if (recorder.state === "session-complete") return "The replay and end-of-day audit are immutable and ready to inspect.";
+  return "The service will connect at the reviewed open, stop at the reviewed close, then seal a compressed replay and audit summary.";
+}
+
+function formatSessionTime(value: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short"
+  }).format(new Date(value));
 }
 
 function message(value: unknown): string {

@@ -1356,7 +1356,18 @@ mod tests {
         supervisor.run_cycle().unwrap();
         let envelopes = supervisor.archive.read_change_envelopes().unwrap();
         assert_eq!(envelopes.len(), 3);
-        assert_eq!(envelopes[0].change_id, envelopes[1].change_id);
+        let unique_change_ids = envelopes
+            .iter()
+            .map(|envelope| envelope.change_id.as_str())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(unique_change_ids.len(), 2);
+        assert!(unique_change_ids.iter().any(|change_id| {
+            envelopes
+                .iter()
+                .filter(|envelope| envelope.change_id == **change_id)
+                .count()
+                == 2
+        }));
         fs::remove_dir_all(root).unwrap();
     }
 

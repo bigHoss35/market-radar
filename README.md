@@ -115,7 +115,7 @@ This does not add broker or order-execution capability.
 `crates/connectors` also defines the provider-neutral live-market adapter
 boundary. Its Alpaca implementation validates documented stock trade, quote and
 trading-status WebSocket messages, preserving the original nanosecond provider
-timestamp, normalized millisecond time, server receipt time, feed,
+timestamp, normalized microsecond UTC time, microsecond server receipt time, feed,
 exchange/tape context, provider message identity and raw-frame fingerprint. A
 bounded, supervised private transport is now available from the UI's **Live
 data** dialog. It supports 1-30 explicit symbols on IEX, SIP, delayed SIP, or
@@ -135,6 +135,19 @@ become canonical truth. External replay publication and reading remain private
 until a redistribution policy is approved. Actual provider behavior still
 requires the owner's credentials and entitlement and was not exercised by the
 committed test suite.
+
+The private service also runs a restart-safe, observation-only market-session
+recorder from `config/v2-market-recorder.conf`. Its initial IEX universe is
+SPY, AAPL and MSFT. It starts and stops the existing observer at reviewed NYSE
+core-session boundaries, accounts for configured holidays, early closes and
+New York daylight time, and fails closed beyond its explicit calendar coverage.
+At close it seals the accepted observations into the existing compressed
+external replay and writes an immutable end-of-day session summary under
+`audits/market-sessions`. Runtime edits are fingerprinted and persisted in the
+private archive; the UI offers a simple pause/resume control with schedule and
+audit details behind a drill-down. All normalized timestamps use a fixed six
+fractional digits. Higher-precision provider text remains preserved separately,
+so the system never invents source precision. The recorder cannot place orders.
 
 The first automated connector is intentionally a local, non-resolving fictional
 stream. `archives/fixtures/fictional-stream/intraday-session.mrscenario` defines

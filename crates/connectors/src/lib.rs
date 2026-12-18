@@ -18,7 +18,7 @@ use market_radar_archive::{LocalArchive, ObjectStore, Receipt, StoredObject};
 use market_radar_domain::{
     CanonicalEvent, ChangeEnvelope, ChangeOperation, CheckStatus, DomainError, EventDraft,
     Fingerprints, ObservationKind, QualityCheck, QualityReport, Timestamp, decode_fields,
-    encode_fields, json_escape, sha256_hex,
+    encode_fields, json_escape, sha256_hex, utc_date_day_number,
 };
 use market_radar_secrets::AlpacaCredentialPair;
 
@@ -1436,6 +1436,364 @@ impl LiveMarketConfig {
     }
 }
 
+const REVIEWED_CALENDAR_SOURCE: &str = "https://www.nyse.com/trade/hours-calendars";
+
+/// Strict, secret-free policy for the always-on observation recorder. The
+/// checked-in exchange calendar is deliberately coverage-bounded: outside the
+/// reviewed date range the scheduler fails closed instead of guessing whether
+/// a market session exists.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarketSessionRecorderConfig {
+    pub enabled: bool,
+    pub feed: String,
+    pub symbols: Vec<String>,
+    pub timezone: String,
+    pub regular_open_local: String,
+    pub regular_close_local: String,
+    pub calendar_valid_from: String,
+    pub calendar_valid_through: String,
+    pub holidays: BTreeSet<String>,
+    pub early_closes: BTreeMap<String, String>,
+    pub poll_seconds: u32,
+    pub fingerprint: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarketSessionWindow {
+    pub session_date: String,
+    pub opens_at_utc: Timestamp,
+    pub closes_at_utc: Timestamp,
+    pub early_close: bool,
+}
+
+impl MarketSessionWindow {
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        format!(
+            concat!(
+                "{{\"session_date\":\"{}\",\"opens_at_utc\":\"{}\",",
+                "\"closes_at_utc\":\"{}\",\"early_close\":{}}}"
+            ),
+            self.session_date, self.opens_at_utc, self.closes_at_utc, self.early_close
+        )
+    }
+}
+
+impl MarketSessionRecorderConfig {
+    pub fn parse(text: &str) -> Result<Self, DomainError> {
+        if text.is_empty() || text.len() > 32_768 {
+            return Err(DomainError(
+                "market recorder configuration is outside reviewed byte bounds".to_owned(),
+            ));
+        }
+        let mut values = BTreeMap::new();
+        for (index, raw_line) in text.lines().enumerate() {
+            let line = raw_line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let (key, value) = line.split_once('=').ok_or_else(|| {
+                DomainError(format!(
+                    "market recorder configuration line {} lacks '='",
+                    index + 1
+                ))
+            })?;
+            if !matches!(
+                key,
+                "market_recorder_version"
+                    | "enabled"
+                    | "feed"
+                    | "symbols"
+                    | "timezone"
+                    | "regular_open_local"
+                    | "regular_close_local"
+                    | "calendar_source_url"
+                    | "calendar_valid_from"
+                    | "calendar_valid_through"
+                    | "holidays"
+                    | "early_closes"
+                    | "poll_seconds"
+            ) {
+                return Err(DomainError(format!(
+                    "unknown market recorder configuration key: {key}"
+                )));
+            }
+            if values.insert(key.to_owned(), value.to_owned()).is_some() {
+                return Err(DomainError(format!(
+                    "duplicate market recorder configuration key: {key}"
+                )));
+            }
+        }
+        let required = |key: &str| {
+            values
+                .get(key)
+                .map(String::as_str)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| DomainError(format!("missing market recorder value: {key}")))
+        };
+        if required("market_recorder_version")? != "1.0.0" {
+            return Err(DomainError(
+                "market_recorder_version must be exactly 1.0.0".to_owned(),
+            ));
+        }
+        let enabled = parse_strict_bool(required("enabled")?, "enabled")?;
+        let feed = required("feed")?.to_owned();
+        if !matches!(feed.as_str(), "iex" | "sip" | "delayed_sip") {
+            return Err(DomainError(
+                "market recorder feed must be iex, sip, or delayed_sip".to_owned(),
+            ));
+        }
+        let symbols = required("symbols")?
+            .split(',')
+            .map(str::trim)
+            .map(str::to_ascii_uppercase)
+            .collect::<Vec<_>>();
+        if symbols.is_empty()
+            || symbols.len() > MAX_LIVE_SYMBOLS
+            || symbols.iter().any(|symbol| !valid_live_symbol(symbol))
+            || symbols.iter().collect::<BTreeSet<_>>().len() != symbols.len()
+        {
+            return Err(DomainError(
+                "market recorder symbols must be 1-30 unique ticker symbols".to_owned(),
+            ));
+        }
+        let timezone = required("timezone")?.to_owned();
+        if timezone != "America/New_York" {
+            return Err(DomainError(
+                "market recorder timezone must be America/New_York".to_owned(),
+            ));
+        }
+        if required("calendar_source_url")? != REVIEWED_CALENDAR_SOURCE {
+            return Err(DomainError(
+                "market recorder calendar source is not the reviewed NYSE source".to_owned(),
+            ));
+        }
+        let regular_open_local = parse_local_time(required("regular_open_local")?)?;
+        let regular_close_local = parse_local_time(required("regular_close_local")?)?;
+        if local_seconds(&regular_open_local)? >= local_seconds(&regular_close_local)? {
+            return Err(DomainError(
+                "market recorder regular open must precede close".to_owned(),
+            ));
+        }
+        let calendar_valid_from = parse_date(required("calendar_valid_from")?)?;
+        let calendar_valid_through = parse_date(required("calendar_valid_through")?)?;
+        if calendar_valid_from > calendar_valid_through {
+            return Err(DomainError(
+                "market recorder calendar coverage is reversed".to_owned(),
+            ));
+        }
+        let holidays = parse_date_set(values.get("holidays").map_or("", String::as_str))?;
+        let mut early_closes = BTreeMap::new();
+        for entry in split_optional_csv(values.get("early_closes").map_or("", String::as_str)) {
+            let (date, local_time) = entry.split_once('@').ok_or_else(|| {
+                DomainError("early close entries must use YYYY-MM-DD@HH:MM:SS".to_owned())
+            })?;
+            let date = parse_date(date)?;
+            let local_time = parse_local_time(local_time)?;
+            if local_seconds(&local_time)? <= local_seconds(&regular_open_local)?
+                || local_seconds(&local_time)? > local_seconds(&regular_close_local)?
+            {
+                return Err(DomainError(
+                    "early close must fall after open and no later than regular close".to_owned(),
+                ));
+            }
+            if early_closes.insert(date, local_time).is_some() {
+                return Err(DomainError("duplicate early close date".to_owned()));
+            }
+        }
+        if holidays
+            .iter()
+            .chain(early_closes.keys())
+            .any(|date| date < &calendar_valid_from || date > &calendar_valid_through)
+        {
+            return Err(DomainError(
+                "market recorder calendar exception falls outside coverage".to_owned(),
+            ));
+        }
+        if holidays.iter().any(|date| early_closes.contains_key(date)) {
+            return Err(DomainError(
+                "a market date cannot be both a holiday and an early close".to_owned(),
+            ));
+        }
+        let poll_seconds = parse_bounded_u32(required("poll_seconds")?, "poll_seconds", 1, 60)?;
+        let mut config = Self {
+            enabled,
+            feed,
+            symbols,
+            timezone,
+            regular_open_local,
+            regular_close_local,
+            calendar_valid_from,
+            calendar_valid_through,
+            holidays,
+            early_closes,
+            poll_seconds,
+            fingerprint: String::new(),
+        };
+        config.fingerprint = format!("sha256:{}", sha256_hex(config.canonical_text().as_bytes()));
+        Ok(config)
+    }
+
+    #[must_use]
+    pub fn canonical_text(&self) -> String {
+        format!(
+            concat!(
+                "market_recorder_version=1.0.0\nenabled={}\nfeed={}\nsymbols={}\n",
+                "timezone=America/New_York\nregular_open_local={}\nregular_close_local={}\n",
+                "calendar_source_url={}\ncalendar_valid_from={}\ncalendar_valid_through={}\n",
+                "holidays={}\nearly_closes={}\npoll_seconds={}\n"
+            ),
+            self.enabled,
+            self.feed,
+            self.symbols.join(","),
+            self.regular_open_local,
+            self.regular_close_local,
+            REVIEWED_CALENDAR_SOURCE,
+            self.calendar_valid_from,
+            self.calendar_valid_through,
+            self.holidays.iter().cloned().collect::<Vec<_>>().join(","),
+            self.early_closes
+                .iter()
+                .map(|(date, time)| format!("{date}@{time}"))
+                .collect::<Vec<_>>()
+                .join(","),
+            self.poll_seconds,
+        )
+    }
+
+    pub fn live_market_config(&self) -> Result<LiveMarketConfig, DomainError> {
+        LiveMarketConfig::parse(&format!(
+            concat!(
+                "live_market_version=1.0.0\nfeed={}\nsymbols={}\n",
+                "timeout_seconds=15\nmax_reconnect_attempts=5\n",
+                "gap_backfill_enabled=true\ngap_backfill_page_limit=1000\n",
+                "gap_backfill_max_pages=4\ngap_backfill_max_symbols=5\n"
+            ),
+            self.feed,
+            self.symbols.join(",")
+        ))
+    }
+
+    pub fn window_for_date(&self, date: &str) -> Result<Option<MarketSessionWindow>, DomainError> {
+        let date = parse_date(date)?;
+        if date < self.calendar_valid_from || date > self.calendar_valid_through {
+            return Err(DomainError(format!(
+                "market calendar has no reviewed coverage for {date}"
+            )));
+        }
+        let day_number = utc_date_day_number(&date)?;
+        let weekday = (day_number + 3).rem_euclid(7);
+        if weekday >= 5 || self.holidays.contains(&date) {
+            return Ok(None);
+        }
+        let close = self
+            .early_closes
+            .get(&date)
+            .unwrap_or(&self.regular_close_local);
+        let offset_hours = if new_york_daylight_time(&date)? { 4 } else { 5 };
+        Ok(Some(MarketSessionWindow {
+            session_date: date.clone(),
+            opens_at_utc: local_market_time_to_utc(&date, &self.regular_open_local, offset_hours)?,
+            closes_at_utc: local_market_time_to_utc(&date, close, offset_hours)?,
+            early_close: self.early_closes.contains_key(&date),
+        }))
+    }
+}
+
+fn parse_strict_bool(value: &str, key: &str) -> Result<bool, DomainError> {
+    match value {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err(DomainError(format!("{key} must be true or false"))),
+    }
+}
+
+fn split_optional_csv(value: &str) -> impl Iterator<Item = &str> {
+    value
+        .split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+}
+
+fn parse_date_set(value: &str) -> Result<BTreeSet<String>, DomainError> {
+    split_optional_csv(value).map(parse_date).collect()
+}
+
+fn parse_date(value: &str) -> Result<String, DomainError> {
+    utc_date_day_number(value)?;
+    Ok(value.to_owned())
+}
+
+fn parse_local_time(value: &str) -> Result<String, DomainError> {
+    local_seconds(value)?;
+    Ok(value.to_owned())
+}
+
+fn local_seconds(value: &str) -> Result<u32, DomainError> {
+    if !value.is_ascii()
+        || value.len() != 8
+        || value.as_bytes()[2] != b':'
+        || value.as_bytes()[5] != b':'
+    {
+        return Err(DomainError(format!("invalid local market time: {value}")));
+    }
+    let hour = value[0..2]
+        .parse::<u32>()
+        .map_err(|_| DomainError(format!("invalid local market time: {value}")))?;
+    let minute = value[3..5]
+        .parse::<u32>()
+        .map_err(|_| DomainError(format!("invalid local market time: {value}")))?;
+    let second = value[6..8]
+        .parse::<u32>()
+        .map_err(|_| DomainError(format!("invalid local market time: {value}")))?;
+    if hour > 23 || minute > 59 || second > 59 {
+        return Err(DomainError(format!("invalid local market time: {value}")));
+    }
+    Ok(hour * 3_600 + minute * 60 + second)
+}
+
+fn new_york_daylight_time(date: &str) -> Result<bool, DomainError> {
+    let year = date[0..4]
+        .parse::<i64>()
+        .map_err(|_| DomainError(format!("invalid market date: {date}")))?;
+    let month = date[5..7]
+        .parse::<u32>()
+        .map_err(|_| DomainError(format!("invalid market date: {date}")))?;
+    let day = date[8..10]
+        .parse::<u32>()
+        .map_err(|_| DomainError(format!("invalid market date: {date}")))?;
+    let sunday = |month: u32, occurrence: u32| -> Result<u32, DomainError> {
+        let first = format!("{year:04}-{month:02}-01");
+        let weekday = (utc_date_day_number(&first)? + 3).rem_euclid(7) as u32;
+        let first_sunday = 1 + (6 + 7 - weekday) % 7;
+        Ok(first_sunday + 7 * (occurrence - 1))
+    };
+    let second_sunday_march = sunday(3, 2)?;
+    let first_sunday_november = sunday(11, 1)?;
+    Ok(month > 3 && month < 11
+        || (month == 3 && day >= second_sunday_march)
+        || (month == 11 && day < first_sunday_november))
+}
+
+fn local_market_time_to_utc(
+    date: &str,
+    local_time: &str,
+    offset_hours: u32,
+) -> Result<Timestamp, DomainError> {
+    let seconds = local_seconds(local_time)? + offset_hours * 3_600;
+    if seconds >= 86_400 {
+        return Err(DomainError(
+            "market session time crosses the reviewed UTC date boundary".to_owned(),
+        ));
+    }
+    Timestamp::parse(&format!(
+        "{date}T{:02}:{:02}:{:02}Z",
+        seconds / 3_600,
+        (seconds % 3_600) / 60,
+        seconds % 60
+    ))
+}
+
 fn valid_live_symbol(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 15
@@ -1623,7 +1981,7 @@ impl MarketDataIngestion {
                     fingerprints.clone(),
                 );
                 self.archive.write_intake_event(
-                    &received_at_utc,
+                    received_at_utc,
                     &descriptor.provider_id,
                     receipt_id,
                     &event,
@@ -2220,6 +2578,71 @@ impl LiveMarketSupervisor {
             .to_json(self.is_running(), credentials_configured))
     }
 
+    pub fn session_quality_json(&self) -> Result<String, DomainError> {
+        let health = self
+            .health
+            .lock()
+            .map_err(|_| DomainError("live market health lock is poisoned".to_owned()))?;
+        let observations_ok = health.observations_received > 0;
+        let quarantine_ok = health.quarantined_frames == 0;
+        let recovery_ok = health.gap_markers == 0
+            || (health.gap_backfill_failed == 0
+                && health.gap_backfill_succeeded == health.gap_markers);
+        let status = if observations_ok && quarantine_ok && recovery_ok {
+            "pass"
+        } else {
+            "review-required"
+        };
+        Ok(format!(
+            concat!(
+                "{{\"schema_version\":\"market-session-quality-v1\",",
+                "\"status\":\"{}\",\"checks\":[",
+                "{{\"control_id\":\"MR-SESSION-DATA-001\",\"status\":\"{}\"}},",
+                "{{\"control_id\":\"MR-SESSION-QUARANTINE-001\",\"status\":\"{}\"}},",
+                "{{\"control_id\":\"MR-SESSION-GAP-001\",\"status\":\"{}\"}}],",
+                "\"counts\":{{\"frames\":{},\"observations\":{},\"gaps\":{},",
+                "\"gap_recoveries\":{},\"gap_failures\":{},\"quarantined\":{},",
+                "\"semantic_duplicates\":{},\"canonical_events\":{}}}}}"
+            ),
+            status,
+            if observations_ok { "pass" } else { "fail" },
+            if quarantine_ok { "pass" } else { "fail" },
+            if recovery_ok { "pass" } else { "fail" },
+            health.frames_received,
+            health.observations_received,
+            health.gap_markers,
+            health.gap_backfill_succeeded,
+            health.gap_backfill_failed,
+            health.quarantined_frames,
+            health.semantic_duplicates,
+            health.canonical_events_written,
+        ))
+    }
+
+    /// Restore only the minimum non-secret context required to seal a session
+    /// after a service restart. It never starts a transport or reconstructs
+    /// counters that were not durably observed.
+    pub fn restore_replay_context(
+        &self,
+        config: LiveMarketConfig,
+        session_started_at_utc: Timestamp,
+    ) -> Result<(), DomainError> {
+        if self.is_running() {
+            return Err(DomainError(
+                "cannot restore replay context while the observer is running".to_owned(),
+            ));
+        }
+        let mut health = self
+            .health
+            .lock()
+            .map_err(|_| DomainError("live market health lock is poisoned".to_owned()))?;
+        if health.config.is_none() {
+            health.config = Some(config);
+            health.started_at_utc = Some(session_started_at_utc);
+        }
+        Ok(())
+    }
+
     pub fn publish_external_replay(&self) -> Result<ExternalReplayPublication, DomainError> {
         if self.is_running() {
             return Err(DomainError(
@@ -2517,10 +2940,10 @@ impl LiveMarketSupervisor {
                 let _ignored = process.wait();
             }
         }
-        if let Ok(mut health) = self.health.lock() {
-            if health.state != "degraded" {
-                health.state = "stopped";
-            }
+        if let Ok(mut health) = self.health.lock()
+            && health.state != "degraded"
+        {
+            health.state = "stopped";
         }
         self.running.store(false, Ordering::Release);
     }
@@ -3059,22 +3482,14 @@ fn normalize_provider_timestamp(value: &str) -> Result<Timestamp, DomainError> {
             "provider timestamp must be an RFC 3339 UTC value".to_owned(),
         ));
     };
-    let normalized = match without_z.split_once('.') {
-        Some((base, fractional)) => {
-            if fractional.is_empty() || !fractional.bytes().all(|byte| byte.is_ascii_digit()) {
-                return Err(DomainError(
-                    "provider timestamp fractional seconds are invalid".to_owned(),
-                ));
-            }
-            let mut millis = fractional.chars().take(3).collect::<String>();
-            while millis.len() < 3 {
-                millis.push('0');
-            }
-            format!("{base}.{millis}Z")
-        }
-        None => format!("{without_z}.000Z"),
-    };
-    Timestamp::parse(&normalized)
+    if let Some((_, fractional)) = without_z.split_once('.')
+        && (fractional.is_empty() || !fractional.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return Err(DomainError(
+            "provider timestamp fractional seconds are invalid".to_owned(),
+        ));
+    }
+    Timestamp::parse(value)
 }
 
 fn optional_decimal_micros(value: &JsonValue, key: &str) -> Result<Option<i64>, DomainError> {
@@ -3569,6 +3984,32 @@ mod tests {
     }
 
     #[test]
+    fn market_recorder_calendar_is_bounded_dst_aware_and_exception_driven() {
+        let config = MarketSessionRecorderConfig::parse(include_str!(
+            "../../../config/v2-market-recorder.conf"
+        ))
+        .unwrap();
+        assert!(config.enabled);
+        assert_eq!(config.symbols, ["SPY", "AAPL", "MSFT"]);
+
+        let winter = config.window_for_date("2026-12-18").unwrap().unwrap();
+        assert_eq!(winter.opens_at_utc.as_str(), "2026-12-18T14:30:00.000000Z");
+        assert_eq!(winter.closes_at_utc.as_str(), "2026-12-18T21:00:00.000000Z");
+        assert!(!winter.early_close);
+
+        let summer = config.window_for_date("2027-07-02").unwrap().unwrap();
+        assert_eq!(summer.opens_at_utc.as_str(), "2027-07-02T13:30:00.000000Z");
+        assert_eq!(summer.closes_at_utc.as_str(), "2027-07-02T20:00:00.000000Z");
+
+        let early = config.window_for_date("2026-12-24").unwrap().unwrap();
+        assert_eq!(early.closes_at_utc.as_str(), "2026-12-24T18:00:00.000000Z");
+        assert!(early.early_close);
+        assert!(config.window_for_date("2026-12-25").unwrap().is_none());
+        assert!(config.window_for_date("2026-12-19").unwrap().is_none());
+        assert!(config.window_for_date("2029-01-02").is_err());
+    }
+
+    #[test]
     fn sec_claims_are_deduplicated_stored_and_restorable() {
         let root = temporary_root("security-master");
         let archive = LocalArchive::new(&root).unwrap();
@@ -3635,7 +4076,7 @@ mod tests {
         assert_eq!(observations[1].bid_price_micros, Some(87_660_000));
         assert_eq!(
             observations[1].provider_timestamp_utc.as_str(),
-            "2021-02-22T15:51:45.335Z"
+            "2021-02-22T15:51:45.335689Z"
         );
         assert_eq!(observations[2].status_code.as_deref(), Some("H"));
         assert!(

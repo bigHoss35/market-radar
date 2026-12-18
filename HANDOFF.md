@@ -68,6 +68,17 @@ separate compressed external replay and inspect it with a playhead. No external
 replay is canonical truth, and the public service cannot configure, start, or
 publish it. No broker API or order capability exists.
 
+The private service now also has a persisted always-on session recorder. The
+strict policy in `config/v2-market-recorder.conf` begins with IEX and
+SPY/AAPL/MSFT, observes reviewed NYSE core-session hours, holiday closures,
+early closes and New York DST, and fails closed outside its calendar coverage.
+It loads credentials only from Keychain at the session boundary, owns only the
+observer it started, stops safely at close, seals the compressed external
+replay, and writes an immutable end-of-day audit summary. The UI exposes a
+pause/resume control and progressive schedule/audit details. Domain and server
+timestamps now normalize to fixed-width microsecond UTC while raw provider
+timestamp text is preserved. No order path was added.
+
 ## Agreed next direction
 
 Preserve version 0.2 as a working reference and continue version 2 side by side.
@@ -75,7 +86,7 @@ The initial ontology, guided interface, full fictional market session, semantic
 intraday state projection and local strategy lab are now implemented. Keep the
 next work focused on exercising entitlement-aware recovery with the owner's
 account, mapping provider symbols to reviewed security-master listings,
-scheduled reviewed replay publication, authenticated GitOps config promotion, an
+receipt-first calendar refresh, authenticated GitOps config promotion, an
 S3-compatible `ObjectStore` adapter, remaining
 manifest/event/projection store interfaces and point-in-time ML dataset export;
 do not add GraphRAG before the
