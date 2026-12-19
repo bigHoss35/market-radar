@@ -18,3 +18,10 @@ The full-day fictional simulator is governed by
 `policies/intraday-lab-controls.md`; its controls cover deterministic generation,
 time semantics, halt transitions, partitioned replay, state lineage, strategy
 arbitration, broker isolation and browser accessibility.
+
+The experimental prediction plane is governed by `policies/ml-controls.md`.
+Its committed baseline includes point-in-time rows, separately matured labels,
+purged chronological splits, bounded walk-forward tuning, sealed holdout
+evaluation, a zero-change comparison, model-card limitations and complete
+fingerprint lineage. Passing these controls does not establish profitability or
+authorize a prediction to become an action.

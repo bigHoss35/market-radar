@@ -63,7 +63,15 @@ install_service() {
   install -m 600 "$RENDERED_PLIST" "$LAUNCH_AGENT"
 
   launchctl bootout "$SERVICE_TARGET" >/dev/null 2>&1 || true
-  launchctl bootstrap "$DOMAIN" "$LAUNCH_AGENT"
+  BOOTSTRAP_ATTEMPT=0
+  until launchctl bootstrap "$DOMAIN" "$LAUNCH_AGENT"; do
+    BOOTSTRAP_ATTEMPT=$((BOOTSTRAP_ATTEMPT + 1))
+    if [ "$BOOTSTRAP_ATTEMPT" -ge 5 ]; then
+      echo "Market Radar could not be loaded after 5 launchd attempts." >&2
+      exit 1
+    fi
+    sleep 1
+  done
   launchctl enable "$SERVICE_TARGET"
   launchctl kickstart -k "$SERVICE_TARGET"
 

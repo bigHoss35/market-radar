@@ -1,0 +1,20 @@
+PREFIX ml: <https://example.org/market-radar/machine-learning#>
+
+SELECT ?card ?model ?scope ?status ?minimumRows ?dedicatedEnabled
+       ?humanReview ?automaticPromotion ?predictionToAction
+WHERE {
+  ?card a ml:ModelCard ;
+        ml:describesModel ?model ;
+        ml:modelScope ?scope ;
+        ml:modelStatus ?status ;
+        ml:governedBySecuritySpecificGate ?gate .
+  ?gate ml:minimumMatureRows ?minimumRows ;
+        ml:dedicatedModelsEnabled ?dedicatedEnabled ;
+        ml:requiresHumanReview ?humanReview .
+  ?policy a ml:AutotuningPolicy ;
+          ml:automaticPromotionPermitted ?automaticPromotion .
+  ?prediction a ml:PredictionRecord ;
+              ml:predictedByModel ?model ;
+              ml:predictionToActionPermitted ?predictionToAction .
+}
+ORDER BY ?card

@@ -1,0 +1,71 @@
+{
+  "dataset_manifest_fingerprint": "sha256:e5ef6e3f8cbe177f8efca20ec237d2f4b926665608a3a5bf8e814940d113e1dd",
+  "entity_count": 4,
+  "feature_names": [
+    "return_1_basis_points",
+    "return_3_basis_points",
+    "moving_mean_gap_basis_points",
+    "mean_absolute_move_basis_points",
+    "spread_basis_points",
+    "volume_gap_basis_points",
+    "semantic_state_code"
+  ],
+  "feature_set_version": "intraday-core-v1",
+  "fictional": true,
+  "future_labels_separate": true,
+  "horizon_steps": 3,
+  "knowledge_time_end_utc": "2026-12-16T16:02:00.201000Z",
+  "knowledge_time_preserved": true,
+  "knowledge_time_start_utc": "2026-12-16T14:37:00.180000Z",
+  "label_definition_version": "future-mid-return-v1",
+  "label_maturity_end_utc": "2026-12-16T16:05:00.201000Z",
+  "leakage_checks": [
+    {
+      "control": "chronological-split",
+      "status": "pass"
+    },
+    {
+      "control": "label-maturity-purge",
+      "status": "pass"
+    },
+    {
+      "control": "train-only-fold-normalization",
+      "status": "pass"
+    },
+    {
+      "control": "sealed-holdout-not-used-for-tuning",
+      "status": "pass"
+    },
+    {
+      "control": "random-shuffle-disabled",
+      "status": "pass"
+    }
+  ],
+  "lineage": {
+    "code_fingerprint": "sha256:e23518768365a107996df49bb5fef2828ddae7a420d6b1a4ae6a8367551b6d3a",
+    "configuration_fingerprint": "sha256:59aad3d7df47bf25554b07bd66eb53860d48aee55d70a01f4541e44b6bbcf0bc",
+    "dataset_rows_fingerprint": "sha256:08581e5a2bfd5a074ba7272325730ef37b0b2211f26b610b65dfd6e1ad89aa09",
+    "input_fingerprint": "sha256:19a387f7638b34f8e091eb2e5656b0f080a37bdd3061fad31181f23610cfe646"
+  },
+  "listing_count": 4,
+  "lookback_steps": 8,
+  "model_scope": "pooled",
+  "normalization_fit_scope": "training-per-fold-and-development-before-holdout",
+  "point_in_time_safe": true,
+  "product_type": "machine-learning-feature-and-label-product",
+  "row_count": 344,
+  "schema_version": "ml-dataset-manifest-v1",
+  "security_count": 4,
+  "split": {
+    "holdout_rows": 70,
+    "holdout_start_utc": "2026-12-16T15:45:00.194000Z",
+    "method": "chronological-purged",
+    "random_shuffle": false,
+    "train_purged_rows": 12,
+    "train_rows": 194,
+    "validation_purged_rows": 12,
+    "validation_rows": 56,
+    "validation_start_utc": "2026-12-16T15:28:00.194000Z"
+  },
+  "target": "future_mid_return_basis_points"
+}

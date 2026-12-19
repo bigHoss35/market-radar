@@ -488,6 +488,27 @@ fn automated_cdc_advances_durable_cursor_and_reports_storage_health() {
     assert!(paper.body.contains("\"broker_routing\":false"));
     assert!(paper.body.contains("\"id\":\"do-nothing\""));
     assert!(paper.body.contains("\"end_of_day\""));
+
+    let ml_lab = editable.route("GET", "/v1/ml-lab");
+    assert_eq!(ml_lab.status, 200, "{}", ml_lab.body);
+    assert!(
+        ml_lab
+            .body
+            .contains("\"schema_version\": \"ml-lab-report-v1\"")
+    );
+    assert!(ml_lab.body.contains("\"model_scope\": \"pooled\""));
+    assert!(ml_lab.body.contains("\"security_count\": 4"));
+    assert!(
+        ml_lab
+            .body
+            .contains("\"status\": \"experimental-challenger\"")
+    );
+    assert!(
+        ml_lab
+            .body
+            .contains("\"prediction_to_action_permitted\": false")
+    );
+    assert!(ml_lab.body.contains("\"orders_permitted\": false"));
     assert!(
         archive
             .join("runtime/checkpoints/fictional-market-stream.mrcheckpoint")

@@ -1,6 +1,7 @@
 import type {
   MarketDashboardSnapshot,
   MarketReplayResponse,
+  MlLabReport,
   PaperLabResponse
 } from "../types";
 
@@ -181,6 +182,136 @@ export function fictionalPaperLab(): PaperLabResponse {
       code_fingerprint: "browser-preview",
       configuration_fingerprint: "browser-preview"
     }
+  };
+}
+
+export function fictionalMlLab(): MlLabReport {
+  const metrics = {
+    row_count: 70,
+    mean_absolute_error_basis_points: 7.326507832,
+    root_mean_squared_error_basis_points: 11.820960547,
+    mean_error_basis_points: -0.66347587,
+    directional_accuracy_percent: 85.714285714
+  };
+  const fingerprint = `sha256:${"3".repeat(64)}`;
+  return {
+    schema_version: "ml-lab-report-v1",
+    fictional: true,
+    generated_from_data_at_utc: "2026-12-16T16:05:00.201000Z",
+    orders_permitted: false,
+    recommendation: false,
+    prediction_count: 70,
+    report_fingerprint: fingerprint,
+    summary: {
+      feature_row_count: 344,
+      holdout_row_count: 70,
+      horizon_steps: 3,
+      model_scope: "pooled",
+      security_count: 4,
+      selected_ridge_lambda: 100,
+      status: "experimental-challenger",
+      target: "future_mid_return_basis_points"
+    },
+    dataset_manifest: {
+      feature_names: [
+        "return_1_basis_points",
+        "return_3_basis_points",
+        "moving_mean_gap_basis_points",
+        "mean_absolute_move_basis_points",
+        "spread_basis_points",
+        "volume_gap_basis_points",
+        "semantic_state_code"
+      ],
+      point_in_time_safe: true,
+      future_labels_separate: true,
+      split: {
+        method: "chronological-purged",
+        random_shuffle: false,
+        train_rows: 194,
+        validation_rows: 56,
+        holdout_rows: 70,
+        train_purged_rows: 12,
+        validation_purged_rows: 12
+      },
+      leakage_checks: [
+        "chronological-split",
+        "label-maturity-purge",
+        "train-only-fold-normalization",
+        "sealed-holdout-not-used-for-tuning",
+        "random-shuffle-disabled"
+      ].map((control) => ({ control, status: "pass" as const })),
+      lineage: {
+        code_fingerprint: fingerprint,
+        configuration_fingerprint: fingerprint,
+        dataset_rows_fingerprint: fingerprint,
+        input_fingerprint: fingerprint
+      },
+      dataset_manifest_fingerprint: fingerprint
+    },
+    model_card: {
+      name: "Pooled fictional intraday ridge baseline",
+      status: "experimental-challenger",
+      algorithm: "ridge-linear-regression",
+      model_scope: "pooled",
+      prediction_to_action_permitted: false,
+      broker_routing_permitted: false,
+      limitations: [
+        "All inputs and results are fictional and do not establish market performance.",
+        "The teaching tape is small, synthetic, and does not represent market microstructure.",
+        "Direction accuracy and error metrics are diagnostics, not evidence of profitability.",
+        "No prediction is converted into a decision or action."
+      ],
+      evaluation: {
+        holdout: metrics,
+        validation: { ...metrics, row_count: 56, mean_absolute_error_basis_points: 6.241681727 },
+        zero_change_holdout_baseline: {
+          ...metrics,
+          mean_absolute_error_basis_points: 11.576442632,
+          directional_accuracy_percent: 0
+        }
+      },
+      autotune: {
+        method: "bounded-grid-search-with-expanding-walk-forward-validation",
+        metric: "walk_forward_mean_absolute_error_basis_points",
+        selected_ridge_lambda: 100,
+        walk_forward_folds: 3,
+        worker_cap: 4,
+        candidate_cap: 8,
+        automatic_promotion_permitted: false,
+        candidates: [0, 0.1, 1, 10, 100].map((ridge_lambda, index) => ({
+          ridge_lambda,
+          walk_forward_mean_absolute_error_basis_points: 7.21 - index * 0.2
+        }))
+      },
+      security_specific_model_gate: {
+        enabled: false,
+        minimum_mature_rows: 20_000,
+        required_walk_forward_improvement_basis_points: 1,
+        requires_data_quality_pass: true,
+        requires_drift_pass: true,
+        requires_human_review: true
+      },
+      lineage: {
+        code_fingerprint: fingerprint,
+        configuration_fingerprint: fingerprint,
+        dataset_manifest_fingerprint: fingerprint,
+        model_fingerprint: fingerprint
+      }
+    },
+    sample_predictions: [
+      {
+        as_of_knowledge_time_utc: "2026-12-16T15:45:00.194000Z",
+        label_matured_at_utc: "2026-12-16T15:48:00.194000Z",
+        listing_id: "listing:FICTIONAL-HBRF",
+        predicted_return_basis_points: 3.963563628,
+        observed_future_return_basis_points: 2.728910073,
+        prediction_id: fingerprint,
+        feature_row_id: fingerprint,
+        model_fingerprint: fingerprint,
+        status: "experimental-unverified-derived-claim",
+        prediction_to_action_permitted: false
+      }
+    ]
   };
 }
 

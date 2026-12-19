@@ -681,6 +681,7 @@ pub fn restore_and_verify(
 
 const MAX_CONFIG_BYTES: usize = 16_384;
 const MAX_INTAKE_BYTES: usize = 1_048_576;
+const MAX_ML_LAB_REPORT_BYTES: u64 = 1_048_576;
 const MAX_RECENT_INTAKES: usize = 20;
 const DEFAULT_REPLAY_POINTS: usize = 2_000;
 const MAX_REPLAY_POINTS: usize = 10_000;
@@ -904,6 +905,7 @@ pub struct ApiState {
     events: Vec<CanonicalEvent>,
     fingerprints: Fingerprints,
     manifest_json: String,
+    ml_lab_report_json: String,
     archive: LocalArchive,
     config_registry: ConfigRegistry,
     projection_cache: Arc<RwLock<ProjectionCache>>,
@@ -1474,6 +1476,7 @@ impl ApiState {
             repo_root.join("config/v2-identity-resolution.conf"),
         )?)?;
         let config = SliceConfig::load(repo_root)?;
+        let ml_lab_report_json = load_ml_lab_report(repo_root)?;
         let archive = LocalArchive::new(archive_root)?;
         let config_registry = ConfigRegistry::new(archive.root().join("runtime/config-registry"))?;
         let events = archive.read_event_tape(&archive.find_unique("events.mrtape")?)?;
@@ -1621,6 +1624,7 @@ impl ApiState {
             events,
             fingerprints,
             manifest_json: fs::read_to_string(archive.find_unique("day-manifest.json")?)?,
+            ml_lab_report_json,
             archive,
             config_registry,
             projection_cache: Arc::new(RwLock::new(ProjectionCache::default())),
@@ -1821,6 +1825,7 @@ impl ApiState {
             "/v1/market-dashboard" => self.route_market_dashboard(),
             "/v1/market-replay" => self.route_market_replay(query),
             "/v1/paper-lab" => self.route_paper_lab(),
+            "/v1/ml-lab" => HttpResponse::json(200, &self.ml_lab_report_json),
             "/v1/state" | "/v1/explanation" | "/v1/fusion" => self.route_temporal(path, query),
             _ => HttpResponse::json(404, "{\"error\":\"not found\"}\n"),
         }
@@ -3529,6 +3534,30 @@ fn load_intake_events(archive_root: &Path) -> Result<Vec<CanonicalEvent>, Domain
     let mut events = Vec::new();
     visit(&archive_root.join("intake-inbox"), &mut events)?;
     Ok(events)
+}
+
+fn load_ml_lab_report(repo_root: &Path) -> Result<String, DomainError> {
+    let path = repo_root.join("ml/baselines/fictional-intraday-v1/report.json");
+    let metadata = fs::metadata(&path)?;
+    if metadata.len() > MAX_ML_LAB_REPORT_BYTES {
+        return Err(DomainError(
+            "the committed ML lab report exceeds its reviewed size limit".to_owned(),
+        ));
+    }
+    let report = fs::read_to_string(path)?;
+    for required in [
+        "\"schema_version\": \"ml-lab-report-v1\"",
+        "\"fictional\": true",
+        "\"orders_permitted\": false",
+        "\"recommendation\": false",
+    ] {
+        if !report.contains(required) {
+            return Err(DomainError(format!(
+                "the committed ML lab report is missing required invariant {required}"
+            )));
+        }
+    }
+    Ok(report)
 }
 
 fn config_value(text: &str, key: &str) -> Result<String, DomainError> {

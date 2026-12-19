@@ -1,0 +1,214 @@
+{
+  "algorithm": "ridge-linear-regression",
+  "autotune": {
+    "automatic_promotion_permitted": false,
+    "candidate_cap": 8,
+    "candidates": [
+      {
+        "folds": [
+          {
+            "directional_accuracy_percent": 72.222222222,
+            "mean_absolute_error_basis_points": 8.133635572,
+            "mean_error_basis_points": 6.997950065,
+            "root_mean_squared_error_basis_points": 13.172571765,
+            "row_count": 18
+          },
+          {
+            "directional_accuracy_percent": 84.210526316,
+            "mean_absolute_error_basis_points": 5.430445992,
+            "mean_error_basis_points": -0.275274597,
+            "root_mean_squared_error_basis_points": 6.53570197,
+            "row_count": 19
+          },
+          {
+            "directional_accuracy_percent": 78.947368421,
+            "mean_absolute_error_basis_points": 8.070112442,
+            "mean_error_basis_points": -3.47085547,
+            "root_mean_squared_error_basis_points": 9.812078019,
+            "row_count": 19
+          }
+        ],
+        "ridge_lambda": 0.0,
+        "walk_forward_mean_absolute_error_basis_points": 7.211398002
+      },
+      {
+        "folds": [
+          {
+            "directional_accuracy_percent": 72.222222222,
+            "mean_absolute_error_basis_points": 8.132204702,
+            "mean_error_basis_points": 6.997164483,
+            "root_mean_squared_error_basis_points": 13.174399145,
+            "row_count": 18
+          },
+          {
+            "directional_accuracy_percent": 84.210526316,
+            "mean_absolute_error_basis_points": 5.424431809,
+            "mean_error_basis_points": -0.268464434,
+            "root_mean_squared_error_basis_points": 6.528889435,
+            "row_count": 19
+          },
+          {
+            "directional_accuracy_percent": 78.947368421,
+            "mean_absolute_error_basis_points": 8.072104915,
+            "mean_error_basis_points": -3.46640223,
+            "root_mean_squared_error_basis_points": 9.813465332,
+            "row_count": 19
+          }
+        ],
+        "ridge_lambda": 0.1,
+        "walk_forward_mean_absolute_error_basis_points": 7.209580475
+      },
+      {
+        "folds": [
+          {
+            "directional_accuracy_percent": 72.222222222,
+            "mean_absolute_error_basis_points": 8.119219636,
+            "mean_error_basis_points": 6.989516464,
+            "root_mean_squared_error_basis_points": 13.190512008,
+            "row_count": 18
+          },
+          {
+            "directional_accuracy_percent": 84.210526316,
+            "mean_absolute_error_basis_points": 5.371546901,
+            "mean_error_basis_points": -0.210544961,
+            "root_mean_squared_error_basis_points": 6.470098396,
+            "row_count": 19
+          },
+          {
+            "directional_accuracy_percent": 78.947368421,
+            "mean_absolute_error_basis_points": 8.089358934,
+            "mean_error_basis_points": -3.427090995,
+            "root_mean_squared_error_basis_points": 9.825900331,
+            "row_count": 19
+          }
+        ],
+        "ridge_lambda": 1.0,
+        "walk_forward_mean_absolute_error_basis_points": 7.193375157
+      },
+      {
+        "folds": [
+          {
+            "directional_accuracy_percent": 72.222222222,
+            "mean_absolute_error_basis_points": 7.989951918,
+            "mean_error_basis_points": 6.874944917,
+            "root_mean_squared_error_basis_points": 13.320414748,
+            "row_count": 18
+          },
+          {
+            "directional_accuracy_percent": 84.210526316,
+            "mean_absolute_error_basis_points": 4.995478529,
+            "mean_error_basis_points": 0.146767786,
+            "root_mean_squared_error_basis_points": 6.023409494,
+            "row_count": 19
+          },
+          {
+            "directional_accuracy_percent": 84.210526316,
+            "mean_absolute_error_basis_points": 8.217752132,
+            "mean_error_basis_points": -3.092851964,
+            "root_mean_squared_error_basis_points": 9.946764614,
+            "row_count": 19
+          }
+        ],
+        "ridge_lambda": 10.0,
+        "walk_forward_mean_absolute_error_basis_points": 7.067727526
+      },
+      {
+        "folds": [
+          {
+            "directional_accuracy_percent": 72.222222222,
+            "mean_absolute_error_basis_points": 6.825220127,
+            "mean_error_basis_points": 5.470926183,
+            "root_mean_squared_error_basis_points": 13.67943781,
+            "row_count": 18
+          },
+          {
+            "directional_accuracy_percent": 84.210526316,
+            "mean_absolute_error_basis_points": 3.382221019,
+            "mean_error_basis_points": 0.230445947,
+            "root_mean_squared_error_basis_points": 3.882160332,
+            "row_count": 19
+          },
+          {
+            "directional_accuracy_percent": 84.210526316,
+            "mean_absolute_error_basis_points": 8.770064739,
+            "mean_error_basis_points": -1.55941525,
+            "root_mean_squared_error_basis_points": 10.995353156,
+            "row_count": 19
+          }
+        ],
+        "ridge_lambda": 100.0,
+        "walk_forward_mean_absolute_error_basis_points": 6.325835295
+      }
+    ],
+    "method": "bounded-grid-search-with-expanding-walk-forward-validation",
+    "metric": "walk_forward_mean_absolute_error_basis_points",
+    "selected_ridge_lambda": 100.0,
+    "walk_forward_folds": 3,
+    "worker_cap": 4
+  },
+  "broker_routing_permitted": false,
+  "dedicated_security_models_enabled": false,
+  "evaluation": {
+    "holdout": {
+      "directional_accuracy_percent": 85.714285714,
+      "mean_absolute_error_basis_points": 7.326507832,
+      "mean_error_basis_points": -0.66347587,
+      "root_mean_squared_error_basis_points": 11.820960547,
+      "row_count": 70
+    },
+    "validation": {
+      "directional_accuracy_percent": 78.571428571,
+      "mean_absolute_error_basis_points": 6.241681727,
+      "mean_error_basis_points": 1.609709684,
+      "root_mean_squared_error_basis_points": 10.30741361,
+      "row_count": 56
+    },
+    "zero_change_holdout_baseline": {
+      "directional_accuracy_percent": 0.0,
+      "mean_absolute_error_basis_points": 11.576442632,
+      "mean_error_basis_points": -4.874734492,
+      "root_mean_squared_error_basis_points": 15.485978862,
+      "row_count": 70
+    }
+  },
+  "fictional": true,
+  "horizon_steps": 3,
+  "intended_use": [
+    "teach point-in-time feature construction and walk-forward evaluation",
+    "detect data, leakage, and training-serving lineage defects",
+    "serve as a simple comparison baseline for later research"
+  ],
+  "limitations": [
+    "All inputs and results are fictional and do not establish market performance.",
+    "The teaching tape is small, synthetic, and does not represent market microstructure.",
+    "Direction accuracy and error metrics are diagnostics, not evidence of profitability.",
+    "No prediction is converted into a decision or action."
+  ],
+  "lineage": {
+    "code_fingerprint": "sha256:e23518768365a107996df49bb5fef2828ddae7a420d6b1a4ae6a8367551b6d3a",
+    "configuration_fingerprint": "sha256:59aad3d7df47bf25554b07bd66eb53860d48aee55d70a01f4541e44b6bbcf0bc",
+    "dataset_manifest_fingerprint": "sha256:e5ef6e3f8cbe177f8efca20ec237d2f4b926665608a3a5bf8e814940d113e1dd",
+    "model_fingerprint": "sha256:9b460b503da73a017eada4a34d30f3f3ec7fd88fa5456faf15b14e18185e45ee"
+  },
+  "model_card_fingerprint": "sha256:de3cfceb00ffb473139bb55fda8584ab0945b69ea2dcbed0db49889c3d6a20d9",
+  "model_scope": "pooled",
+  "name": "Pooled fictional intraday ridge baseline",
+  "prediction_to_action_permitted": false,
+  "prohibited_use": [
+    "investment recommendation",
+    "expected-profit claim",
+    "automatic promotion",
+    "paper or live order routing"
+  ],
+  "schema_version": "ml-model-card-v1",
+  "security_specific_model_gate": {
+    "enabled": false,
+    "minimum_mature_rows": 20000,
+    "required_walk_forward_improvement_basis_points": 1.0,
+    "requires_data_quality_pass": true,
+    "requires_drift_pass": true,
+    "requires_human_review": true
+  },
+  "status": "experimental-challenger",
+  "target": "future_mid_return_basis_points"
+}

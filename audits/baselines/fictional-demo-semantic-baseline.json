@@ -1,5 +1,5 @@
 {
-  "baseline_version": "1.9.0",
+  "baseline_version": "2.0.0",
   "created_at_utc": "2026-12-19T00:00:00Z",
   "fictional": true,
   "validator": {
@@ -10,7 +10,7 @@
   },
   "artifact_sha256": {
     "ontology/market-radar-core.ttl": "95e5ca3422c57213133fbe4a619004c3865b3c44f2ef99fe9ac3285d8d18f672",
-    "ontology/market-radar-shapes.ttl": "4e3375648e4b598ae66ffaa712a1bd2e99600d1a04a1f67c391681181da12b21",
+    "ontology/market-radar-shapes.ttl": "f629e4a8a7fd961b8633a1c63e978e336bf3dd66ba6ceb3c291b9bd068f0c5a2",
     "ontology/market-radar-ui.ttl": "9891219c52cb0f38074746809f281810a49983527b3f134bb4c351840516dc85",
     "ontology/market-radar-security-master.ttl": "e08945ef4e170fc31563fbf36030d40b96af06e337e04064a7004dc1a93414ac",
     "ontology/market-radar-truth-surface.ttl": "380c2da6a3cdc167fb2e5d755e6d246961695b62bbec952e24fb864bf7808f39",
@@ -19,6 +19,7 @@
     "ontology/market-radar-paper-simulation.ttl": "5f1edba091d882984cc54f7a8150698d4c3a87bcfed84e7b897355a9b4012f95",
     "ontology/market-radar-regimes.ttl": "aca3dcb54bb7f46c2398921af7ff8aa6c2358a051db076f55393ae2a4dc78d2e",
     "ontology/market-radar-objectives.ttl": "21bf7ae0db973cac445ea15c813f0ac2369b6aceecaa7ca90e795e6ea41f4dd1",
+    "ontology/market-radar-machine-learning.ttl": "70823fe53e86ac4616f797d71533db62c952c8d9dd71b69210f00e2d5dc4dabe",
     "ontology/taxonomies/entity-types.ttl": "c552c630efe60dab50c680e0e2951d5bbeee25adcf8188fc784978610e6ec9e4",
     "ontology/taxonomies/event-types.ttl": "a81cfdef5f348fb0157189a309b199114af30328ed0d2c16dd62e30c977d6d5a",
     "ontology/taxonomies/industry-naics-2022-sectors.ttl": "6d80cf7e250f8358d71edbedaffe53eaf3637629a623b9b9028811c451ef719a",
@@ -26,11 +27,11 @@
     "ontology/taxonomies/market-metadata.ttl": "1935b5acfe4bd8f849ccc53d6d3d8eebfa15ac665e12acde05db88e26a412c8c",
     "ontology/taxonomies/relationship-types.ttl": "d9a10735fd54d8af55f275d91bb642f31d71bf7ac546685c8980e6b1bd616ca1",
     "ontology/taxonomies/uncertainty-and-evidence.ttl": "17b27d220cfa97cd97baded2681efa30ef7b65175a55339dbabe78ecd4c2de62",
-    "ontology/examples/fictional-demo.trig": "05f87fd7f6b41445d0f3f240363250528d92ef31b4a78542cb41b1ee13a6e9c7"
+    "ontology/examples/fictional-demo.trig": "0eb5cfefcd8be85c64df06d743552c79e86b73fadfa4a80f80f6e036a949b1c1"
   },
   "graph_counts": {
     "core_triples": 1620,
-    "shape_triples": 2537,
+    "shape_triples": 2752,
     "ui_triples": 257,
     "security_master_triples": 271,
     "truth_surface_triples": 207,
@@ -39,16 +40,17 @@
     "paper_simulation_triples": 285,
     "regime_triples": 712,
     "objective_triples": 347,
+    "machine_learning_triples": 255,
     "taxonomy_triples": 473,
-    "fictional_data_quads": 1938
+    "fictional_data_quads": 2010
   },
   "shacl_conforms": true,
   "query_row_counts": {
     "algorithm-coordination.rq": 6,
     "change-capture-lineage.rq": 1,
-    "config-impact.rq": 55,
+    "config-impact.rq": 56,
     "data-product-lineage.rq": 4,
-    "day-replay.rq": 64,
+    "day-replay.rq": 69,
     "explanation-lineage.rq": 4,
     "field-fusion-lineage.rq": 2,
     "identity-resolution.rq": 1,
@@ -56,6 +58,7 @@
     "ingestion-lineage.rq": 1,
     "ingestion-quality.rq": 2,
     "intraday-observation-context.rq": 1,
+    "ml-model-governance.rq": 1,
     "paper-simulation-eod.rq": 1,
     "prediction-lineage.rq": 2,
     "regime-state-vector.rq": 6,

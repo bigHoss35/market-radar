@@ -1,0 +1,291 @@
+@prefix ml: <https://example.org/market-radar/machine-learning#> .
+@prefix mr: <https://example.org/market-radar/core#> .
+@prefix dp: <https://example.org/market-radar/data-products#> .
+@prefix rg: <https://example.org/market-radar/regimes#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/market-radar/machine-learning>
+    a owl:Ontology ;
+    dcterms:title "Market Radar machine-learning research ontology"@en ;
+    dcterms:description "Point-in-time feature and label products, chronological evaluation, bounded autotuning, model scope, cards, predictions, and promotion isolation. Model output is no recommendation and has no action authority."@en ;
+    dcterms:issued "2026-12-19"^^xsd:date ;
+    owl:versionInfo "0.1.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/machine-learning/0.1.0> ;
+    owl:imports
+        <https://example.org/market-radar/core>,
+        <https://example.org/market-radar/data-products>,
+        <https://example.org/market-radar/regimes> .
+
+#################################################################
+# Definitions, rows, products, and chronological splits
+#################################################################
+
+ml:FeatureDefinition a owl:Class ;
+    rdfs:subClassOf mr:FeatureDefinition, mr:FingerprintedArtifact ;
+    rdfs:label "machine-learning feature definition"@en .
+
+ml:LabelDefinition a owl:Class ;
+    rdfs:subClassOf mr:LabelDefinition, mr:FingerprintedArtifact ;
+    rdfs:label "future label definition"@en ;
+    skos:definition "A versioned target definition whose value becomes usable only at its declared maturity time."@en .
+
+ml:TrainingExample a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact, mr:FingerprintedArtifact ;
+    rdfs:label "point-in-time training example"@en .
+
+ml:DatasetSplit a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact, mr:FingerprintedArtifact ;
+    rdfs:label "dataset split"@en .
+
+ml:ChronologicalSplit a owl:Class ;
+    rdfs:subClassOf ml:DatasetSplit ;
+    rdfs:label "chronological purged split"@en .
+
+ml:SplitMembership a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "split membership"@en .
+
+ml:TrainingPartition a owl:NamedIndividual ; rdfs:label "training partition"@en .
+ml:ValidationPartition a owl:NamedIndividual ; rdfs:label "validation partition"@en .
+ml:HoldoutPartition a owl:NamedIndividual ; rdfs:label "sealed holdout partition"@en .
+
+ml:exampleForListing a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:TrainingExample ;
+    rdfs:range mr:Listing ;
+    rdfs:label "example for listing"@en .
+
+ml:usesFeatureDefinition a owl:ObjectProperty ;
+    rdfs:domain ml:TrainingExample ;
+    rdfs:range ml:FeatureDefinition ;
+    rdfs:label "uses feature definition"@en .
+
+ml:usesLabelDefinition a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:TrainingExample ;
+    rdfs:range ml:LabelDefinition ;
+    rdfs:label "uses label definition"@en .
+
+ml:featureAsOfKnowledgeTime a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:TrainingExample ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "feature as-of knowledge time"@en .
+
+ml:labelMaturedAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:TrainingExample ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "label matured at"@en .
+
+ml:labelValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:TrainingExample ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "label value"@en .
+
+ml:membershipExample a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:SplitMembership ;
+    rdfs:range ml:TrainingExample ;
+    rdfs:label "membership example"@en .
+
+ml:membershipSplit a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:SplitMembership ;
+    rdfs:range ml:DatasetSplit ;
+    rdfs:label "membership split"@en .
+
+ml:partitionRole a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:SplitMembership ;
+    rdfs:label "partition role"@en .
+
+ml:randomShufflePermitted a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:DatasetSplit ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "random shuffle permitted"@en .
+
+ml:labelOverlapPurged a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ChronologicalSplit ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "label overlap purged"@en .
+
+ml:holdoutUsedForTuning a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ChronologicalSplit ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "holdout used for tuning"@en .
+
+#################################################################
+# Model scope and security-specific gates
+#################################################################
+
+ml:ModelScope a owl:Class ;
+    rdfs:subClassOf skos:Concept ;
+    rdfs:label "model scope"@en .
+
+ml:PooledModelScope a owl:NamedIndividual, ml:ModelScope ;
+    skos:prefLabel "pooled multi-security model"@en .
+
+ml:PeerGroupModelScope a owl:NamedIndividual, ml:ModelScope ;
+    skos:prefLabel "behavioral peer-group model"@en .
+
+ml:SecuritySpecificModelScope a owl:NamedIndividual, ml:ModelScope ;
+    skos:prefLabel "security-specific model"@en .
+
+ml:SecuritySpecificModelGate a owl:Class ;
+    rdfs:subClassOf mr:Policy, mr:FingerprintedArtifact ;
+    rdfs:label "security-specific model gate"@en .
+
+ml:modelScope a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:range ml:ModelScope ;
+    rdfs:label "model scope"@en .
+
+ml:minimumMatureRows a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:SecuritySpecificModelGate ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "minimum mature rows"@en .
+
+ml:requiredImprovementBasisPoints a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:SecuritySpecificModelGate ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "required walk-forward improvement in basis points"@en .
+
+ml:dedicatedModelsEnabled a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:SecuritySpecificModelGate ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "dedicated models enabled"@en .
+
+ml:requiresDataQualityPass a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:SecuritySpecificModelGate ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "requires data-quality pass"@en .
+
+ml:requiresDriftPass a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:SecuritySpecificModelGate ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "requires drift pass"@en .
+
+ml:requiresHumanReview a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:SecuritySpecificModelGate ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "requires human review"@en .
+
+#################################################################
+# Bounded autotuning and evaluation
+#################################################################
+
+ml:AutotuningPolicy a owl:Class ;
+    rdfs:subClassOf mr:Policy, mr:FingerprintedArtifact ;
+    rdfs:label "bounded autotuning policy"@en .
+
+ml:AutotuningRun a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "autotuning run"@en .
+
+ml:HyperparameterCandidate a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "hyperparameter candidate"@en .
+
+ml:WalkForwardEvaluation a owl:Class ;
+    rdfs:subClassOf mr:EvaluationReport, mr:FingerprintedArtifact ;
+    rdfs:label "walk-forward evaluation"@en .
+
+ml:appliedAutotuningPolicy a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:AutotuningRun ;
+    rdfs:range ml:AutotuningPolicy ;
+    rdfs:label "applied autotuning policy"@en .
+
+ml:testedCandidate a owl:ObjectProperty ;
+    rdfs:domain ml:AutotuningRun ;
+    rdfs:range ml:HyperparameterCandidate ;
+    rdfs:label "tested candidate"@en .
+
+ml:selectedCandidate a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:AutotuningRun ;
+    rdfs:range ml:HyperparameterCandidate ;
+    rdfs:label "selected candidate"@en .
+
+ml:candidateParameterName a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:HyperparameterCandidate ;
+    rdfs:range xsd:string ;
+    rdfs:label "candidate parameter name"@en .
+
+ml:candidateParameterValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:HyperparameterCandidate ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "candidate parameter value"@en .
+
+ml:walkForwardFoldCount a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:AutotuningPolicy ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "walk-forward fold count"@en .
+
+ml:candidateCountCap a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:AutotuningPolicy ;
+    rdfs:range xsd:positiveInteger ;
+    rdfs:label "candidate count cap"@en .
+
+ml:automaticPromotionPermitted a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:AutotuningPolicy ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "automatic promotion permitted"@en .
+
+#################################################################
+# Model artifacts, cards, and prediction isolation
+#################################################################
+
+ml:ModelArtifact a owl:Class ;
+    rdfs:subClassOf mr:ModelArtifact ;
+    rdfs:label "trained model artifact"@en .
+
+ml:ModelCard a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact, mr:FingerprintedArtifact ;
+    rdfs:label "model card"@en .
+
+ml:PredictionRecord a owl:Class ;
+    rdfs:subClassOf mr:PredictionClaim, mr:FingerprintedArtifact ;
+    rdfs:label "experimental prediction record"@en ;
+    skos:definition "An unverified derived claim with no recommendation, decision, or action authority."@en .
+
+ml:describesModel a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ModelCard ;
+    rdfs:range ml:ModelArtifact ;
+    rdfs:label "describes model"@en .
+
+ml:trainedFromProduct a owl:ObjectProperty ;
+    rdfs:domain ml:ModelArtifact ;
+    rdfs:range dp:MlFeatureProduct ;
+    rdfs:label "trained from feature product"@en .
+
+ml:governedBySecuritySpecificGate a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ModelCard ;
+    rdfs:range ml:SecuritySpecificModelGate ;
+    rdfs:label "governed by security-specific gate"@en .
+
+ml:predictedByModel a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:PredictionRecord ;
+    rdfs:range ml:ModelArtifact ;
+    rdfs:label "predicted by model"@en .
+
+ml:usedFeatureExample a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:PredictionRecord ;
+    rdfs:range ml:TrainingExample ;
+    rdfs:label "used feature example"@en .
+
+ml:predictionAsOfKnowledgeTime a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:PredictionRecord ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "prediction as-of knowledge time"@en .
+
+ml:predictedValue a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:PredictionRecord ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "predicted value"@en .
+
+ml:predictionToActionPermitted a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:PredictionRecord ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "prediction-to-action permitted"@en .
+
+ml:modelStatus a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ModelCard ;
+    rdfs:range xsd:string ;
+    rdfs:label "model status"@en .

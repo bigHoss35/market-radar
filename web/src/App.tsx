@@ -6,6 +6,7 @@ import { IngestionPanel } from "./components/IngestionPanel";
 import { MarketDashboard } from "./components/MarketDashboard";
 import { SecurityMasterPanel } from "./components/SecurityMasterPanel";
 import { LiveDataPanel } from "./components/LiveDataPanel";
+import { ModelLabPanel } from "./components/ModelLabPanel";
 import presentation from "./config/presentation.json";
 import {
   compactFingerprint,
@@ -44,6 +45,7 @@ export default function App() {
   const [flowOpen, setFlowOpen] = useState(false);
   const [universeOpen, setUniverseOpen] = useState(false);
   const [liveDataOpen, setLiveDataOpen] = useState(false);
+  const [modelLabOpen, setModelLabOpen] = useState(false);
   const [timeline, setTimeline] = useState<EvidenceItem[]>([]);
 
   useEffect(() => {
@@ -175,6 +177,13 @@ export default function App() {
               Replay
             </button>
           </div>
+          <button
+            className="button button-quiet"
+            type="button"
+            onClick={() => setModelLabOpen(true)}
+          >
+            Prediction lab
+          </button>
           <button
             className="button button-quiet"
             type="button"
@@ -427,6 +436,9 @@ export default function App() {
           editable={bundle.runtimeConfig.editable}
           onClose={() => setLiveDataOpen(false)}
         />
+      )}
+      {modelLabOpen && (
+        <ModelLabPanel mode={bundle.mode} onClose={() => setModelLabOpen(false)} />
       )}
     </div>
   );

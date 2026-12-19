@@ -756,3 +756,106 @@ export interface PaperLabResponse {
     configuration_fingerprint: string;
   };
 }
+
+export interface MlMetrics {
+  row_count: number;
+  mean_absolute_error_basis_points: number;
+  root_mean_squared_error_basis_points: number;
+  mean_error_basis_points: number;
+  directional_accuracy_percent: number;
+}
+
+export interface MlLabReport {
+  schema_version: "ml-lab-report-v1";
+  fictional: true;
+  generated_from_data_at_utc: string;
+  orders_permitted: false;
+  recommendation: false;
+  prediction_count: number;
+  report_fingerprint: string;
+  summary: {
+    feature_row_count: number;
+    holdout_row_count: number;
+    horizon_steps: number;
+    model_scope: "pooled";
+    security_count: number;
+    selected_ridge_lambda: number;
+    status: "experimental-challenger";
+    target: "future_mid_return_basis_points";
+  };
+  dataset_manifest: {
+    feature_names: string[];
+    point_in_time_safe: boolean;
+    future_labels_separate: boolean;
+    split: {
+      method: "chronological-purged";
+      random_shuffle: false;
+      train_rows: number;
+      validation_rows: number;
+      holdout_rows: number;
+      train_purged_rows: number;
+      validation_purged_rows: number;
+    };
+    leakage_checks: Array<{ control: string; status: "pass" }>;
+    lineage: {
+      code_fingerprint: string;
+      configuration_fingerprint: string;
+      dataset_rows_fingerprint: string;
+      input_fingerprint: string;
+    };
+    dataset_manifest_fingerprint: string;
+  };
+  model_card: {
+    name: string;
+    status: "experimental-challenger";
+    algorithm: "ridge-linear-regression";
+    model_scope: "pooled";
+    prediction_to_action_permitted: false;
+    broker_routing_permitted: false;
+    limitations: string[];
+    evaluation: {
+      holdout: MlMetrics;
+      validation: MlMetrics;
+      zero_change_holdout_baseline: MlMetrics;
+    };
+    autotune: {
+      method: string;
+      metric: string;
+      selected_ridge_lambda: number;
+      walk_forward_folds: number;
+      worker_cap: number;
+      candidate_cap: number;
+      automatic_promotion_permitted: false;
+      candidates: Array<{
+        ridge_lambda: number;
+        walk_forward_mean_absolute_error_basis_points: number;
+      }>;
+    };
+    security_specific_model_gate: {
+      enabled: false;
+      minimum_mature_rows: number;
+      required_walk_forward_improvement_basis_points: number;
+      requires_data_quality_pass: true;
+      requires_drift_pass: true;
+      requires_human_review: true;
+    };
+    lineage: {
+      code_fingerprint: string;
+      configuration_fingerprint: string;
+      dataset_manifest_fingerprint: string;
+      model_fingerprint: string;
+    };
+  };
+  sample_predictions: Array<{
+    as_of_knowledge_time_utc: string;
+    label_matured_at_utc: string;
+    listing_id: string;
+    predicted_return_basis_points: number;
+    observed_future_return_basis_points: number;
+    prediction_id: string;
+    feature_row_id: string;
+    model_fingerprint: string;
+    status: "experimental-unverified-derived-claim";
+    prediction_to_action_permitted: false;
+  }>;
+}

@@ -76,8 +76,8 @@ scripts/v2.sh serve
 Generated immutable objects go under ignored `archives/generated/`; audit
 bundles go under ignored `audits/generated/`. The read-only API defaults to
 `http://127.0.0.1:8787` and exposes health, manifest, state, explanation,
-field-fusion, market replay, dashboard, simulation-only paper lab, and active-config metadata over
-fictional data.
+field-fusion, market replay, dashboard, simulation-only paper lab, fingerprinted
+prediction-lab report, and active-config metadata over fictional data.
 
 The runtime uses a fixed HTTP worker pool with a bounded queue. Fingerprinted
 entity projections, dashboard responses and paper reports are cached, and JSON
@@ -238,6 +238,28 @@ state remains active. Every replay point returns the previous, candidate and
 accepted state, transition outcome, input event IDs, measured basis points,
 explanation and policy fingerprint. These labels describe the fictional
 evidence window; they are not market truth, a forecast or a recommendation.
+
+The first machine-learning framework is a deliberately small, standard-library
+Python research baseline under `ml/`. It creates point-in-time feature rows and
+future labels from four fictional securities, preserves microsecond knowledge
+and label-maturity timestamps, and applies a purged chronological
+train/validation/holdout split with random shuffling disabled. A pooled ridge
+model is tuned only across a bounded configuration list using expanding
+walk-forward folds and a capped worker pool. The selected challenger is then
+evaluated once against the sealed holdout and a zero-change baseline. Dataset,
+input, code, configuration, model, report and prediction lineage are
+fingerprinted in immutable artifacts under
+`ml/baselines/fictional-intraday-v1/`.
+
+The UI's **Prediction lab** explains the pooled-model choice, anti-leakage
+controls, bounded autotuning, baseline comparison and one traceable prediction
+through progressive drill-down. Every result is labeled fictional and
+experimental. Security-specific models are disabled until a reviewed gate has
+enough mature rows, measured walk-forward improvement, quality and drift
+passes, and human approval. Prediction-to-action, automatic promotion and
+broker routing are explicitly false; this framework cannot submit either paper
+or live orders. See [the ML framework guide](ml/README.md) and
+`audits/policies/ml-controls.md`.
 
 Validation:
 

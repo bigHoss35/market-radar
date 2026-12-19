@@ -242,6 +242,12 @@ prediction, profit estimate, or recommendation.
 - **CQ-ML-009:** Which model outputs remain candidate or unverified claims?
 - **CQ-ML-010:** Which drift observations or validation failures prevent a model
   from being promoted?
+- **CQ-ML-011:** Is the selected model pooled, peer-group, or security-specific,
+  and which minimum-history, quality, drift, improvement, and human-review gates
+  govern a narrower scope?
+- **CQ-ML-012:** Which bounded candidates and walk-forward folds were evaluated,
+  which candidate was selected, and do automatic promotion and
+  prediction-to-action authority remain false?
 
 ## Truth-surface projections and data products
 
@@ -437,6 +443,7 @@ questions against `ontology/examples/fictional-demo.trig`:
 | `ingestion-quality.rq` | CQ-DQ-001 through CQ-DQ-004 |
 | `field-fusion-lineage.rq` | CQ-FUSE-001 through CQ-FUSE-005 |
 | `prediction-lineage.rq` | CQ-ML-004 through CQ-ML-009 |
+| `ml-model-governance.rq` | CQ-ML-010 through CQ-ML-012 |
 | `simulation-reproducibility.rq` | CQ-TIME-001, CQ-TIME-005, CQ-ST-008 |
 | `change-capture-lineage.rq` | CQ-CDC-001 through CQ-CDC-005 |
 | `security-master-identity.rq` | CQ-ID-001 through CQ-ID-003, CQ-ID-008 |

@@ -195,4 +195,28 @@ describe("human-friendly progressive disclosure", () => {
     expect(dialog.getByLabelText("Alpaca API key ID")).toHaveValue("");
     expect(dialog.getByLabelText("Alpaca secret key")).toHaveAttribute("type", "password");
   });
+
+  it("reveals a pooled fictional model and its evaluation one layer at a time", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
+    await screen.findByRole("heading", { name: "Market now" });
+    fireEvent.click(screen.getByRole("button", { name: "Prediction lab" }));
+
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      await dialog.findByRole("heading", { name: "See how the first model learns" })
+    ).toBeInTheDocument();
+    expect(dialog.getByText("Experimental fictional challenger")).toBeInTheDocument();
+    expect(dialog.getByText("No orders")).toBeInTheDocument();
+    expect(dialog.getByText(/One pooled model learns across 4 fictional securities/)).toBeInTheDocument();
+    expect(dialog.queryByText("Pooled baseline error")).not.toBeVisible();
+
+    fireEvent.click(dialog.getByText("How autotuning stays honest"));
+    expect(dialog.getByText(/5 allowed settings were compared across 3 expanding time folds/)).toBeVisible();
+    expect(dialog.getByText("Sealed holdout not used for tuning")).toBeVisible();
+
+    fireEvent.click(dialog.getByText("How it compares with doing nothing"));
+    expect(dialog.getByText("Pooled baseline error")).toBeVisible();
+    expect(dialog.getByText(/does not estimate profit/i)).toBeVisible();
+  });
 });

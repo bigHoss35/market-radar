@@ -99,6 +99,19 @@ logs contain no secret values. Browser mutations require a loopback Host and
 Origin, while security headers constrain the static UI. The service preserves
 archives, audits and Keychain data when uninstalled and still has no order path.
 
+The first prediction framework is now implemented under `ml/`. It builds a
+point-in-time-safe pooled dataset for four fictional securities, separates
+future labels by their maturity timestamps, purges label overlap at
+chronological boundaries, runs a bounded expanding walk-forward ridge search,
+and evaluates the chosen challenger once on a sealed holdout against a
+zero-change baseline. Immutable dataset/model/report artifacts carry code,
+configuration, input and model fingerprints. The OWL/SHACL model now covers
+feature and label definitions, training examples, split membership, model
+scope, autotuning runs, model cards and experimental predictions. The Rust API
+serves the committed report read-only at `/v1/ml-lab`; the UI exposes it through
+a progressive **Prediction lab**. It is fictional, has no automatic promotion,
+recommendation or prediction-to-action path, and cannot route orders.
+
 ## Agreed next direction
 
 Preserve version 0.2 as a working reference and continue version 2 side by side.
@@ -108,7 +121,9 @@ next work focused on exercising entitlement-aware recovery with the owner's
 account, prospective recovery testing, receipt-first calendar refresh,
 authenticated GitOps config promotion, an
 S3-compatible `ObjectStore` adapter, remaining
-manifest/event/projection store interfaces and point-in-time ML dataset export;
+manifest/event/projection store interfaces, real-data point-in-time dataset
+materialization behind redistribution controls, drift monitoring and model
+registry promotion workflow;
 do not add GraphRAG before the
 validated graph and natural-language query allowlist are ready.
 

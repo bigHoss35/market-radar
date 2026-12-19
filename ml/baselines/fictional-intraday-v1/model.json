@@ -1,0 +1,56 @@
+{
+  "algorithm": "ridge-linear-regression",
+  "intercept": 3.193644829841,
+  "model_fingerprint": "sha256:9b460b503da73a017eada4a34d30f3f3ec7fd88fa5456faf15b14e18185e45ee",
+  "ridge_lambda": 100.0,
+  "schema_version": "ml-linear-model-v1",
+  "standardizer": {
+    "features": [
+      {
+        "mean": 0.981246593524,
+        "name": "return_1_basis_points",
+        "scale": 8.335098273901
+      },
+      {
+        "mean": 2.764801606488,
+        "name": "return_3_basis_points",
+        "scale": 14.736844047623
+      },
+      {
+        "mean": 3.144403895958,
+        "name": "moving_mean_gap_basis_points",
+        "scale": 12.549780333245
+      },
+      {
+        "mean": 3.858632049124,
+        "name": "mean_absolute_move_basis_points",
+        "scale": 3.383402205489
+      },
+      {
+        "mean": 5.436082517129,
+        "name": "spread_basis_points",
+        "scale": 3.656110871072
+      },
+      {
+        "mean": 43.761203636607,
+        "name": "volume_gap_basis_points",
+        "scale": 55.222854869335
+      },
+      {
+        "mean": 1.696,
+        "name": "semantic_state_code",
+        "scale": 0.900879570198
+      }
+    ],
+    "fit_scope": "development-rows-only"
+  },
+  "weights": {
+    "mean_absolute_move_basis_points": 3.526241279945,
+    "moving_mean_gap_basis_points": 0.578335907617,
+    "return_1_basis_points": -0.660389385484,
+    "return_3_basis_points": -0.236822415498,
+    "semantic_state_code": -0.679248615892,
+    "spread_basis_points": -0.619677054754,
+    "volume_gap_basis_points": -4.959589095738
+  }
+}

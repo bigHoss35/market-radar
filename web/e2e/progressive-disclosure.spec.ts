@@ -176,6 +176,23 @@ test("keeps live observation read-only and credentials progressively disclosed",
   await expect(dialog.getByLabel("Alpaca secret key")).toHaveAttribute("type", "password");
 });
 
+test("opens the fingerprinted prediction lab without exposing an action path", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Explore the market/ }).click();
+  await page.getByRole("button", { name: "Prediction lab" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("heading", { name: "See how the first model learns" })
+  ).toBeVisible();
+  await expect(dialog.getByText("Experimental fictional challenger")).toBeVisible();
+  await expect(dialog.getByText("No orders")).toBeVisible();
+  await dialog.getByText("How autotuning stays honest").click();
+  await expect(dialog.getByText(/5 allowed settings were compared across 3 expanding time folds/)).toBeVisible();
+  await dialog.getByText("Trace one prediction").click();
+  await expect(dialog.getByText("Feature row", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/cannot promote itself/i)).toBeVisible();
+});
+
 test("has no automated accessibility violations in the rendered overview", async ({
   page
 }) => {

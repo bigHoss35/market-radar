@@ -25,6 +25,7 @@ import type {
   MarketDashboardSnapshot,
   MarketReplayResponse,
   MarketSessionRecorderHealth,
+  MlLabReport,
   PaperLabResponse,
   RuntimeConfigResponse,
   SecurityMasterSnapshot,
@@ -33,6 +34,7 @@ import type {
 import {
   fictionalMarketReplay,
   fictionalMarketSnapshot,
+  fictionalMlLab,
   fictionalPaperLab
 } from "./data/fictionalMarket";
 
@@ -298,6 +300,14 @@ export async function loadPaperLab(
 ): Promise<PaperLabResponse> {
   if (forceDemo || mode === "snapshot") return fictionalPaperLab();
   return fetchJson<PaperLabResponse>("/v1/paper-lab", { signal });
+}
+
+export async function loadMlLab(
+  mode: DemoBundle["mode"],
+  signal?: AbortSignal
+): Promise<MlLabReport> {
+  if (forceDemo || mode === "snapshot") return fictionalMlLab();
+  return fetchJson<MlLabReport>("/v1/ml-lab", { signal });
 }
 
 export async function loadSecurityMaster(

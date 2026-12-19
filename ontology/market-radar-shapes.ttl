@@ -7,6 +7,7 @@
 @prefix ps: <https://example.org/market-radar/paper-simulation#> .
 @prefix rg: <https://example.org/market-radar/regimes#> .
 @prefix ob: <https://example.org/market-radar/objectives#> .
+@prefix ml: <https://example.org/market-radar/machine-learning#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
@@ -18,7 +19,7 @@
 <https://example.org/market-radar/shapes>
     a owl:Ontology ;
     rdfs:label "Market Radar SHACL Core shapes"@en ;
-    owl:versionInfo "0.4.0-conceptual" ;
+    owl:versionInfo "0.5.0-conceptual" ;
     owl:imports
         <https://example.org/market-radar/core>,
         <https://example.org/market-radar/security-master>,
@@ -27,7 +28,8 @@
         <https://example.org/market-radar/data-products>,
         <https://example.org/market-radar/paper-simulation>,
         <https://example.org/market-radar/regimes>,
-        <https://example.org/market-radar/objectives> .
+        <https://example.org/market-radar/objectives>,
+        <https://example.org/market-radar/machine-learning> .
 
 # These shapes use SHACL Core only. OWL expresses meaning; this graph expresses
 # operational data requirements. Cross-field ordering for xsd:dateTimeStamp is
@@ -2110,3 +2112,71 @@ mrs:ObjectiveEvaluationShape
     sh:property [ sh:path ob:realizedValue ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ob:constraintSatisfied ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path prov:wasGeneratedBy ; sh:class mr:SimulationRun ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+#################################################################
+# Point-in-time machine learning and bounded autotuning
+#################################################################
+
+mrs:TrainingExampleShape
+    a sh:NodeShape ;
+    sh:targetClass ml:TrainingExample ;
+    sh:property [ sh:path ml:exampleForListing ; sh:class mr:Listing ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:usesFeatureDefinition ; sh:class ml:FeatureDefinition ; sh:minCount 1 ] ;
+    sh:property [ sh:path ml:usesLabelDefinition ; sh:class ml:LabelDefinition ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:featureAsOfKnowledgeTime ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:labelMaturedAt ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:labelValue ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:ChronologicalSplitShape
+    a sh:NodeShape ;
+    sh:targetClass ml:ChronologicalSplit ;
+    sh:property [ sh:path ml:randomShufflePermitted ; sh:datatype xsd:boolean ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:labelOverlapPurged ; sh:datatype xsd:boolean ; sh:hasValue true ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:holdoutUsedForTuning ; sh:datatype xsd:boolean ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:AutotuningPolicyShape
+    a sh:NodeShape ;
+    sh:targetClass ml:AutotuningPolicy ;
+    sh:property [ sh:path ml:walkForwardFoldCount ; sh:datatype xsd:positiveInteger ; sh:minInclusive 2 ; sh:maxInclusive 10 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:candidateCountCap ; sh:datatype xsd:positiveInteger ; sh:minInclusive 1 ; sh:maxInclusive 32 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:automaticPromotionPermitted ; sh:datatype xsd:boolean ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:AutotuningRunShape
+    a sh:NodeShape ;
+    sh:targetClass ml:AutotuningRun ;
+    sh:property [ sh:path ml:appliedAutotuningPolicy ; sh:class ml:AutotuningPolicy ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:testedCandidate ; sh:class ml:HyperparameterCandidate ; sh:minCount 1 ] ;
+    sh:property [ sh:path ml:selectedCandidate ; sh:class ml:HyperparameterCandidate ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:SecuritySpecificModelGateShape
+    a sh:NodeShape ;
+    sh:targetClass ml:SecuritySpecificModelGate ;
+    sh:property [ sh:path ml:minimumMatureRows ; sh:datatype xsd:positiveInteger ; sh:minInclusive 1000 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:requiredImprovementBasisPoints ; sh:datatype xsd:decimal ; sh:minInclusive 0 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:dedicatedModelsEnabled ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:requiresDataQualityPass ; sh:datatype xsd:boolean ; sh:hasValue true ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:requiresDriftPass ; sh:datatype xsd:boolean ; sh:hasValue true ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:requiresHumanReview ; sh:datatype xsd:boolean ; sh:hasValue true ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:ModelCardShape
+    a sh:NodeShape ;
+    sh:targetClass ml:ModelCard ;
+    sh:property [ sh:path ml:describesModel ; sh:class ml:ModelArtifact ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:modelScope ; sh:class ml:ModelScope ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:governedBySecuritySpecificGate ; sh:class ml:SecuritySpecificModelGate ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:modelStatus ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:PredictionRecordShape
+    a sh:NodeShape ;
+    sh:targetClass ml:PredictionRecord ;
+    sh:property [ sh:path ml:predictedByModel ; sh:class ml:ModelArtifact ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:usedFeatureExample ; sh:class ml:TrainingExample ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:predictionAsOfKnowledgeTime ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:predictedValue ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:predictionToActionPermitted ; sh:datatype xsd:boolean ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "Experimental predictions cannot authorize or route an action."@en ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .

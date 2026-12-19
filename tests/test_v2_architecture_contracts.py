@@ -74,6 +74,7 @@ class OntologyRepositoryTests(unittest.TestCase):
             "market-radar-truth-surface.ttl",
             "market-radar-intraday.ttl",
             "market-radar-data-products.ttl",
+            "market-radar-machine-learning.ttl",
             "market-radar-paper-simulation.ttl",
             "market-radar-regimes.ttl",
             "market-radar-objectives.ttl",
@@ -183,6 +184,39 @@ class OntologyRepositoryTests(unittest.TestCase):
             "dp:ParquetEncoding",
         ):
             self.assertIn(term, products)
+
+    def test_ml_model_is_pooled_autotuned_lineaged_and_action_isolated(self):
+        machine_learning = (ONTOLOGY / "market-radar-machine-learning.ttl").read_text(
+            encoding="utf-8"
+        )
+        for term in (
+            "ml:FeatureDefinition",
+            "ml:LabelDefinition",
+            "ml:TrainingExample",
+            "ml:ChronologicalSplit",
+            "ml:AutotuningRun",
+            "ml:HyperparameterCandidate",
+            "ml:ModelCard",
+            "ml:PooledModelScope",
+            "ml:SecuritySpecificModelGate",
+            "ml:PredictionRecord",
+            "ml:labelMaturedAt",
+            "ml:automaticPromotionPermitted",
+            "ml:predictionToActionPermitted",
+        ):
+            self.assertIn(term, machine_learning)
+        self.assertIn("no recommendation", machine_learning)
+        config = (ROOT / "config" / "v2-ml-baseline.conf").read_text(
+            encoding="utf-8"
+        )
+        for invariant in (
+            "model_scope=pooled",
+            "random_shuffle=false",
+            "dedicated_security_models_enabled=false",
+            "prediction_to_action_permitted=false",
+            "broker_routing_permitted=false",
+        ):
+            self.assertIn(invariant, config)
 
     def test_local_simulation_is_broker_isolated_cash_only_and_auditable(self):
         simulation = (ONTOLOGY / "market-radar-paper-simulation.ttl").read_text(

@@ -24,6 +24,9 @@ trade. The current operational model contains paper execution only.
   publications, freshness, spread, liquidity, and volatility states.
 - `market-radar-data-products.ttl` — rebuildable raw, canonical, UI, ML, and
   replay products with target encoding, compression, and UTC partition profiles.
+- `market-radar-machine-learning.ttl` — point-in-time feature/label rows,
+  chronological splits, pooled and gated model scopes, bounded walk-forward
+  autotuning, model cards, and prediction-to-action isolation.
 - `market-radar-paper-simulation.ttl` — broker-isolated fake-cash accounts,
   automatic strategy proposals, risk decisions, modeled fills, portfolios, and
   end-of-day evaluations.
@@ -109,6 +112,12 @@ ontology release.
 23. Every algorithm deployment in this conceptual release is local simulation
     only and requires external routing to be false. Coordination cannot weaken
     the independent cash-only, long-only simulation risk gate.
+24. The first prediction model is pooled across eligible securities. Dedicated
+    security models remain disabled until minimum history, quality, drift,
+    out-of-sample improvement, and human-review gates all pass.
+25. Autotuning explores only a bounded reviewed search space, cannot inspect the
+    sealed holdout, and can register only an experimental challenger. It cannot
+    promote a model or turn a prediction into an action.
 
 ## Why OWL and SHACL are separate
 
@@ -193,6 +202,11 @@ label agreement, single-source support, conflict, or unknown. Run
 21. Run `regime-state-vector.rq` and `algorithm-coordination.rq` over the
     fictional TriG dataset to see the exact boundaries behind a state vector
     and the risk-first resolution of competing simulated proposals.
+22. Open `market-radar-machine-learning.ttl`. Follow a `TrainingExample` from
+    feature knowledge time to future label maturity, then inspect
+    `ChronologicalSplit`, `AutotuningPolicy`, `ModelCard`, and
+    `SecuritySpecificModelGate`. Confirm that automatic promotion and
+    prediction-to-action authority are false.
 
 ## Acceptance workflow
 
