@@ -639,6 +639,13 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
             .status,
         403
     );
+    assert_eq!(public.route("GET", "/v1/ml-data-factory").status, 403);
+    assert_eq!(
+        public
+            .route_with_body("POST", "/v1/ml-data-factory/materialize", "")
+            .status,
+        403
+    );
     assert_eq!(
         public
             .route_with_body(
@@ -718,6 +725,9 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
             &external_events,
         )
         .unwrap();
+    local_archive
+        .write_external_replay_pack("alpaca-market-data", "2026-12-18", &external_events)
+        .unwrap();
     let reloaded = ApiState::load_with_config_edits(&repo, &archive, true).unwrap();
     let external_replay = reloaded.route("GET", "/v1/live-market/replay?symbol=AAPL&limit=100");
     assert_eq!(external_replay.status, 200, "{}", external_replay.body);
@@ -728,6 +738,29 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
     );
     assert!(external_replay.body.contains("\"last_price\":126.550000"));
     assert!(external_replay.body.contains("\"orders_permitted\":false"));
+    let factory_status = reloaded.route("GET", "/v1/ml-data-factory");
+    assert_eq!(factory_status.status, 200, "{}", factory_status.body);
+    assert!(
+        factory_status
+            .body
+            .contains("\"schema_version\":\"ml-data-factory-status-v1\"")
+    );
+    assert!(factory_status.body.contains("\"replay_packs\":1"));
+    assert!(factory_status.body.contains("\"incomplete_points\":1"));
+    assert!(factory_status.body.contains("\"orders_permitted\":false"));
+    let materialization = reloaded.route_with_body("POST", "/v1/ml-data-factory/materialize", "");
+    assert_eq!(materialization.status, 201, "{}", materialization.body);
+    assert!(
+        materialization
+            .body
+            .contains("\"schema_version\":\"ml-data-materialization-v1\"")
+    );
+    assert!(materialization.body.contains("\"feature_rows\":0"));
+    assert!(
+        materialization
+            .body
+            .contains("\"future_labels_physically_separate\":true")
+    );
     let provider = reloaded.route("GET", "/v1/security-master?q=AAPL&limit=10");
     assert_eq!(provider.status, 200, "{}", provider.body);
     assert!(

@@ -119,6 +119,7 @@ class MlFrameworkTests(unittest.TestCase):
         for relative in (
             "ml/schemas/dataset-manifest.schema.json",
             "ml/schemas/model-card.schema.json",
+            "ml/schemas/data-materialization.schema.json",
         ):
             schema = json.loads((ROOT / relative).read_text(encoding="utf-8"))
             self.assertEqual(schema["additionalProperties"], False)

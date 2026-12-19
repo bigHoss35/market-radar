@@ -248,6 +248,13 @@ prediction, profit estimate, or recommendation.
 - **CQ-ML-012:** Which bounded candidates and walk-forward folds were evaluated,
   which candidate was selected, and do automatic promotion and
   prediction-to-action authority remain false?
+- **CQ-ML-013:** Which sealed external replay packs, as-of identity resolutions,
+  quality exclusions, configuration, and code fingerprints produced a private
+  feature partition?
+- **CQ-ML-014:** Which feature rows have labels that matured later, where are
+  those labels stored separately, and which rows remain pending?
+- **CQ-ML-015:** Which symbols were excluded because identity was unresolved,
+  ambiguous, or not yet known at the observation's knowledge-time cutoff?
 
 ## Truth-surface projections and data products
 
@@ -444,6 +451,7 @@ questions against `ontology/examples/fictional-demo.trig`:
 | `field-fusion-lineage.rq` | CQ-FUSE-001 through CQ-FUSE-005 |
 | `prediction-lineage.rq` | CQ-ML-004 through CQ-ML-009 |
 | `ml-model-governance.rq` | CQ-ML-010 through CQ-ML-012 |
+| `external-training-data-governance.rq` | CQ-ML-013 through CQ-ML-015 |
 | `simulation-reproducibility.rq` | CQ-TIME-001, CQ-TIME-005, CQ-ST-008 |
 | `change-capture-lineage.rq` | CQ-CDC-001 through CQ-CDC-005 |
 | `security-master-identity.rq` | CQ-ID-001 through CQ-ID-003, CQ-ID-008 |

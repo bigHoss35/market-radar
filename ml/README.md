@@ -25,6 +25,32 @@ The committed teaching run is in `baselines/fictional-intraday-v1/`. Its error
 and direction metrics are pipeline diagnostics on synthetic data, not evidence
 of real-market performance, expected profit or a recommendation.
 
+## Private external training-data factory
+
+The installed local UI can now inspect and materialize sealed Alpaca
+market-data replay without reading the live socket. The Rust factory is governed
+by `config/v2-ml-data-factory.conf` and:
+
+- scans every verified provider-level external replay partition while excluding
+  duplicate per-entity copies;
+- reconstructs market points in server knowledge-time order;
+- resolves Company → Security → Listing identity only from security-master
+  snapshots known at that exact cutoff;
+- excludes unresolved, ambiguous, future-known, incomplete, crossed, and
+  over-wide evidence rather than filling it with invented values;
+- creates point-in-time features after a listing reaches the configured history
+  floor;
+- stores features by UTC knowledge date/security/feature-set/label version and
+  stores later-maturing labels in separate maturity-date partitions;
+- losslessly compresses both products with `mrlzss-v1` and fingerprints inputs,
+  rows, configuration, identity policy, artifacts, and the manifest.
+
+These external artifacts stay under ignored local archives with
+`private-local-only` redistribution scope. A successful materialization does
+not start training, promote a model, recommend an action, or route an order.
+The Prediction Lab exposes readiness and exclusions behind its fifth drill-down
+and provides the only launch step needed by the owner.
+
 ## Model scope
 
 The initial scope is pooled: one model can learn shared behavior while security
@@ -36,10 +62,10 @@ considered.
 
 ## Safety boundary
 
-The ML configuration forbids broker routing, prediction-to-action conversion,
-automatic promotion and dedicated security models. Predictions are stored as
-experimental, unverified derived claims. No margin, shorting, options, paper
-orders or live orders exist in this subsystem.
+The ML configurations forbid broker routing, prediction-to-action conversion,
+automatic training or promotion, and dedicated security models. Predictions
+are stored as experimental, unverified derived claims. No margin, shorting,
+options, paper orders or live orders exist in this subsystem.
 
 ## Reproduce and verify
 

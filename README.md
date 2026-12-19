@@ -261,6 +261,18 @@ broker routing are explicitly false; this framework cannot submit either paper
 or live orders. See [the ML framework guide](ml/README.md) and
 `audits/policies/ml-controls.md`.
 
+The same panel now has a private **sealed external observations** drill-down.
+Its Rust training-data factory reads verified external replay packs only after
+they are sealed, reconstructs points in knowledge-time order, and resolves each
+symbol against only the security-master snapshots already known at that point.
+Unresolved, ambiguous, future-known, incomplete, crossed, and over-wide records
+remain counted but excluded. Once a listing has enough complete history, the
+factory writes losslessly compressed feature partitions by UTC knowledge date,
+security, feature-set version and label-definition version; labels are written
+separately by maturity date. Every product carries input, dataset, config,
+identity-policy, content and storage fingerprints. The artifacts remain ignored
+private-local data. Building them does not train, promote or execute anything.
+
 Validation:
 
 ```sh

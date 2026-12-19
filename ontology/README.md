@@ -26,7 +26,8 @@ trade. The current operational model contains paper execution only.
   replay products with target encoding, compression, and UTC partition profiles.
 - `market-radar-machine-learning.ttl` — point-in-time feature/label rows,
   chronological splits, pooled and gated model scopes, bounded walk-forward
-  autotuning, model cards, and prediction-to-action isolation.
+  autotuning, sealed external replay materialization, separately partitioned
+  matured labels, model cards, and prediction-to-action isolation.
 - `market-radar-paper-simulation.ttl` — broker-isolated fake-cash accounts,
   automatic strategy proposals, risk decisions, modeled fills, portfolios, and
   end-of-day evaluations.

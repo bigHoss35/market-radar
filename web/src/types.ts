@@ -765,6 +765,105 @@ export interface MlMetrics {
   directional_accuracy_percent: number;
 }
 
+export interface MlDataFactoryStatus {
+  schema_version: "ml-data-factory-status-v1";
+  editable: boolean;
+  status:
+    | "waiting-for-sealed-replay"
+    | "quality-or-identity-review-required"
+    | "collecting"
+    | "training-data-ready";
+  reason: string;
+  counts: {
+    replay_packs: number;
+    input_events: number;
+    unique_events: number;
+    symbols: number;
+    reconstructed_points: number;
+    complete_points: number;
+    incomplete_points: number;
+    crossed_or_wide_points: number;
+    resolved_points: number;
+    ambiguous_points: number;
+    unresolved_points: number;
+    not_known_at_cutoff_points: number;
+    eligible_listings: number;
+    feature_rows: number;
+    matured_labels: number;
+    pending_labels: number;
+  };
+  time_range: {
+    knowledge_start_utc: string | null;
+    knowledge_end_utc: string | null;
+  };
+  lineage: {
+    input_fingerprint: string;
+    configuration_fingerprint: string;
+    identity_policy_fingerprint: string;
+  };
+  storage: {
+    source: "sealed-external-replay";
+    partitioning: string[];
+    compression: "mrlzss-v1";
+    redistribution_scope: "private-local-only";
+  };
+  automatic_model_training_permitted: false;
+  prediction_to_action_permitted: false;
+  broker_routing_permitted: false;
+  orders_permitted: false;
+}
+
+export interface MlDataMaterialization {
+  schema_version: "ml-data-materialization-v1";
+  materialization_id: string;
+  status: MlDataFactoryStatus["status"];
+  fictional: false;
+  provider_id: "alpaca-market-data";
+  feature_set_version: string;
+  label_definition_version: string;
+  generated_from_data_at_utc: string | null;
+  counts: {
+    source_packs: number;
+    source_events: number;
+    resolved_points: number;
+    eligible_listings: number;
+    feature_rows: number;
+    matured_labels: number;
+    pending_labels: number;
+  };
+  quality: {
+    status: "pass" | "review-required";
+    reason: string;
+    incomplete_points: number;
+    crossed_or_wide_points: number;
+    ambiguous_points: number;
+    unresolved_points: number;
+    not_known_at_cutoff_points: number;
+  };
+  lineage: {
+    source_pack_fingerprints: string[];
+    input_fingerprint: string;
+    dataset_fingerprint: string;
+    configuration_fingerprint: string;
+    identity_policy_fingerprint: string;
+  };
+  storage: {
+    compression: "mrlzss-v1";
+    redistribution_scope: "private-local-only";
+    feature_artifacts: Array<{ path: string; record_count: number }>;
+    label_artifacts: Array<{ path: string; record_count: number }>;
+  };
+  controls: {
+    sealed_replay_only: true;
+    knowledge_time_identity_resolution: true;
+    future_labels_physically_separate: true;
+    automatic_model_training_permitted: false;
+    prediction_to_action_permitted: false;
+    broker_routing_permitted: false;
+    orders_permitted: false;
+  };
+}
+
 export interface MlLabReport {
   schema_version: "ml-lab-report-v1";
   fictional: true;

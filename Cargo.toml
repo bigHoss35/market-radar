@@ -8,6 +8,7 @@ members = [
     "crates/domain",
     "crates/fusion",
     "crates/intake",
+    "crates/ml",
     "crates/ontology",
     "crates/replay",
     "crates/secrets",

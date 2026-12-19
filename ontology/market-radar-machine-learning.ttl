@@ -14,8 +14,8 @@
     dcterms:title "Market Radar machine-learning research ontology"@en ;
     dcterms:description "Point-in-time feature and label products, chronological evaluation, bounded autotuning, model scope, cards, predictions, and promotion isolation. Model output is no recommendation and has no action authority."@en ;
     dcterms:issued "2026-12-19"^^xsd:date ;
-    owl:versionInfo "0.1.0-conceptual" ;
-    owl:versionIRI <https://example.org/market-radar/machine-learning/0.1.0> ;
+    owl:versionInfo "0.2.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/machine-learning/0.2.0> ;
     owl:imports
         <https://example.org/market-radar/core>,
         <https://example.org/market-radar/data-products>,
@@ -112,6 +112,111 @@ ml:holdoutUsedForTuning a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:domain ml:ChronologicalSplit ;
     rdfs:range xsd:boolean ;
     rdfs:label "holdout used for tuning"@en .
+
+#################################################################
+# Sealed external replay materialization
+#################################################################
+
+ml:ExternalTrainingDataMaterialization a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity ;
+    rdfs:label "external training-data materialization"@en ;
+    skos:definition "A private computation that reads sealed source observations and emits knowledge-time feature rows plus physically separate labels without training a model."@en .
+
+ml:ExternalFeatureRow a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact, mr:FingerprintedArtifact ;
+    rdfs:label "external point-in-time feature row"@en .
+
+ml:MaturedLabelRecord a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact, mr:FingerprintedArtifact ;
+    rdfs:label "matured external label record"@en .
+
+ml:FeaturePartition a owl:Class ;
+    rdfs:subClassOf mr:ArchivedArtifact, mr:FingerprintedArtifact ;
+    rdfs:label "compressed feature partition"@en .
+
+ml:LabelPartition a owl:Class ;
+    rdfs:subClassOf mr:ArchivedArtifact, mr:FingerprintedArtifact ;
+    rdfs:label "compressed label partition"@en .
+
+ml:materializedFeaturePartition a owl:ObjectProperty ;
+    rdfs:domain ml:ExternalTrainingDataMaterialization ;
+    rdfs:range ml:FeaturePartition ;
+    rdfs:label "materialized feature partition"@en .
+
+ml:materializedLabelPartition a owl:ObjectProperty ;
+    rdfs:domain ml:ExternalTrainingDataMaterialization ;
+    rdfs:range ml:LabelPartition ;
+    rdfs:label "materialized label partition"@en .
+
+ml:containsFeatureRow a owl:ObjectProperty ;
+    rdfs:domain ml:FeaturePartition ;
+    rdfs:range ml:ExternalFeatureRow ;
+    rdfs:label "contains feature row"@en .
+
+ml:containsMaturedLabel a owl:ObjectProperty ;
+    rdfs:domain ml:LabelPartition ;
+    rdfs:range ml:MaturedLabelRecord ;
+    rdfs:label "contains matured label"@en .
+
+ml:externalFeatureForListing a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ExternalFeatureRow ;
+    rdfs:range mr:Listing ;
+    rdfs:label "external feature for listing"@en .
+
+ml:labelForFeatureRow a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:MaturedLabelRecord ;
+    rdfs:range ml:ExternalFeatureRow ;
+    rdfs:label "label for feature row"@en .
+
+ml:externalFeatureAsOf a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ExternalFeatureRow ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "external feature as-of knowledge time"@en .
+
+ml:maturedLabelAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:MaturedLabelRecord ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "matured label at"@en .
+
+ml:identityResolutionFingerprint a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ExternalFeatureRow ;
+    rdfs:range xsd:string ;
+    rdfs:label "identity-resolution fingerprint"@en .
+
+ml:partitionForSecurity a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain [ a owl:Class ; owl:unionOf ( ml:FeaturePartition ml:LabelPartition ) ] ;
+    rdfs:range mr:Security ;
+    rdfs:label "partition for security"@en .
+
+ml:partitionKnowledgeDate a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:FeaturePartition ;
+    rdfs:range xsd:date ;
+    rdfs:label "partition knowledge date"@en .
+
+ml:partitionMaturityDate a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:LabelPartition ;
+    rdfs:range xsd:date ;
+    rdfs:label "partition maturity date"@en .
+
+ml:sealedReplayOnly a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ExternalTrainingDataMaterialization ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "sealed replay only"@en .
+
+ml:futureLabelsPhysicallySeparate a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ExternalTrainingDataMaterialization ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "future labels physically separate"@en .
+
+ml:privateRedistributionOnly a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ExternalTrainingDataMaterialization ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "private redistribution only"@en .
+
+ml:automaticModelTrainingPermitted a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:ExternalTrainingDataMaterialization ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "automatic model training permitted"@en .
 
 #################################################################
 # Model scope and security-specific gates

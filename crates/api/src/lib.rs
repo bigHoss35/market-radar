@@ -36,6 +36,7 @@ use market_radar_fusion::{FusedFieldProjection, FusionPolicy, fuse_parallel};
 use market_radar_intake::{
     CanonicalBatch, FixtureIntake, IngestionOutcome, IntakeLimits, IntakeRequest,
 };
+use market_radar_ml::{MlDataFactory, MlDataFactoryConfig};
 use market_radar_replay::{ReplayResult, StateMachine, replay_parallel};
 use market_radar_secrets::{AlpacaCredentialPair, ConnectorSecretConfig, MacOsKeychainVault};
 use market_radar_simulation::{
@@ -906,6 +907,7 @@ pub struct ApiState {
     fingerprints: Fingerprints,
     manifest_json: String,
     ml_lab_report_json: String,
+    ml_data_factory: MlDataFactory,
     archive: LocalArchive,
     config_registry: ConfigRegistry,
     projection_cache: Arc<RwLock<ProjectionCache>>,
@@ -1478,6 +1480,10 @@ impl ApiState {
         let config = SliceConfig::load(repo_root)?;
         let ml_lab_report_json = load_ml_lab_report(repo_root)?;
         let archive = LocalArchive::new(archive_root)?;
+        let ml_data_factory_config = MlDataFactoryConfig::parse(&fs::read_to_string(
+            repo_root.join("config/v2-ml-data-factory.conf"),
+        )?)?;
+        let ml_data_factory = MlDataFactory::new(archive.clone(), ml_data_factory_config);
         let config_registry = ConfigRegistry::new(archive.root().join("runtime/config-registry"))?;
         let events = archive.read_event_tape(&archive.find_unique("events.mrtape")?)?;
         let machine_baseline = fs::read_to_string(repo_root.join("config/v2-state-machine.conf"))?;
@@ -1625,6 +1631,7 @@ impl ApiState {
             fingerprints,
             manifest_json: fs::read_to_string(archive.find_unique("day-manifest.json")?)?,
             ml_lab_report_json,
+            ml_data_factory,
             archive,
             config_registry,
             projection_cache: Arc::new(RwLock::new(ProjectionCache::default())),
@@ -1798,6 +1805,12 @@ impl ApiState {
         }
         if path == "/v1/live-market/replay" {
             return self.route_live_market_replay(method, query);
+        }
+        if path == "/v1/ml-data-factory" {
+            return self.route_ml_data_factory(method);
+        }
+        if path == "/v1/ml-data-factory/materialize" {
+            return self.route_ml_data_factory_materialize(method);
         }
         if path == "/v1/ingestion" {
             if method != "GET" {
@@ -2392,6 +2405,59 @@ impl ApiState {
                 pack.content_sha256,
             ),
         )
+    }
+
+    fn route_ml_data_factory(&self, method: &str) -> HttpResponse {
+        if method != "GET" {
+            return HttpResponse::error(405, "GET is required for ML data factory status");
+        }
+        if !self.config_edits_enabled {
+            return HttpResponse::error(
+                403,
+                "external training data status is private until redistribution policy is approved",
+            );
+        }
+        let runtime = match self.security_master.read() {
+            Ok(value) => value,
+            Err(_) => {
+                return HttpResponse::error(500, "security-master runtime lock is poisoned");
+            }
+        };
+        match self
+            .ml_data_factory
+            .inspect(&runtime.snapshots, &self.identity_resolution_policy)
+        {
+            Ok(inspection) => HttpResponse::json(200, &inspection.to_json(true)),
+            Err(error) => HttpResponse::error(500, &error.0),
+        }
+    }
+
+    fn route_ml_data_factory_materialize(&self, method: &str) -> HttpResponse {
+        if method != "POST" {
+            return HttpResponse::error(405, "POST is required to materialize training data");
+        }
+        if !self.config_edits_enabled {
+            return HttpResponse::error(
+                403,
+                "external training data materialization is disabled on the public service",
+            );
+        }
+        let runtime = match self.security_master.read() {
+            Ok(value) => value,
+            Err(_) => {
+                return HttpResponse::error(500, "security-master runtime lock is poisoned");
+            }
+        };
+        match self
+            .ml_data_factory
+            .materialize(&runtime.snapshots, &self.identity_resolution_policy)
+        {
+            Ok(result) => HttpResponse::json(201, &result.to_json()),
+            Err(error) if error.0.contains("no sealed external replay") => {
+                HttpResponse::error(422, &error.0)
+            }
+            Err(error) => HttpResponse::error(500, &error.0),
+        }
     }
 
     fn route_intake(&self, method: &str, query: &str, body: &str) -> HttpResponse {

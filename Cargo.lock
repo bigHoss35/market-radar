@@ -13,6 +13,7 @@ dependencies = [
  "market-radar-domain",
  "market-radar-fusion",
  "market-radar-intake",
+ "market-radar-ml",
  "market-radar-replay",
  "market-radar-secrets",
  "market-radar-simulation",
@@ -69,6 +70,15 @@ dependencies = [
  "market-radar-archive",
  "market-radar-domain",
  "market-radar-ontology",
+]
+
+[[package]]
+name = "market-radar-ml"
+version = "0.1.0"
+dependencies = [
+ "market-radar-archive",
+ "market-radar-connectors",
+ "market-radar-domain",
 ]
 
 [[package]]

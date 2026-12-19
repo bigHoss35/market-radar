@@ -19,7 +19,7 @@
 <https://example.org/market-radar/shapes>
     a owl:Ontology ;
     rdfs:label "Market Radar SHACL Core shapes"@en ;
-    owl:versionInfo "0.5.0-conceptual" ;
+    owl:versionInfo "0.6.0-conceptual" ;
     owl:imports
         <https://example.org/market-radar/core>,
         <https://example.org/market-radar/security-master>,
@@ -2180,3 +2180,45 @@ mrs:PredictionRecordShape
     sh:property [ sh:path ml:predictedValue ; sh:datatype xsd:decimal ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path ml:predictionToActionPermitted ; sh:datatype xsd:boolean ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "Experimental predictions cannot authorize or route an action."@en ] ;
     sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:ExternalTrainingDataMaterializationShape
+    a sh:NodeShape ;
+    sh:targetClass ml:ExternalTrainingDataMaterialization ;
+    sh:property [ sh:path prov:used ; sh:class mr:ArchivedArtifact ; sh:minCount 1 ] ;
+    sh:property [ sh:path ml:sealedReplayOnly ; sh:datatype xsd:boolean ; sh:hasValue true ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:futureLabelsPhysicallySeparate ; sh:datatype xsd:boolean ; sh:hasValue true ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:privateRedistributionOnly ; sh:datatype xsd:boolean ; sh:hasValue true ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:automaticModelTrainingPermitted ; sh:datatype xsd:boolean ; sh:hasValue false ; sh:minCount 1 ; sh:maxCount 1 ; sh:message "External materialization cannot automatically start model training."@en ] ;
+    sh:property [ sh:path ml:materializedFeaturePartition ; sh:class ml:FeaturePartition ] ;
+    sh:property [ sh:path ml:materializedLabelPartition ; sh:class ml:LabelPartition ] .
+
+mrs:ExternalFeatureRowShape
+    a sh:NodeShape ;
+    sh:targetClass ml:ExternalFeatureRow ;
+    sh:property [ sh:path ml:externalFeatureForListing ; sh:class mr:Listing ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:externalFeatureAsOf ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:identityResolutionFingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path prov:wasDerivedFrom ; sh:minCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:MaturedLabelRecordShape
+    a sh:NodeShape ;
+    sh:targetClass ml:MaturedLabelRecord ;
+    sh:property [ sh:path ml:labelForFeatureRow ; sh:class ml:ExternalFeatureRow ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:maturedLabelAt ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path prov:wasDerivedFrom ; sh:minCount 1 ] ;
+    sh:property [ sh:path mr:fingerprint ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:FeaturePartitionShape
+    a sh:NodeShape ;
+    sh:targetClass ml:FeaturePartition ;
+    sh:property [ sh:path ml:partitionForSecurity ; sh:class mr:Security ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:partitionKnowledgeDate ; sh:datatype xsd:date ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:containsFeatureRow ; sh:class ml:ExternalFeatureRow ; sh:minCount 1 ] .
+
+mrs:LabelPartitionShape
+    a sh:NodeShape ;
+    sh:targetClass ml:LabelPartition ;
+    sh:property [ sh:path ml:partitionForSecurity ; sh:class mr:Security ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:partitionMaturityDate ; sh:datatype xsd:date ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path ml:containsMaturedLabel ; sh:class ml:MaturedLabelRecord ; sh:minCount 1 ] .

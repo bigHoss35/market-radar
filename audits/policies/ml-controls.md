@@ -18,3 +18,7 @@ profitability, or suitability for trading.
 | MR-ML-010 | Model, dataset, code, configuration, feature, and label definitions are fingerprinted | manifests and model card |
 | MR-ML-011 | Fictional baselines are visibly labeled and cannot be presented as expected performance | UI and browser tests |
 | MR-ML-012 | Broker routing, margin, shorting, options, and live execution remain outside the ML plane | configuration and repository contracts |
+| MR-ML-013 | External training inputs come only from verified sealed replay packs and remain private-local under redistribution controls | materialization manifest and archive tests |
+| MR-ML-014 | Symbol identity is resolved using only security-master snapshots known at each feature cutoff; unresolved, ambiguous, and future-known identities are excluded | factory status, identity lineage, and anti-leakage tests |
+| MR-ML-015 | External feature rows and later-maturing labels are compressed into separate UTC-date/security/version partitions | feature/label artifact paths and materialization tests |
+| MR-ML-016 | Materialization is reproducible and cannot automatically train, promote, recommend, or route an order | deterministic manifest fingerprint, config, API, and UI tests |

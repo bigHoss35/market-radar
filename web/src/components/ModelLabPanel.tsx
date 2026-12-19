@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
-import { loadMlLab } from "../api";
+import { loadMlDataFactory, loadMlLab, materializeMlData } from "../api";
 import { compactFingerprint, formatUtcTime } from "../format";
-import type { DemoBundle, MlLabReport } from "../types";
+import type {
+  DemoBundle,
+  MlDataFactoryStatus,
+  MlDataMaterialization,
+  MlLabReport
+} from "../types";
 
 export function ModelLabPanel({
   mode,
@@ -11,7 +16,11 @@ export function ModelLabPanel({
   onClose: () => void;
 }) {
   const [report, setReport] = useState<MlLabReport | null>(null);
+  const [factory, setFactory] = useState<MlDataFactoryStatus | null>(null);
+  const [materialization, setMaterialization] = useState<MlDataMaterialization | null>(null);
+  const [materializing, setMaterializing] = useState(false);
   const [error, setError] = useState("");
+  const [factoryError, setFactoryError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -22,8 +31,35 @@ export function ModelLabPanel({
           setError(caught instanceof Error ? caught.message : "The prediction lab is unavailable.");
         }
       });
+    void loadMlDataFactory(mode, controller.signal)
+      .then(setFactory)
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted) {
+          setFactoryError(
+            caught instanceof Error
+              ? caught.message
+              : "The private training-data factory is unavailable."
+          );
+        }
+      });
     return () => controller.abort();
   }, [mode]);
+
+  async function buildTrainingProduct() {
+    setMaterializing(true);
+    setFactoryError("");
+    try {
+      const result = await materializeMlData(mode);
+      setMaterialization(result);
+      setFactory(await loadMlDataFactory(mode));
+    } catch (caught: unknown) {
+      setFactoryError(
+        caught instanceof Error ? caught.message : "The training product could not be built."
+      );
+    } finally {
+      setMaterializing(false);
+    }
+  }
 
   return (
     <div className="dialog-backdrop" role="presentation">
@@ -46,7 +82,16 @@ export function ModelLabPanel({
 
         {!report && !error && <p className="flow-loading">Opening the fingerprinted model report…</p>}
         {error && <p className="notice notice-error" role="alert">{error}</p>}
-        {report && <ModelLabContent report={report} />}
+        {report && (
+          <ModelLabContent
+            report={report}
+            factory={factory}
+            factoryError={factoryError}
+            materialization={materialization}
+            materializing={materializing}
+            onMaterialize={() => void buildTrainingProduct()}
+          />
+        )}
 
         <div className="settings-actions">
           <button className="button button-primary" type="button" onClick={onClose}>Done</button>
@@ -56,7 +101,21 @@ export function ModelLabPanel({
   );
 }
 
-function ModelLabContent({ report }: { report: MlLabReport }) {
+function ModelLabContent({
+  report,
+  factory,
+  factoryError,
+  materialization,
+  materializing,
+  onMaterialize
+}: {
+  report: MlLabReport;
+  factory: MlDataFactoryStatus | null;
+  factoryError: string;
+  materialization: MlDataMaterialization | null;
+  materializing: boolean;
+  onMaterialize: () => void;
+}) {
   const holdout = report.model_card.evaluation.holdout;
   const baseline = report.model_card.evaluation.zero_change_holdout_baseline;
   const sample = report.sample_predictions[0];
@@ -163,13 +222,84 @@ function ModelLabContent({ report }: { report: MlLabReport }) {
             ) : <p>No sample prediction is available.</p>}
           </div>
         </details>
+
+        <details>
+          <summary><span>05</span><div><strong>Build from sealed external observations</strong><small>Private, compressed features and later-maturing labels.</small></div><b aria-hidden="true">+</b></summary>
+          <div className="model-detail-body model-factory-body">
+            {!factory && !factoryError && <p>Inspecting the sealed external replay…</p>}
+            {factoryError && <p className="notice notice-error" role="alert">{factoryError}</p>}
+            {factory && (
+              <>
+                <div className={`model-factory-state model-factory-state-${factory.status}`}>
+                  <span aria-hidden="true">{factory.status === "training-data-ready" ? "✓" : "○"}</span>
+                  <div>
+                    <strong>{friendlyFactoryStatus(factory.status)}</strong>
+                    <p>{factory.reason}</p>
+                  </div>
+                </div>
+                <div className="model-lab-summary model-factory-summary" aria-label="External training data readiness">
+                  <div><span>Sealed points</span><strong>{factory.counts.reconstructed_points}</strong></div>
+                  <div><span>Identity-safe</span><strong>{factory.counts.resolved_points}</strong></div>
+                  <div><span>Feature rows</span><strong>{factory.counts.feature_rows}</strong></div>
+                  <div><span>Mature labels</span><strong>{factory.counts.matured_labels}</strong></div>
+                </div>
+                <p>
+                  Only sealed replay is read. Identity is resolved as it was known at each point;
+                  unresolved evidence stays excluded. Features partition by UTC knowledge date and
+                  security, while labels live in separate maturity-date partitions.
+                </p>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  disabled={!factory.editable || materializing || factory.counts.replay_packs === 0}
+                  onClick={onMaterialize}
+                >
+                  {materializing ? "Building private data product…" : "Build latest private data product"}
+                </button>
+                {!factory.editable && (
+                  <p className="plain-note">Open the installed local service to use private external observations.</p>
+                )}
+                {materialization && (
+                  <div className="model-factory-result" role="status">
+                    <strong>Latest sealed data product is reproducible</strong>
+                    <p>
+                      {materialization.counts.feature_rows} features and {materialization.counts.matured_labels} matured labels were recorded. Quality is {materialization.quality.status.replace("-", " ")}.
+                    </p>
+                    <code>{compactFingerprint(materialization.materialization_id)}</code>
+                  </div>
+                )}
+                <details className="model-nested-details">
+                  <summary>Why rows were held back</summary>
+                  <dl className="detail-list">
+                    <div><dt>Not known to identity model yet</dt><dd>{factory.counts.not_known_at_cutoff_points}</dd></div>
+                    <div><dt>Unresolved</dt><dd>{factory.counts.unresolved_points}</dd></div>
+                    <div><dt>Ambiguous</dt><dd>{factory.counts.ambiguous_points}</dd></div>
+                    <div><dt>Incomplete quote or trade</dt><dd>{factory.counts.incomplete_points}</dd></div>
+                    <div><dt>Crossed or too wide</dt><dd>{factory.counts.crossed_or_wide_points}</dd></div>
+                    <div><dt>Input</dt><dd><code>{compactFingerprint(factory.lineage.input_fingerprint)}</code></dd></div>
+                  </dl>
+                </details>
+              </>
+            )}
+          </div>
+        </details>
       </div>
 
       <p className="plain-note model-lab-note">
-        Fictional teaching data only. This model is not a recommendation, cannot promote itself, and has no path to paper or live orders.
+        The displayed model result remains fictional and cannot promote itself. External observations stay a separate private training-data product that cannot reach paper or live orders.
       </p>
     </div>
   );
+}
+
+function friendlyFactoryStatus(value: MlDataFactoryStatus["status"]): string {
+  const labels: Record<MlDataFactoryStatus["status"], string> = {
+    "waiting-for-sealed-replay": "Waiting for a sealed replay",
+    "quality-or-identity-review-required": "Evidence needs review",
+    collecting: "Collecting enough point-in-time history",
+    "training-data-ready": "Training data is ready for evaluation"
+  };
+  return labels[value];
 }
 
 function friendlyFeature(value: string): string {

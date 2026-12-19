@@ -2379,4 +2379,67 @@ ex:machine-learning {
         ml:predictedValue 4.0 ;
         ml:predictionToActionPermitted false ;
         mr:fingerprint "sha256:6969696969696969696969696969696969696969696969696969696969696969" .
+
+    # This is a fictional teaching analogue of the private external-data
+    # materializer. It demonstrates the ontology and shapes without committing
+    # or redistributing any provider observation.
+    ex:FictionalSealedReplayArtifact
+        a mr:ArchivedArtifact ;
+        mr:storageUri "https://archives.example.invalid/replay/fictional-sealed.mrlz"^^xsd:anyURI ;
+        mr:mediaType "application/vnd.market-radar.event-tape-v1+mrlzss" ;
+        mr:byteLength 4096 ;
+        mr:fingerprint "sha256:7676767676767676767676767676767676767676767676767676767676767676" ;
+        mr:isFictional true .
+
+    ex:FictionalExternalFeatureRow
+        a ml:ExternalFeatureRow ;
+        ml:externalFeatureForListing ex:FictionalListing ;
+        ml:externalFeatureAsOf "2026-12-16T14:32:30Z"^^xsd:dateTimeStamp ;
+        ml:identityResolutionFingerprint "sha256:7070707070707070707070707070707070707070707070707070707070707070" ;
+        prov:wasDerivedFrom ex:FictionalSealedReplayArtifact ;
+        mr:fingerprint "sha256:7171717171717171717171717171717171717171717171717171717171717171" ;
+        mr:isFictional true .
+
+    ex:FictionalMaturedLabel
+        a ml:MaturedLabelRecord ;
+        ml:labelForFeatureRow ex:FictionalExternalFeatureRow ;
+        ml:maturedLabelAt "2026-12-16T14:37:30Z"^^xsd:dateTimeStamp ;
+        prov:wasDerivedFrom ex:FictionalSealedReplayArtifact ;
+        mr:fingerprint "sha256:7272727272727272727272727272727272727272727272727272727272727272" ;
+        mr:isFictional true .
+
+    ex:FictionalFeaturePartition
+        a ml:FeaturePartition ;
+        ml:partitionForSecurity ex:FictionalSecurity ;
+        ml:partitionKnowledgeDate "2026-12-16"^^xsd:date ;
+        ml:containsFeatureRow ex:FictionalExternalFeatureRow ;
+        mr:storageUri "https://archives.example.invalid/ml/features-fictional.mrlz"^^xsd:anyURI ;
+        mr:mediaType "application/x-ndjson+mrlzss" ;
+        mr:byteLength 2048 ;
+        mr:fingerprint "sha256:7373737373737373737373737373737373737373737373737373737373737373" ;
+        mr:isFictional true .
+
+    ex:FictionalLabelPartition
+        a ml:LabelPartition ;
+        ml:partitionForSecurity ex:FictionalSecurity ;
+        ml:partitionMaturityDate "2026-12-16"^^xsd:date ;
+        ml:containsMaturedLabel ex:FictionalMaturedLabel ;
+        mr:storageUri "https://archives.example.invalid/ml/labels-fictional.mrlz"^^xsd:anyURI ;
+        mr:mediaType "application/x-ndjson+mrlzss" ;
+        mr:byteLength 1024 ;
+        mr:fingerprint "sha256:7474747474747474747474747474747474747474747474747474747474747474" ;
+        mr:isFictional true .
+
+    ex:FictionalExternalMaterialization
+        a ml:ExternalTrainingDataMaterialization ;
+        prov:used ex:FictionalSealedReplayArtifact ;
+        prov:generated ex:FictionalFeaturePartition, ex:FictionalLabelPartition ;
+        ml:materializedFeaturePartition ex:FictionalFeaturePartition ;
+        ml:materializedLabelPartition ex:FictionalLabelPartition ;
+        ml:sealedReplayOnly true ;
+        ml:futureLabelsPhysicallySeparate true ;
+        ml:privateRedistributionOnly true ;
+        ml:automaticModelTrainingPermitted false ;
+        mr:fingerprint "sha256:7575757575757575757575757575757575757575757575757575757575757575" ;
+        mr:isFictional true .
 }

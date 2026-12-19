@@ -28,6 +28,21 @@ pub struct ReplayPack {
     pub events: Vec<CanonicalEvent>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompressedArtifact {
+    pub object: StoredObject,
+    pub uncompressed_byte_length: u64,
+    pub content_sha256: String,
+}
+
+impl CompressedArtifact {
+    #[must_use]
+    pub fn saved_bytes(&self) -> u64 {
+        self.uncompressed_byte_length
+            .saturating_sub(self.object.byte_length)
+    }
+}
+
 impl ReplayPack {
     #[must_use]
     pub fn saved_bytes(&self) -> u64 {
@@ -716,6 +731,47 @@ impl LocalArchive {
         self.write_replay_pack_at(root, knowledge_date, events)
     }
 
+    /// Store a bounded, immutable JSONL data product with the same reviewed
+    /// lossless codec used by replay. Callers supply a fully partitioned
+    /// logical key so storage layout remains a domain concern, not a local
+    /// filesystem concern.
+    pub fn write_compressed_jsonl(
+        &self,
+        relative_path: &Path,
+        bytes: &[u8],
+        record_count: usize,
+    ) -> Result<CompressedArtifact, DomainError> {
+        if bytes.is_empty() || record_count == 0 {
+            return Err(DomainError(
+                "compressed JSONL artifacts require non-empty rows".to_owned(),
+            ));
+        }
+        if bytes.len() > MAX_REPLAY_PACK_BYTES {
+            return Err(DomainError(
+                "compressed JSONL artifact exceeds the 64 MiB limit".to_owned(),
+            ));
+        }
+        if relative_path.extension().and_then(|value| value.to_str()) != Some("mrlz") {
+            return Err(DomainError(
+                "compressed JSONL artifact keys must end in .mrlz".to_owned(),
+            ));
+        }
+        let content_sha256 = sha256_hex(bytes);
+        let packed = lzss_compress(bytes)?;
+        let object = self.write_bytes(
+            relative_path,
+            &packed,
+            "application/x-ndjson+mrlzss",
+            record_count,
+        )?;
+        self.write_sidecar_hash(&object)?;
+        Ok(CompressedArtifact {
+            object,
+            uncompressed_byte_length: bytes.len() as u64,
+            content_sha256,
+        })
+    }
+
     fn write_replay_pack_at(
         &self,
         root: PathBuf,
@@ -806,6 +862,61 @@ impl LocalArchive {
             safe_segment(data_type)?
         ));
         self.read_latest_replay_pack_at(root, false)
+    }
+
+    /// Read every verified provider-level external replay partition. Entity
+    /// projections are deliberately excluded so repeated copies cannot enter a
+    /// training materialization. Content-identical packs collapse by digest.
+    pub fn read_all_external_replay_packs(
+        &self,
+        provider_id: &str,
+    ) -> Result<Vec<ReplayPack>, DomainError> {
+        let root = self.root.join(format!(
+            "warm/replay-external/provider={}",
+            safe_segment(provider_id)?
+        ));
+        if !root.exists() {
+            return Ok(Vec::new());
+        }
+        let mut paths = Vec::new();
+        collect_extension_files(&root, "mrlz", &mut paths)?;
+        paths.sort();
+        let mut by_content = BTreeMap::<String, ReplayPack>::new();
+        for path in paths {
+            if path.components().any(|component| {
+                matches!(component, Component::Normal(value) if value.to_string_lossy().starts_with("entity="))
+            }) {
+                continue;
+            }
+            self.verify_sidecar(&path)?;
+            let packed = fs::read(&path)?;
+            let tape = lzss_decompress(&packed)?;
+            let events = decode_event_tape(&tape)?;
+            let relative_path = path
+                .strip_prefix(&self.root)
+                .map_err(|error| {
+                    DomainError(format!("external replay path escaped archive: {error}"))
+                })?
+                .to_path_buf();
+            let content_sha256 = sha256_hex(&tape);
+            by_content
+                .entry(content_sha256.clone())
+                .or_insert(ReplayPack {
+                    object: StoredObject {
+                        relative_path,
+                        media_type: "application/vnd.market-radar.event-tape-v1+mrlzss".to_owned(),
+                        byte_length: packed.len() as u64,
+                        sha256: sha256_hex(&packed),
+                        record_count: events.len(),
+                    },
+                    uncompressed_byte_length: tape.len() as u64,
+                    content_sha256,
+                    events,
+                });
+        }
+        let mut packs = by_content.into_values().collect::<Vec<_>>();
+        packs.sort_by(|left, right| left.object.relative_path.cmp(&right.object.relative_path));
+        Ok(packs)
     }
 
     pub fn latest_external_entity_replay_content_fingerprint(

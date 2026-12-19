@@ -25,6 +25,8 @@ import type {
   MarketDashboardSnapshot,
   MarketReplayResponse,
   MarketSessionRecorderHealth,
+  MlDataFactoryStatus,
+  MlDataMaterialization,
   MlLabReport,
   PaperLabResponse,
   RuntimeConfigResponse,
@@ -308,6 +310,66 @@ export async function loadMlLab(
 ): Promise<MlLabReport> {
   if (forceDemo || mode === "snapshot") return fictionalMlLab();
   return fetchJson<MlLabReport>("/v1/ml-lab", { signal });
+}
+
+export async function loadMlDataFactory(
+  mode: DemoBundle["mode"],
+  signal?: AbortSignal
+): Promise<MlDataFactoryStatus> {
+  if (forceDemo || mode === "snapshot") {
+    return {
+      schema_version: "ml-data-factory-status-v1",
+      editable: false,
+      status: "waiting-for-sealed-replay",
+      reason: "The browser preview has no private external replay. The installed local service evaluates sealed observations here.",
+      counts: {
+        replay_packs: 0,
+        input_events: 0,
+        unique_events: 0,
+        symbols: 0,
+        reconstructed_points: 0,
+        complete_points: 0,
+        incomplete_points: 0,
+        crossed_or_wide_points: 0,
+        resolved_points: 0,
+        ambiguous_points: 0,
+        unresolved_points: 0,
+        not_known_at_cutoff_points: 0,
+        eligible_listings: 0,
+        feature_rows: 0,
+        matured_labels: 0,
+        pending_labels: 0
+      },
+      time_range: { knowledge_start_utc: null, knowledge_end_utc: null },
+      lineage: {
+        input_fingerprint: "sha256:" + "0".repeat(64),
+        configuration_fingerprint: "sha256:" + "1".repeat(64),
+        identity_policy_fingerprint: "sha256:" + "2".repeat(64)
+      },
+      storage: {
+        source: "sealed-external-replay",
+        partitioning: ["knowledge-date", "security", "feature-set", "label-definition"],
+        compression: "mrlzss-v1",
+        redistribution_scope: "private-local-only"
+      },
+      automatic_model_training_permitted: false,
+      prediction_to_action_permitted: false,
+      broker_routing_permitted: false,
+      orders_permitted: false
+    };
+  }
+  return fetchJson<MlDataFactoryStatus>("/v1/ml-data-factory", { signal });
+}
+
+export async function materializeMlData(
+  mode: DemoBundle["mode"]
+): Promise<MlDataMaterialization> {
+  if (forceDemo || mode === "snapshot") {
+    throw new Error("Private external data is unavailable in browser preview mode.");
+  }
+  return fetchJson<MlDataMaterialization>("/v1/ml-data-factory/materialize", {
+    method: "POST"
+  });
 }
 
 export async function loadSecurityMaster(

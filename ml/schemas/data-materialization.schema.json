@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/market-radar/schemas/ml-data-materialization-v1.json",
+  "title": "Market Radar private external training-data materialization",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "materialization_id",
+    "status",
+    "fictional",
+    "provider_id",
+    "feature_set_version",
+    "label_definition_version",
+    "generated_from_data_at_utc",
+    "counts",
+    "quality",
+    "lineage",
+    "storage",
+    "controls"
+  ],
+  "properties": {
+    "schema_version": {"const": "ml-data-materialization-v1"},
+    "materialization_id": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "status": {"enum": ["quality-or-identity-review-required", "collecting", "training-data-ready"]},
+    "fictional": {"const": false},
+    "provider_id": {"const": "alpaca-market-data"},
+    "feature_set_version": {"type": "string", "minLength": 1},
+    "label_definition_version": {"type": "string", "minLength": 1},
+    "generated_from_data_at_utc": {"type": ["string", "null"], "format": "date-time"},
+    "counts": {
+      "type": "object",
+      "required": ["source_packs", "source_events", "resolved_points", "eligible_listings", "feature_rows", "matured_labels", "pending_labels"],
+      "properties": {
+        "source_packs": {"type": "integer", "minimum": 1},
+        "source_events": {"type": "integer", "minimum": 1},
+        "resolved_points": {"type": "integer", "minimum": 0},
+        "eligible_listings": {"type": "integer", "minimum": 0},
+        "feature_rows": {"type": "integer", "minimum": 0},
+        "matured_labels": {"type": "integer", "minimum": 0},
+        "pending_labels": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "quality": {"type": "object"},
+    "lineage": {"type": "object"},
+    "storage": {"type": "object"},
+    "controls": {
+      "type": "object",
+      "required": ["sealed_replay_only", "knowledge_time_identity_resolution", "future_labels_physically_separate", "automatic_model_training_permitted", "prediction_to_action_permitted", "broker_routing_permitted", "orders_permitted"],
+      "properties": {
+        "sealed_replay_only": {"const": true},
+        "knowledge_time_identity_resolution": {"const": true},
+        "future_labels_physically_separate": {"const": true},
+        "automatic_model_training_permitted": {"const": false},
+        "prediction_to_action_permitted": {"const": false},
+        "broker_routing_permitted": {"const": false},
+        "orders_permitted": {"const": false}
+      },
+      "additionalProperties": false
+    }
+  }
+}

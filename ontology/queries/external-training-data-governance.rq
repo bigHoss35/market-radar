@@ -1,0 +1,19 @@
+PREFIX ml: <https://example.org/market-radar/machine-learning#>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+# Which private external materializations kept source replay, features, and
+# later-maturing labels separate while preserving their fingerprints?
+SELECT ?run ?source ?featurePartition ?labelPartition ?fingerprint
+WHERE {
+  ?run a ml:ExternalTrainingDataMaterialization ;
+       prov:used ?source ;
+       ml:sealedReplayOnly true ;
+       ml:futureLabelsPhysicallySeparate true ;
+       ml:privateRedistributionOnly true ;
+       ml:automaticModelTrainingPermitted false .
+  OPTIONAL { ?run ml:materializedFeaturePartition ?featurePartition . }
+  OPTIONAL { ?run ml:materializedLabelPartition ?labelPartition . }
+  OPTIONAL { ?run mr:fingerprint ?fingerprint . }
+}
+ORDER BY ?run ?featurePartition ?labelPartition

@@ -108,6 +108,12 @@ Official references:
 4. Classify catalyst, severity, direction uncertainty, source authority and dilution/financing risk.
 5. Join market activity as corroboration, not proof that a headline caused the move. Preserve reported quote/trade timestamps and feed.
 6. Score investigation priority, separately from estimated alpha. Missing data remains unknown, not zero. **Implemented:** claims are stored separately with scoring-config fingerprints and supporting observation IDs.
-7. Replay by first-seen time. **Foundation implemented:** the local API and Decision journal enforce an as-of cutoff for first-seen observations, fetch receipts and computed claims. The first fictional ML baseline now builds knowledge-time feature rows, separately matured future labels, purged chronological splits, bounded walk-forward tuning and a sealed holdout comparison with zero change. Next, materialize the same contract from approved external replay and evaluate with delisted names, splits, transaction costs, liquidity, delays and rejected/cancelled orders. Never label later press coverage as information that was knowable earlier.
+7. Replay by first-seen time. **Foundation implemented:** the local API and Decision journal enforce an as-of cutoff for first-seen observations, fetch receipts and computed claims. The first fictional ML baseline now builds knowledge-time feature rows, separately matured future labels, purged chronological splits, bounded walk-forward tuning and a sealed holdout comparison with zero change. Never label later press coverage as information that was knowable earlier.
+   **External materialization implemented:** the private Rust factory reads only
+   verified sealed replay, resolves identity from snapshots known at each row's
+   cutoff, excludes failed quality/identity candidates, and writes compressed
+   feature and later-maturing label partitions separately. The next ML step is
+   prospective evaluation across enough real sessions, including corporate
+   actions, costs, liquidity, delays, and no-trade baselines—not order routing.
 8. Enable paper automation only after explicit prospective rules, holdout evaluation, and review. Compare results to no-trade and benchmark baselines.
 9. Social signal: monitor authorized sources, cashtag bursts versus baseline, unique posters, verified issuer posts, repeated promotion, suspicious duplication. Treat rumors as unverified claims; never trade solely because a post trended.

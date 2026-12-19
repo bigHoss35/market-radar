@@ -112,6 +112,17 @@ serves the committed report read-only at `/v1/ml-lab`; the UI exposes it through
 a progressive **Prediction lab**. It is fictional, has no automatic promotion,
 recommendation or prediction-to-action path, and cannot route orders.
 
+A private external training-data factory now bridges sealed Alpaca market-data
+replay to that research contract. The strict
+`config/v2-ml-data-factory.conf` policy permits only sealed replay, as-of
+identity resolution and private-local redistribution. The Rust materializer
+deduplicates global replay partitions, reconstructs knowledge-time points,
+retains counts for every quality/identity exclusion, and writes compressed
+feature and label artifacts into separate UTC-date/security/version
+partitions. Manifests fingerprint source packs, rows, config, identity policy
+and stored bytes. The Prediction Lab exposes readiness and a single build
+button; it cannot start model training or route an order.
+
 ## Agreed next direction
 
 Preserve version 0.2 as a working reference and continue version 2 side by side.
@@ -122,7 +133,7 @@ account, prospective recovery testing, receipt-first calendar refresh,
 authenticated GitOps config promotion, an
 S3-compatible `ObjectStore` adapter, remaining
 manifest/event/projection store interfaces, real-data point-in-time dataset
-materialization behind redistribution controls, drift monitoring and model
+evaluation over sufficiently deep materializations, drift monitoring and model
 registry promotion workflow;
 do not add GraphRAG before the
 validated graph and natural-language query allowlist are ready.

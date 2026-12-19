@@ -218,5 +218,12 @@ describe("human-friendly progressive disclosure", () => {
     fireEvent.click(dialog.getByText("How it compares with doing nothing"));
     expect(dialog.getByText("Pooled baseline error")).toBeVisible();
     expect(dialog.getByText(/does not estimate profit/i)).toBeVisible();
+
+    fireEvent.click(dialog.getByText("Build from sealed external observations"));
+    expect(await dialog.findByText("Waiting for a sealed replay")).toBeVisible();
+    expect(dialog.getByText(/features partition by UTC knowledge date/i)).toBeVisible();
+    expect(
+      dialog.getByRole("button", { name: "Build latest private data product" })
+    ).toBeDisabled();
   });
 });

@@ -11,6 +11,11 @@ source content.
 hashes, graph sizes, SHACL result and competency-query row counts. Updating it
 requires a reviewed explanation of the semantic change.
 
+Baseline 3.0 adds the fictional teaching analogue of sealed external
+training-data materialization: as-of identity lineage, separate compressed
+feature/label partitions, private redistribution, and explicit prohibition of
+automatic training or action routing.
+
 Runtime audit bundles belong under ignored `audits/generated/`. They contain
 input receipts, quality and transition reports, manifests, projections,
 simulation results, code/config/ontology/shape fingerprints, Git source state,
