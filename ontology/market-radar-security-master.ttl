@@ -13,8 +13,9 @@
     dcterms:title "Market Radar security master ontology"@en ;
     dcterms:description "Provider-independent legal-entity, instrument, listing, symbol-assignment, classification, and relationship semantics for the Market Radar truth surface."@en ;
     dcterms:issued "2026-12-17"^^xsd:date ;
-    owl:versionInfo "0.1.0-conceptual" ;
-    owl:versionIRI <https://example.org/market-radar/security-master/0.1.0> ;
+    dcterms:modified "2026-12-19"^^xsd:date ;
+    owl:versionInfo "0.2.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/security-master/0.2.0> ;
     owl:imports <https://example.org/market-radar/core> .
 
 #################################################################
@@ -146,6 +147,11 @@ sm:SecurityMasterSnapshot a owl:Class ;
     rdfs:subClassOf mr:FingerprintedArtifact ;
     rdfs:label "security-master snapshot"@en .
 
+sm:ProviderSecurityMasterSnapshot a owl:Class ;
+    rdfs:subClassOf sm:SecurityMasterSnapshot, prov:Entity ;
+    rdfs:label "provider security-master snapshot"@en ;
+    skos:definition "An immutable, receipt-time-bounded snapshot of security identity claims from exactly one provider."@en .
+
 sm:describesSecurity a owl:ObjectProperty, owl:FunctionalProperty ;
     rdfs:domain sm:SecurityMasterEntry ;
     rdfs:range mr:Security ;
@@ -191,10 +197,51 @@ sm:ProviderAssetRecord a owl:Class ;
     rdfs:label "provider asset record"@en ;
     skos:definition "An immutable provider-specific description of an asset, preserved as evidence rather than treated as canonical identity."@en .
 
+sm:AlpacaAssetRecord a owl:Class ;
+    rdfs:subClassOf sm:ProviderAssetRecord ;
+    rdfs:label "Alpaca asset record"@en ;
+    skos:definition "A read-only asset-catalog record received from Alpaca's paper Trading API. Its fields describe Alpaca's platform and remain source claims."@en .
+
 sm:providerAssetIdentifier a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:domain sm:ProviderAssetRecord ;
     rdfs:range xsd:string ;
     rdfs:label "provider asset identifier"@en .
+
+sm:providerAssetClass a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:ProviderAssetRecord ;
+    rdfs:range xsd:string ;
+    rdfs:label "provider asset class"@en .
+
+sm:providerAssetName a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:ProviderAssetRecord ;
+    rdfs:range xsd:string ;
+    rdfs:label "provider asset name"@en .
+
+sm:providerSymbol a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:ProviderAssetRecord ;
+    rdfs:range xsd:string ;
+    rdfs:label "provider symbol"@en .
+
+sm:providerVenueCode a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:ProviderAssetRecord ;
+    rdfs:range xsd:string ;
+    rdfs:label "provider venue code"@en .
+
+sm:providerAssetStatus a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:ProviderAssetRecord ;
+    rdfs:range xsd:string ;
+    rdfs:label "provider asset status"@en .
+
+sm:providerTradable a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain sm:ProviderAssetRecord ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "provider tradable"@en ;
+    skos:definition "Whether the provider reported the asset as tradable on its platform at receipt time; it is not an authorization to trade."@en .
+
+sm:hasProviderAssetRecord a owl:ObjectProperty ;
+    rdfs:domain sm:ProviderSecurityMasterSnapshot ;
+    rdfs:range sm:ProviderAssetRecord ;
+    rdfs:label "has provider asset record"@en .
 
 sm:ProviderIdentityAssertion a owl:Class ;
     rdfs:subClassOf mr:IdentityAssertion ;

@@ -23,9 +23,11 @@ use market_radar_domain::{
 use market_radar_secrets::AlpacaCredentialPair;
 
 const SECURITY_MASTER_MAGIC: &[u8; 8] = b"MRSMV1\0\0";
+const SECURITY_MASTER_V2_MAGIC: &[u8; 8] = b"MRSMV2\0\0";
 const SECURITY_MASTER_INDEX_MAGIC: &[u8; 8] = b"MRSMIDX1";
-const MAX_SECURITY_MASTER_ENTRIES: usize = 50_000;
-const MAX_SECURITY_MASTER_BYTES: usize = 4 * 1024 * 1024;
+const SECURITY_MASTER_CATALOG_MAGIC: &[u8; 8] = b"MRSMCAT1";
+const MAX_SECURITY_MASTER_ENTRIES: usize = 100_000;
+const MAX_SECURITY_MASTER_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdapterDescriptor {
@@ -46,9 +48,15 @@ pub struct SecurityMasterSourceConfig {
     pub version: String,
     pub sec_enabled: bool,
     pub sec_source_url: String,
-    pub refresh_interval_hours: u32,
-    pub timeout_seconds: u32,
-    pub max_bytes: usize,
+    pub sec_refresh_interval_hours: u32,
+    pub sec_timeout_seconds: u32,
+    pub sec_max_bytes: usize,
+    pub alpaca_enabled: bool,
+    pub alpaca_source_url: String,
+    pub alpaca_refresh_interval_hours: u32,
+    pub alpaca_retry_interval_minutes: u32,
+    pub alpaca_timeout_seconds: u32,
+    pub alpaca_max_bytes: usize,
 }
 
 impl SecurityMasterSourceConfig {
@@ -73,6 +81,12 @@ impl SecurityMasterSourceConfig {
                     | "sec.refresh_interval_hours"
                     | "sec.timeout_seconds"
                     | "sec.max_bytes"
+                    | "alpaca.enabled"
+                    | "alpaca.source_url"
+                    | "alpaca.refresh_interval_hours"
+                    | "alpaca.retry_interval_minutes"
+                    | "alpaca.timeout_seconds"
+                    | "alpaca.max_bytes"
             ) {
                 return Err(DomainError(format!(
                     "unknown security-master config key: {key}"
@@ -92,9 +106,9 @@ impl SecurityMasterSourceConfig {
                 .ok_or_else(|| DomainError(format!("missing security-master config value: {key}")))
         };
         let version = required("security_master_version")?.to_owned();
-        if version != "1.0.0" {
+        if version != "2.0.0" {
             return Err(DomainError(
-                "security_master_version must be exactly 1.0.0".to_owned(),
+                "security_master_version must be exactly 2.0.0".to_owned(),
             ));
         }
         let sec_enabled = match required("sec.enabled")? {
@@ -110,34 +124,83 @@ impl SecurityMasterSourceConfig {
                 "SEC security-master source must use the reviewed fixed destination".to_owned(),
             ));
         }
-        let refresh_interval_hours = parse_bounded_u32(
+        let sec_refresh_interval_hours = parse_bounded_u32(
             required("sec.refresh_interval_hours")?,
             "sec.refresh_interval_hours",
             1,
             168,
         )?;
-        let timeout_seconds = parse_bounded_u32(
+        let sec_timeout_seconds = parse_bounded_u32(
             required("sec.timeout_seconds")?,
             "sec.timeout_seconds",
             5,
             60,
         )?;
-        let max_bytes = required("sec.max_bytes")?
+        let sec_max_bytes = required("sec.max_bytes")?
             .parse::<usize>()
             .map_err(|error| DomainError(format!("sec.max_bytes must be an integer: {error}")))?;
-        if !(1..=MAX_SECURITY_MASTER_BYTES).contains(&max_bytes) {
+        if !(1..=4 * 1024 * 1024).contains(&sec_max_bytes) {
             return Err(DomainError(
                 "sec.max_bytes is outside reviewed bounds".to_owned(),
+            ));
+        }
+        let alpaca_enabled = parse_config_bool(required("alpaca.enabled")?, "alpaca.enabled")?;
+        let alpaca_source_url = required("alpaca.source_url")?.to_owned();
+        if alpaca_source_url != AlpacaAssetAdapter::SOURCE_URL {
+            return Err(DomainError(
+                "Alpaca asset source must use the reviewed paper-only destination".to_owned(),
+            ));
+        }
+        let alpaca_refresh_interval_hours = parse_bounded_u32(
+            required("alpaca.refresh_interval_hours")?,
+            "alpaca.refresh_interval_hours",
+            1,
+            168,
+        )?;
+        let alpaca_retry_interval_minutes = parse_bounded_u32(
+            required("alpaca.retry_interval_minutes")?,
+            "alpaca.retry_interval_minutes",
+            5,
+            1440,
+        )?;
+        let alpaca_timeout_seconds = parse_bounded_u32(
+            required("alpaca.timeout_seconds")?,
+            "alpaca.timeout_seconds",
+            5,
+            60,
+        )?;
+        let alpaca_max_bytes = required("alpaca.max_bytes")?
+            .parse::<usize>()
+            .map_err(|error| {
+                DomainError(format!("alpaca.max_bytes must be an integer: {error}"))
+            })?;
+        if !(1024..=MAX_SECURITY_MASTER_BYTES).contains(&alpaca_max_bytes) {
+            return Err(DomainError(
+                "alpaca.max_bytes is outside reviewed bounds".to_owned(),
             ));
         }
         Ok(Self {
             version,
             sec_enabled,
             sec_source_url,
-            refresh_interval_hours,
-            timeout_seconds,
-            max_bytes,
+            sec_refresh_interval_hours,
+            sec_timeout_seconds,
+            sec_max_bytes,
+            alpaca_enabled,
+            alpaca_source_url,
+            alpaca_refresh_interval_hours,
+            alpaca_retry_interval_minutes,
+            alpaca_timeout_seconds,
+            alpaca_max_bytes,
         })
+    }
+}
+
+fn parse_config_bool(value: &str, key: &str) -> Result<bool, DomainError> {
+    match value {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err(DomainError(format!("{key} must be true or false"))),
     }
 }
 
@@ -152,6 +215,10 @@ pub struct SecurityMasterClaim {
     pub company_name: String,
     pub symbol: String,
     pub exchange: String,
+    pub asset_id: String,
+    pub asset_class: String,
+    pub asset_status: String,
+    pub tradable: Option<bool>,
     pub provider_record_id: String,
     pub source_url: String,
     pub raw_artifact_id: String,
@@ -181,8 +248,64 @@ impl SecurityMasterClaim {
             company_name: name.to_owned(),
             symbol: symbol.to_owned(),
             exchange: exchange.to_owned(),
+            asset_id: String::new(),
+            asset_class: String::new(),
+            asset_status: String::new(),
+            tradable: None,
             provider_record_id: format!("provider-record:sec:{digest}"),
             source_url: SecCompanyTickerExchangeAdapter::SOURCE_URL.to_owned(),
+            raw_artifact_id: String::new(),
+            receipt_id: String::new(),
+        })
+    }
+
+    fn from_alpaca_asset(
+        asset_id: &str,
+        asset_class: &str,
+        name: &str,
+        symbol: &str,
+        exchange: &str,
+        asset_status: &str,
+        tradable: bool,
+    ) -> Result<Self, DomainError> {
+        validate_alpaca_asset_id(asset_id)?;
+        validate_claim_text(name, 512, "asset name")?;
+        validate_symbol(symbol)?;
+        validate_claim_text(exchange, 64, "asset exchange")?;
+        if asset_class != "us_equity" {
+            return Err(DomainError(
+                "Alpaca asset class must be us_equity for this reviewed source".to_owned(),
+            ));
+        }
+        if !matches!(asset_status, "active" | "inactive") {
+            return Err(DomainError("Alpaca asset status is invalid".to_owned()));
+        }
+        let tradable_text = if tradable { "true" } else { "false" };
+        let digest = sha256_hex(&encode_fields(&[
+            asset_id,
+            asset_class,
+            name,
+            symbol,
+            exchange,
+            asset_status,
+            tradable_text,
+        ]));
+        Ok(Self {
+            claim_id: format!("sha256:{digest}"),
+            issuer_id: format!("issuer:provider-projection:alpaca:{asset_id}"),
+            security_id: format!("security:alpaca-asset:{asset_id}"),
+            listing_id: format!("listing:alpaca-asset:{asset_id}"),
+            symbol_assignment_id: format!("symbol-assignment:alpaca:{digest}"),
+            cik: String::new(),
+            company_name: name.to_owned(),
+            symbol: symbol.to_owned(),
+            exchange: exchange.to_owned(),
+            asset_id: asset_id.to_owned(),
+            asset_class: asset_class.to_owned(),
+            asset_status: asset_status.to_owned(),
+            tradable: Some(tradable),
+            provider_record_id: format!("provider-record:alpaca-asset:{asset_id}"),
+            source_url: AlpacaAssetAdapter::SOURCE_URL.to_owned(),
             raw_artifact_id: String::new(),
             receipt_id: String::new(),
         })
@@ -219,6 +342,10 @@ impl SecurityMasterClaim {
             company_name,
             symbol,
             exchange,
+            asset_id: String::new(),
+            asset_class: "us_equity".to_owned(),
+            asset_status: "fictional".to_owned(),
+            tradable: None,
             provider_record_id: format!("provider-record:fictional:{digest}"),
             source_url,
             raw_artifact_id: format!("sha256:{digest}"),
@@ -227,6 +354,9 @@ impl SecurityMasterClaim {
     }
 
     fn to_record(&self) -> Vec<u8> {
+        let tradable = self
+            .tradable
+            .map_or("", |value| if value { "true" } else { "false" });
         encode_fields(&[
             &self.claim_id,
             &self.issuer_id,
@@ -237,6 +367,10 @@ impl SecurityMasterClaim {
             &self.company_name,
             &self.symbol,
             &self.exchange,
+            &self.asset_id,
+            &self.asset_class,
+            &self.asset_status,
+            tradable,
             &self.provider_record_id,
             &self.source_url,
             &self.raw_artifact_id,
@@ -244,8 +378,29 @@ impl SecurityMasterClaim {
         ])
     }
 
-    fn from_record(bytes: &[u8]) -> Result<Self, DomainError> {
-        let fields = decode_fields(bytes, 13)?;
+    fn from_record(bytes: &[u8], version: u8) -> Result<Self, DomainError> {
+        let fields = decode_fields(bytes, if version == 1 { 13 } else { 17 })?;
+        let (asset_id, asset_class, asset_status, tradable, provider_offset) = if version == 1 {
+            (String::new(), String::new(), String::new(), None, 9)
+        } else {
+            let tradable = match fields[12].as_str() {
+                "" => None,
+                "true" => Some(true),
+                "false" => Some(false),
+                _ => {
+                    return Err(DomainError(
+                        "security-master tradable value is invalid".to_owned(),
+                    ));
+                }
+            };
+            (
+                fields[9].clone(),
+                fields[10].clone(),
+                fields[11].clone(),
+                tradable,
+                13,
+            )
+        };
         Ok(Self {
             claim_id: fields[0].clone(),
             issuer_id: fields[1].clone(),
@@ -256,10 +411,14 @@ impl SecurityMasterClaim {
             company_name: fields[6].clone(),
             symbol: fields[7].clone(),
             exchange: fields[8].clone(),
-            provider_record_id: fields[9].clone(),
-            source_url: fields[10].clone(),
-            raw_artifact_id: fields[11].clone(),
-            receipt_id: fields[12].clone(),
+            asset_id,
+            asset_class,
+            asset_status,
+            tradable,
+            provider_record_id: fields[provider_offset].clone(),
+            source_url: fields[provider_offset + 1].clone(),
+            raw_artifact_id: fields[provider_offset + 2].clone(),
+            receipt_id: fields[provider_offset + 3].clone(),
         })
     }
 }
@@ -340,7 +499,7 @@ impl SecurityMasterSnapshot {
 
     #[must_use]
     pub fn to_record(&self) -> Vec<u8> {
-        let mut bytes = SECURITY_MASTER_MAGIC.to_vec();
+        let mut bytes = SECURITY_MASTER_V2_MAGIC.to_vec();
         let duplicate_count = self.duplicate_claim_count.to_string();
         let entry_count = self.entries.len().to_string();
         let header = encode_fields(&[
@@ -365,11 +524,15 @@ impl SecurityMasterSnapshot {
     }
 
     pub fn from_record(bytes: &[u8]) -> Result<Self, DomainError> {
-        if !bytes.starts_with(SECURITY_MASTER_MAGIC) {
+        let version = if bytes.starts_with(SECURITY_MASTER_MAGIC) {
+            1
+        } else if bytes.starts_with(SECURITY_MASTER_V2_MAGIC) {
+            2
+        } else {
             return Err(DomainError(
                 "security-master snapshot magic is invalid".to_owned(),
             ));
-        }
+        };
         let mut cursor = SECURITY_MASTER_MAGIC.len();
         let header = take_length_prefixed(bytes, &mut cursor)?;
         let fields = decode_fields(header, 9)?;
@@ -388,10 +551,10 @@ impl SecurityMasterSnapshot {
         }
         let mut entries = Vec::with_capacity(entry_count);
         for _ in 0..entry_count {
-            entries.push(SecurityMasterClaim::from_record(take_length_prefixed(
-                bytes,
-                &mut cursor,
-            )?)?);
+            entries.push(SecurityMasterClaim::from_record(
+                take_length_prefixed(bytes, &mut cursor)?,
+                version,
+            )?);
         }
         if cursor != bytes.len() {
             return Err(DomainError(
@@ -471,7 +634,11 @@ impl SecurityMasterSnapshot {
                         "\"security_id\":\"{}\",\"listing_id\":\"{}\",",
                         "\"symbol_assignment_id\":\"{}\",\"cik\":{},",
                         "\"company_name\":\"{}\",\"symbol\":\"{}\",",
-                        "\"exchange\":\"{}\",\"truth_status\":",
+                        "\"exchange\":\"{}\",\"asset_id\":{},",
+                        "\"asset_class\":{},\"asset_status\":{},\"tradable\":{},",
+                        "\"provider_id\":\"{}\",\"source_claim_count\":1,",
+                        "\"providers\":[\"{}\"],\"conflict_count\":0,",
+                        "\"truth_status\":",
                         "\"unverified-provider-claim\",\"provider_record_id\":\"{}\"}}"
                     ),
                     entry.claim_id,
@@ -487,6 +654,14 @@ impl SecurityMasterSnapshot {
                     json_escape(&entry.company_name),
                     json_escape(&entry.symbol),
                     json_escape(&entry.exchange),
+                    option_nonempty_string_json(&entry.asset_id),
+                    option_nonempty_string_json(&entry.asset_class),
+                    option_nonempty_string_json(&entry.asset_status),
+                    entry
+                        .tradable
+                        .map_or("null".to_owned(), |value| value.to_string()),
+                    json_escape(&self.provider_id),
+                    json_escape(&self.provider_id),
                     json_escape(&entry.provider_record_id),
                 )
             })
@@ -608,9 +783,95 @@ impl SecurityMasterAdapter for SecCompanyTickerExchangeAdapter {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AlpacaAssetAdapter;
+
+impl AlpacaAssetAdapter {
+    pub const SOURCE_URL: &'static str =
+        "https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity";
+}
+
+impl SecurityMasterAdapter for AlpacaAssetAdapter {
+    fn descriptor(&self) -> AdapterDescriptor {
+        AdapterDescriptor {
+            provider_id: "alpaca-paper-assets".to_owned(),
+            source_url: Self::SOURCE_URL.to_owned(),
+            contract_version: "trading-assets-v2-2026-12".to_owned(),
+            capabilities: [
+                "stable-asset-id-claim",
+                "asset-class-claim",
+                "asset-name-claim",
+                "ticker-claim",
+                "exchange-claim",
+                "asset-status-claim",
+                "tradability-claim",
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+        }
+    }
+
+    fn decode_claims(&self, bytes: &[u8]) -> Result<Vec<SecurityMasterClaim>, DomainError> {
+        if bytes.is_empty() || bytes.len() > MAX_SECURITY_MASTER_BYTES {
+            return Err(DomainError(
+                "Alpaca asset payload is outside reviewed byte bounds".to_owned(),
+            ));
+        }
+        let root = JsonParser::parse(bytes)?;
+        let assets = root
+            .as_array()
+            .ok_or_else(|| DomainError("Alpaca asset payload must be an array".to_owned()))?;
+        if assets.is_empty() || assets.len() > MAX_SECURITY_MASTER_ENTRIES {
+            return Err(DomainError(
+                "Alpaca asset count is outside reviewed bounds".to_owned(),
+            ));
+        }
+        assets
+            .iter()
+            .enumerate()
+            .map(|(index, asset)| {
+                let asset_id = asset.required_string("id")?;
+                let asset_class = asset.required_string("class")?;
+                let name = asset.required_string("name")?;
+                let symbol = asset.required_string("symbol")?;
+                let exchange = asset.required_string("exchange")?;
+                let status = asset.required_string("status")?;
+                let tradable = asset.required_bool("tradable")?;
+                SecurityMasterClaim::from_alpaca_asset(
+                    asset_id,
+                    asset_class,
+                    name,
+                    symbol,
+                    exchange,
+                    status,
+                    tradable,
+                )
+                .map_err(|error| {
+                    DomainError(format!(
+                        "Alpaca asset row {} is invalid: {error}",
+                        index + 1
+                    ))
+                })
+            })
+            .collect()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct SecurityMasterRepository<S> {
     store: S,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SecurityMasterCatalogEntry {
+    snapshot_id: String,
+    provider_id: String,
+    received_at_utc: Timestamp,
+    relative_path: PathBuf,
+    sha256: String,
+    byte_length: u64,
+    record_count: usize,
 }
 
 impl<S: ObjectStore> SecurityMasterRepository<S> {
@@ -646,11 +907,191 @@ impl<S: ObjectStore> SecurityMasterRepository<S> {
             &byte_length,
             &record_count,
         ]));
+        // Read the previous catalog before replacing the legacy latest pointer;
+        // this migrates a pre-catalog SEC snapshot without losing its history.
+        let mut catalog = self.load_catalog_entries()?;
         self.store.replace_index(
             Path::new("runtime/security-master/latest.mrsm-index"),
             &index,
         )?;
+        self.store.replace_index(
+            &PathBuf::from(format!(
+                "runtime/security-master/providers/{}/latest.mrsm-index",
+                snapshot.provider_id
+            )),
+            &index,
+        )?;
+        catalog.push(SecurityMasterCatalogEntry {
+            snapshot_id: snapshot.snapshot_id.clone(),
+            provider_id: snapshot.provider_id.clone(),
+            received_at_utc: snapshot.received_at_utc.clone(),
+            relative_path: object.relative_path.clone(),
+            sha256: object.sha256.clone(),
+            byte_length: object.byte_length,
+            record_count: object.record_count,
+        });
+        catalog.sort_by(|left, right| {
+            (&left.received_at_utc, &left.provider_id, &left.snapshot_id).cmp(&(
+                &right.received_at_utc,
+                &right.provider_id,
+                &right.snapshot_id,
+            ))
+        });
+        catalog.dedup_by(|left, right| left.snapshot_id == right.snapshot_id);
+        self.write_catalog(&catalog)?;
         Ok(object)
+    }
+
+    pub fn load_history(&self) -> Result<Vec<SecurityMasterSnapshot>, DomainError> {
+        let catalog = self.load_catalog_entries()?;
+        if catalog.is_empty() {
+            return Ok(self.load_active()?.into_iter().collect());
+        }
+        catalog
+            .iter()
+            .map(|entry| self.load_catalog_snapshot(entry))
+            .collect()
+    }
+
+    fn load_catalog_entries(&self) -> Result<Vec<SecurityMasterCatalogEntry>, DomainError> {
+        let Some(bytes) = self
+            .store
+            .get_object(Path::new("runtime/security-master/history.mrsm-index"))?
+        else {
+            return self
+                .load_legacy_catalog_entry()
+                .map(|entry| entry.into_iter().collect());
+        };
+        if !bytes.starts_with(SECURITY_MASTER_CATALOG_MAGIC) {
+            return Err(DomainError(
+                "security-master history index magic is invalid".to_owned(),
+            ));
+        }
+        let mut cursor = SECURITY_MASTER_CATALOG_MAGIC.len();
+        let count_bytes = bytes
+            .get(cursor..cursor + 8)
+            .ok_or_else(|| DomainError("security-master history index is truncated".to_owned()))?;
+        cursor += 8;
+        let count =
+            usize::try_from(u64::from_be_bytes(count_bytes.try_into().map_err(
+                |_| DomainError("security-master history count is invalid".to_owned()),
+            )?))
+            .map_err(|_| DomainError("security-master history count is too large".to_owned()))?;
+        if count > 100_000 {
+            return Err(DomainError(
+                "security-master history exceeds the reviewed snapshot cap".to_owned(),
+            ));
+        }
+        let mut entries = Vec::with_capacity(count);
+        for _ in 0..count {
+            let fields = decode_fields(take_length_prefixed(&bytes, &mut cursor)?, 7)?;
+            entries.push(SecurityMasterCatalogEntry {
+                snapshot_id: fields[0].clone(),
+                provider_id: fields[1].clone(),
+                received_at_utc: Timestamp::parse(&fields[2])?,
+                relative_path: PathBuf::from(&fields[3]),
+                sha256: fields[4].clone(),
+                byte_length: fields[5].parse::<u64>().map_err(|error| {
+                    DomainError(format!(
+                        "security-master history length is invalid: {error}"
+                    ))
+                })?,
+                record_count: fields[6].parse::<usize>().map_err(|error| {
+                    DomainError(format!("security-master history count is invalid: {error}"))
+                })?,
+            });
+        }
+        if cursor != bytes.len() {
+            return Err(DomainError(
+                "security-master history index has trailing bytes".to_owned(),
+            ));
+        }
+        Ok(entries)
+    }
+
+    fn load_legacy_catalog_entry(&self) -> Result<Option<SecurityMasterCatalogEntry>, DomainError> {
+        let Some(index) = self
+            .store
+            .get_object(Path::new("runtime/security-master/latest.mrsm-index"))?
+        else {
+            return Ok(None);
+        };
+        if !index.starts_with(SECURITY_MASTER_INDEX_MAGIC) {
+            return Err(DomainError(
+                "security-master index magic is invalid".to_owned(),
+            ));
+        }
+        let fields = decode_fields(&index[SECURITY_MASTER_INDEX_MAGIC.len()..], 5)?;
+        let relative_path = PathBuf::from(&fields[1]);
+        let snapshot_bytes = self
+            .store
+            .get_object(&relative_path)?
+            .ok_or_else(|| DomainError("active security-master snapshot is missing".to_owned()))?;
+        let snapshot = SecurityMasterSnapshot::from_record(&snapshot_bytes)?;
+        Ok(Some(SecurityMasterCatalogEntry {
+            snapshot_id: fields[0].clone(),
+            provider_id: snapshot.provider_id,
+            received_at_utc: snapshot.received_at_utc,
+            relative_path,
+            sha256: fields[2].clone(),
+            byte_length: fields[3].parse::<u64>().map_err(|error| {
+                DomainError(format!("security-master index length is invalid: {error}"))
+            })?,
+            record_count: fields[4].parse::<usize>().map_err(|error| {
+                DomainError(format!("security-master index count is invalid: {error}"))
+            })?,
+        }))
+    }
+
+    fn write_catalog(&self, entries: &[SecurityMasterCatalogEntry]) -> Result<(), DomainError> {
+        let mut bytes = SECURITY_MASTER_CATALOG_MAGIC.to_vec();
+        bytes.extend_from_slice(&(entries.len() as u64).to_be_bytes());
+        for entry in entries {
+            let relative_path = entry.relative_path.to_string_lossy();
+            let byte_length = entry.byte_length.to_string();
+            let record_count = entry.record_count.to_string();
+            let record = encode_fields(&[
+                &entry.snapshot_id,
+                &entry.provider_id,
+                entry.received_at_utc.as_str(),
+                &relative_path,
+                &entry.sha256,
+                &byte_length,
+                &record_count,
+            ]);
+            bytes.extend_from_slice(&(record.len() as u64).to_be_bytes());
+            bytes.extend_from_slice(&record);
+        }
+        self.store.replace_index(
+            Path::new("runtime/security-master/history.mrsm-index"),
+            &bytes,
+        )
+    }
+
+    fn load_catalog_snapshot(
+        &self,
+        entry: &SecurityMasterCatalogEntry,
+    ) -> Result<SecurityMasterSnapshot, DomainError> {
+        let bytes = self
+            .store
+            .get_object(&entry.relative_path)?
+            .ok_or_else(|| DomainError("security-master history snapshot is missing".to_owned()))?;
+        if bytes.len() as u64 != entry.byte_length || sha256_hex(&bytes) != entry.sha256 {
+            return Err(DomainError(
+                "security-master history snapshot failed byte verification".to_owned(),
+            ));
+        }
+        let snapshot = SecurityMasterSnapshot::from_record(&bytes)?;
+        if snapshot.snapshot_id != entry.snapshot_id
+            || snapshot.provider_id != entry.provider_id
+            || snapshot.received_at_utc != entry.received_at_utc
+            || snapshot.entries.len() != entry.record_count
+        {
+            return Err(DomainError(
+                "security-master history metadata does not match its snapshot".to_owned(),
+            ));
+        }
+        Ok(snapshot)
     }
 
     pub fn load_active(&self) -> Result<Option<SecurityMasterSnapshot>, DomainError> {
@@ -806,7 +1247,7 @@ impl SecurityMasterIngestion {
         checks.push(quality_check(
             "MR-SM-SEM-001",
             !deduplicated.is_empty(),
-            "every retained row has a CIK, name, ticker, exchange, and stable claim identity",
+            "every retained row has provider-required identity fields and a stable claim identity",
             "no semantically valid security-master claims were retained",
         ));
         let report = QualityReport::new(receipt.receipt_id.clone(), checks);
@@ -839,8 +1280,16 @@ impl SecurityMasterIngestion {
 pub struct IdentityResolutionPolicy {
     pub version: String,
     pub provider_priority: Vec<String>,
+    pub company_name_provider_priority: Vec<String>,
+    pub security_type_provider_priority: Vec<String>,
+    pub venue_provider_priority: Vec<String>,
+    pub symbol_provider_priority: Vec<String>,
+    pub status_provider_priority: Vec<String>,
+    pub tradable_provider_priority: Vec<String>,
     pub symbol_match: String,
+    pub identity_join: String,
     pub knowledge_time_rule: String,
+    pub conflict_action: String,
     pub ambiguity_action: String,
     pub unmatched_action: String,
     pub max_candidates: usize,
@@ -865,8 +1314,16 @@ impl IdentityResolutionPolicy {
                 key,
                 "identity_resolution_version"
                     | "provider_priority"
+                    | "company_name_provider_priority"
+                    | "security_type_provider_priority"
+                    | "venue_provider_priority"
+                    | "symbol_provider_priority"
+                    | "status_provider_priority"
+                    | "tradable_provider_priority"
                     | "symbol_match"
+                    | "identity_join"
                     | "knowledge_time_rule"
+                    | "conflict_action"
                     | "ambiguity_action"
                     | "unmatched_action"
                     | "max_candidates"
@@ -891,42 +1348,41 @@ impl IdentityResolutionPolicy {
                 })
         };
         let version = required("identity_resolution_version")?.to_owned();
-        if version != "1.0.0" {
+        if version != "2.0.0" {
             return Err(DomainError(
-                "identity_resolution_version must be exactly 1.0.0".to_owned(),
+                "identity_resolution_version must be exactly 2.0.0".to_owned(),
             ));
         }
-        let provider_priority = required("provider_priority")?
-            .split('>')
-            .map(str::to_owned)
-            .collect::<Vec<_>>();
-        if provider_priority.is_empty()
-            || provider_priority.len() > 8
-            || provider_priority.iter().any(|provider| {
-                provider.is_empty()
-                    || provider.len() > 128
-                    || !provider.bytes().all(|byte| {
-                        byte.is_ascii_lowercase()
-                            || byte.is_ascii_digit()
-                            || matches!(byte, b'-' | b'_')
-                    })
-            })
-            || provider_priority.iter().collect::<BTreeSet<_>>().len() != provider_priority.len()
-        {
-            return Err(DomainError(
-                "provider_priority must contain 1-8 unique provider identifiers".to_owned(),
-            ));
-        }
+        let parse_priority = |key: &str| parse_provider_priority(required(key)?, key);
+        let provider_priority = parse_priority("provider_priority")?;
+        let company_name_provider_priority = parse_priority("company_name_provider_priority")?;
+        let security_type_provider_priority = parse_priority("security_type_provider_priority")?;
+        let venue_provider_priority = parse_priority("venue_provider_priority")?;
+        let symbol_provider_priority = parse_priority("symbol_provider_priority")?;
+        let status_provider_priority = parse_priority("status_provider_priority")?;
+        let tradable_provider_priority = parse_priority("tradable_provider_priority")?;
         let symbol_match = required("symbol_match")?.to_owned();
         if symbol_match != "exact-case-sensitive" {
             return Err(DomainError(
                 "symbol_match must be exact-case-sensitive".to_owned(),
             ));
         }
+        let identity_join = required("identity_join")?.to_owned();
+        if identity_join != "exact-symbol-and-normalized-venue" {
+            return Err(DomainError(
+                "identity_join must be exact-symbol-and-normalized-venue".to_owned(),
+            ));
+        }
         let knowledge_time_rule = required("knowledge_time_rule")?.to_owned();
         if knowledge_time_rule != "snapshot-received-at-or-before-cutoff" {
             return Err(DomainError(
                 "knowledge_time_rule must fail closed at the snapshot receipt cutoff".to_owned(),
+            ));
+        }
+        let conflict_action = required("conflict_action")?.to_owned();
+        if conflict_action != "retain-all-claims-and-project-by-policy" {
+            return Err(DomainError(
+                "conflict_action must retain-all-claims-and-project-by-policy".to_owned(),
             ));
         }
         let ambiguity_action = required("ambiguity_action")?.to_owned();
@@ -952,14 +1408,44 @@ impl IdentityResolutionPolicy {
         Ok(Self {
             version,
             provider_priority,
+            company_name_provider_priority,
+            security_type_provider_priority,
+            venue_provider_priority,
+            symbol_provider_priority,
+            status_provider_priority,
+            tradable_provider_priority,
             symbol_match,
+            identity_join,
             knowledge_time_rule,
+            conflict_action,
             ambiguity_action,
             unmatched_action,
             max_candidates,
             fingerprint: format!("sha256:{}", sha256_hex(text.as_bytes())),
         })
     }
+}
+
+fn parse_provider_priority(value: &str, key: &str) -> Result<Vec<String>, DomainError> {
+    let providers = value.split('>').map(str::to_owned).collect::<Vec<_>>();
+    if providers.is_empty()
+        || providers.len() > 8
+        || providers.iter().any(|provider| {
+            provider.is_empty()
+                || provider.len() > 128
+                || !provider.bytes().all(|byte| {
+                    byte.is_ascii_lowercase()
+                        || byte.is_ascii_digit()
+                        || matches!(byte, b'-' | b'_')
+                })
+        })
+        || providers.iter().collect::<BTreeSet<_>>().len() != providers.len()
+    {
+        return Err(DomainError(format!(
+            "{key} must contain 1-8 unique provider identifiers"
+        )));
+    }
+    Ok(providers)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -983,6 +1469,42 @@ impl IdentityResolutionStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IdentityCandidate {
+    pub claim: SecurityMasterClaim,
+    pub provider_id: String,
+    pub snapshot_id: String,
+    pub known_from_utc: Timestamp,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IdentityFieldEvidence {
+    pub provider_id: String,
+    pub value: String,
+    pub claim_id: String,
+    pub receipt_id: String,
+    pub snapshot_id: String,
+    pub known_from_utc: Timestamp,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IdentityFieldDecision {
+    pub field: String,
+    pub selected_value: Option<String>,
+    pub selected_provider: Option<String>,
+    pub agreement: String,
+    pub evidence: Vec<IdentityFieldEvidence>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IdentityFieldProjection {
+    pub fields: Vec<IdentityFieldDecision>,
+    pub agreement_count: usize,
+    pub conflict_count: usize,
+    pub single_source_count: usize,
+    pub providers: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IdentityResolution {
     pub resolution_id: String,
     pub status: IdentityResolutionStatus,
@@ -993,22 +1515,25 @@ pub struct IdentityResolution {
     pub snapshot_received_at_utc: Timestamp,
     pub provider_id: String,
     pub policy: IdentityResolutionPolicy,
-    pub selected: Option<SecurityMasterClaim>,
-    pub candidates: Vec<SecurityMasterClaim>,
+    pub selected: Option<IdentityCandidate>,
+    pub candidates: Vec<IdentityCandidate>,
     pub candidate_count: usize,
+    pub identity_cluster_count: usize,
+    pub snapshots_considered: usize,
+    pub field_projection: Option<IdentityFieldProjection>,
 }
 
 impl IdentityResolution {
     #[must_use]
     pub fn to_json(&self) -> String {
-        let selected = self.selected.as_ref().map_or_else(
-            || "null".to_owned(),
-            |entry| identity_candidate_json(entry, &self.snapshot_received_at_utc),
-        );
+        let selected = self
+            .selected
+            .as_ref()
+            .map_or_else(|| "null".to_owned(), identity_candidate_json);
         let candidates = self
             .candidates
             .iter()
-            .map(|entry| identity_candidate_json(entry, &self.snapshot_received_at_utc))
+            .map(identity_candidate_json)
             .collect::<Vec<_>>()
             .join(",");
         let provider_priority = self
@@ -1018,12 +1543,23 @@ impl IdentityResolution {
             .map(|provider| format!("\"{}\"", json_escape(provider)))
             .collect::<Vec<_>>()
             .join(",");
+        let priority_json = |providers: &[String]| {
+            providers
+                .iter()
+                .map(|provider| format!("\"{}\"", json_escape(provider)))
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        let field_projection = self
+            .field_projection
+            .as_ref()
+            .map_or_else(|| "null".to_owned(), identity_field_projection_json);
         let rationale = match self.status {
             IdentityResolutionStatus::ResolvedProvisional => {
-                "Exactly one case-sensitive symbol claim was known by the cutoff; it is the provisional best-available projection."
+                "All claims known by the cutoff formed one symbol-and-venue identity cluster; each projected field follows the reviewed provider policy."
             }
             IdentityResolutionStatus::Ambiguous => {
-                "Multiple claims share the symbol, so policy retained the immutable provider subject instead of guessing."
+                "Known claims formed more than one identity cluster, so policy retained the immutable provider subject instead of guessing."
             }
             IdentityResolutionStatus::Unresolved => {
                 "No claim matched the symbol, so policy retained the immutable provider subject."
@@ -1034,21 +1570,28 @@ impl IdentityResolution {
         };
         format!(
             concat!(
-                "{{\"schema_version\":\"identity-resolution-v1\",",
+                "{{\"schema_version\":\"identity-resolution-v2\",",
                 "\"resolution_id\":\"{}\",\"status\":\"{}\",",
                 "\"provisional\":true,\"observed_symbol\":\"{}\",",
                 "\"provider_subject_id\":\"{}\",\"knowledge_at_utc\":\"{}\",",
                 "\"snapshot_id\":\"{}\",\"snapshot_received_at_utc\":\"{}\",",
                 "\"provider_id\":\"{}\",\"policy\":{{\"version\":\"{}\",",
                 "\"fingerprint\":\"{}\",\"provider_priority\":[{}],",
-                "\"symbol_match\":\"{}\",\"knowledge_time_rule\":\"{}\",",
+                "\"company_name_provider_priority\":[{}],",
+                "\"security_type_provider_priority\":[{}],",
+                "\"venue_provider_priority\":[{}],\"symbol_provider_priority\":[{}],",
+                "\"status_provider_priority\":[{}],\"tradable_provider_priority\":[{}],",
+                "\"symbol_match\":\"{}\",\"identity_join\":\"{}\",",
+                "\"knowledge_time_rule\":\"{}\",\"conflict_action\":\"{}\",",
                 "\"ambiguity_action\":\"{}\",\"unmatched_action\":\"{}\",",
                 "\"max_candidates\":{}}},",
-                "\"selected\":{},\"candidate_count\":{},\"candidates\":[{}],",
+                "\"selected\":{},\"candidate_count\":{},\"identity_cluster_count\":{},",
+                "\"snapshots_considered\":{},\"candidates\":[{}],",
+                "\"field_projection\":{},",
                 "\"rationale\":\"{}\",\"uncertainties\":[",
-                "\"The source does not supply a permanent security identifier or authoritative effective dates.\",",
+                "\"Neither source establishes authoritative issuer-to-security effective dates.\",",
                 "\"Known-from time is Market Radar receipt time, not source-effective valid time.\",",
-                "\"Names, symbols, and venues remain source claims rather than objective truth.\"],",
+                "\"Selected fields remain policy projections over retained source claims.\"],",
                 "\"truth_status\":\"policy-projected-best-available-claim\",",
                 "\"observation_subject_rewritten\":false,\"orders_permitted\":false}}"
             ),
@@ -1063,14 +1606,25 @@ impl IdentityResolution {
             self.policy.version,
             self.policy.fingerprint,
             provider_priority,
+            priority_json(&self.policy.company_name_provider_priority),
+            priority_json(&self.policy.security_type_provider_priority),
+            priority_json(&self.policy.venue_provider_priority),
+            priority_json(&self.policy.symbol_provider_priority),
+            priority_json(&self.policy.status_provider_priority),
+            priority_json(&self.policy.tradable_provider_priority),
             self.policy.symbol_match,
+            self.policy.identity_join,
             self.policy.knowledge_time_rule,
+            self.policy.conflict_action,
             self.policy.ambiguity_action,
             self.policy.unmatched_action,
             self.policy.max_candidates,
             selected,
             self.candidate_count,
+            self.identity_cluster_count,
+            self.snapshots_considered,
             candidates,
+            field_projection,
             json_escape(rationale),
         )
     }
@@ -1083,83 +1637,332 @@ impl SecurityMasterSnapshot {
         knowledge_at_utc: Timestamp,
         policy: &IdentityResolutionPolicy,
     ) -> Result<IdentityResolution, DomainError> {
-        validate_symbol(symbol)?;
-        if !policy
-            .provider_priority
-            .iter()
-            .any(|provider| provider == &self.provider_id)
-        {
-            return Err(DomainError(format!(
-                "active security-master provider is not reviewed by identity policy: {}",
-                self.provider_id
-            )));
-        }
-        let provider_subject_id = format!("listing:provider-projection:alpaca:{symbol}");
-        let (status, selected, candidates, candidate_count) =
-            if knowledge_at_utc < self.received_at_utc {
-                (
-                    IdentityResolutionStatus::NotKnownAtCutoff,
-                    None,
-                    Vec::new(),
-                    0,
-                )
-            } else {
-                let first = self
-                    .entries
-                    .partition_point(|entry| entry.symbol.as_str() < symbol);
-                let after_last = self
-                    .entries
-                    .partition_point(|entry| entry.symbol.as_str() <= symbol);
-                let matches = self.entries[first..after_last].to_vec();
-                let candidate_count = matches.len();
-                let selected = (candidate_count == 1).then(|| matches[0].clone());
-                let status = match candidate_count {
-                    0 => IdentityResolutionStatus::Unresolved,
-                    1 => IdentityResolutionStatus::ResolvedProvisional,
-                    _ => IdentityResolutionStatus::Ambiguous,
-                };
-                (
-                    status,
-                    selected,
-                    matches.into_iter().take(policy.max_candidates).collect(),
-                    candidate_count,
-                )
-            };
-        let resolution_id = format!(
-            "sha256:{}",
-            sha256_hex(&encode_fields(&[
-                symbol,
-                &provider_subject_id,
-                knowledge_at_utc.as_str(),
-                &self.snapshot_id,
-                &policy.fingerprint,
-                status.token(),
-            ]))
-        );
-        Ok(IdentityResolution {
-            resolution_id,
-            status,
-            observed_symbol: symbol.to_owned(),
-            provider_subject_id,
+        resolve_symbol_across_snapshots(
+            std::slice::from_ref(self),
+            symbol,
             knowledge_at_utc,
-            snapshot_id: self.snapshot_id.clone(),
-            snapshot_received_at_utc: self.received_at_utc.clone(),
-            provider_id: self.provider_id.clone(),
-            policy: policy.clone(),
-            selected,
-            candidates,
-            candidate_count,
-        })
+            policy,
+        )
     }
 }
 
-fn identity_candidate_json(entry: &SecurityMasterClaim, known_from: &Timestamp) -> String {
+pub fn resolve_symbol_across_snapshots(
+    history: &[SecurityMasterSnapshot],
+    symbol: &str,
+    knowledge_at_utc: Timestamp,
+    policy: &IdentityResolutionPolicy,
+) -> Result<IdentityResolution, DomainError> {
+    validate_symbol(symbol)?;
+    for snapshot in history {
+        if !policy.provider_priority.contains(&snapshot.provider_id) {
+            return Err(DomainError(format!(
+                "security-master provider is not reviewed by identity policy: {}",
+                snapshot.provider_id
+            )));
+        }
+    }
+    let mut latest = BTreeMap::<String, &SecurityMasterSnapshot>::new();
+    for snapshot in history
+        .iter()
+        .filter(|snapshot| snapshot.received_at_utc <= knowledge_at_utc)
+    {
+        let replace = latest.get(&snapshot.provider_id).is_none_or(|active| {
+            (&snapshot.received_at_utc, &snapshot.snapshot_id)
+                > (&active.received_at_utc, &active.snapshot_id)
+        });
+        if replace {
+            latest.insert(snapshot.provider_id.clone(), snapshot);
+        }
+    }
+    let earliest_future = history
+        .iter()
+        .filter(|snapshot| snapshot.received_at_utc > knowledge_at_utc)
+        .min_by(|left, right| left.received_at_utc.cmp(&right.received_at_utc));
+    let mut candidates = Vec::new();
+    for snapshot in latest.values() {
+        let first = snapshot
+            .entries
+            .partition_point(|entry| entry.symbol.as_str() < symbol);
+        let after_last = snapshot
+            .entries
+            .partition_point(|entry| entry.symbol.as_str() <= symbol);
+        candidates.extend(snapshot.entries[first..after_last].iter().map(|claim| {
+            IdentityCandidate {
+                claim: claim.clone(),
+                provider_id: snapshot.provider_id.clone(),
+                snapshot_id: snapshot.snapshot_id.clone(),
+                known_from_utc: snapshot.received_at_utc.clone(),
+            }
+        }));
+    }
+    candidates.sort_by(|left, right| {
+        (
+            provider_rank(&policy.provider_priority, &left.provider_id),
+            &left.claim.claim_id,
+        )
+            .cmp(&(
+                provider_rank(&policy.provider_priority, &right.provider_id),
+                &right.claim.claim_id,
+            ))
+    });
+    let candidate_count = candidates.len();
+    let mut clusters = BTreeMap::<String, Vec<IdentityCandidate>>::new();
+    for candidate in &candidates {
+        clusters
+            .entry(format!(
+                "{}|{}",
+                candidate.claim.symbol,
+                normalize_venue(&candidate.claim.exchange)
+            ))
+            .or_default()
+            .push(candidate.clone());
+    }
+    let duplicate_provider_ambiguity = clusters.values().any(|cluster| {
+        let providers = cluster
+            .iter()
+            .map(|candidate| candidate.provider_id.as_str())
+            .collect::<Vec<_>>();
+        providers.iter().collect::<BTreeSet<_>>().len() != providers.len()
+    });
+    let identity_cluster_count = clusters.len()
+        + clusters
+            .values()
+            .map(|cluster| {
+                let unique = cluster
+                    .iter()
+                    .map(|candidate| candidate.provider_id.as_str())
+                    .collect::<BTreeSet<_>>()
+                    .len();
+                cluster.len().saturating_sub(unique)
+            })
+            .sum::<usize>();
+    let status = if latest.is_empty() && earliest_future.is_some() {
+        IdentityResolutionStatus::NotKnownAtCutoff
+    } else if candidates.is_empty() {
+        IdentityResolutionStatus::Unresolved
+    } else if clusters.len() == 1 && !duplicate_provider_ambiguity {
+        IdentityResolutionStatus::ResolvedProvisional
+    } else {
+        IdentityResolutionStatus::Ambiguous
+    };
+    let selected_cluster = (status == IdentityResolutionStatus::ResolvedProvisional)
+        .then(|| clusters.values().next().cloned().unwrap_or_default());
+    let selected = selected_cluster.as_ref().and_then(|cluster| {
+        cluster
+            .iter()
+            .min_by_key(|candidate| {
+                provider_rank(&policy.provider_priority, &candidate.provider_id)
+            })
+            .cloned()
+    });
+    let field_projection = selected_cluster
+        .as_ref()
+        .map(|cluster| build_identity_field_projection(cluster, policy));
+    let selected_snapshots = latest.values().copied().collect::<Vec<_>>();
+    let context_snapshot = selected_snapshots
+        .iter()
+        .copied()
+        .max_by(|left, right| left.received_at_utc.cmp(&right.received_at_utc))
+        .or(earliest_future);
+    let snapshot_received_at_utc = context_snapshot
+        .map(|snapshot| snapshot.received_at_utc.clone())
+        .unwrap_or_else(|| knowledge_at_utc.clone());
+    let snapshot_ids = selected_snapshots
+        .iter()
+        .map(|snapshot| snapshot.snapshot_id.as_str())
+        .collect::<Vec<_>>();
+    let snapshot_id = if snapshot_ids.is_empty() {
+        context_snapshot.map_or_else(
+            || format!("sha256:{}", sha256_hex(b"empty-security-master")),
+            |snapshot| snapshot.snapshot_id.clone(),
+        )
+    } else {
+        format!("sha256:{}", sha256_hex(&encode_fields(&snapshot_ids)))
+    };
+    let provider_subject_id = format!("listing:provider-projection:alpaca:{symbol}");
+    let resolution_id = format!(
+        "sha256:{}",
+        sha256_hex(&encode_fields(&[
+            symbol,
+            &provider_subject_id,
+            knowledge_at_utc.as_str(),
+            &snapshot_id,
+            &policy.fingerprint,
+            status.token(),
+        ]))
+    );
+    Ok(IdentityResolution {
+        resolution_id,
+        status,
+        observed_symbol: symbol.to_owned(),
+        provider_subject_id,
+        knowledge_at_utc,
+        snapshot_id,
+        snapshot_received_at_utc,
+        provider_id: "market-radar-multi-source-projection".to_owned(),
+        policy: policy.clone(),
+        selected,
+        candidates: candidates.into_iter().take(policy.max_candidates).collect(),
+        candidate_count,
+        identity_cluster_count,
+        snapshots_considered: latest.len(),
+        field_projection,
+    })
+}
+
+fn provider_rank(priority: &[String], provider: &str) -> usize {
+    priority
+        .iter()
+        .position(|candidate| candidate == provider)
+        .unwrap_or(priority.len())
+}
+
+fn normalize_venue(value: &str) -> String {
+    match value.trim().to_ascii_uppercase().as_str() {
+        "NASDAQ" => "NASDAQ".to_owned(),
+        "NYSE" => "NYSE".to_owned(),
+        "NYSE AMERICAN" | "AMEX" => "AMEX".to_owned(),
+        "NYSE ARCA" | "NYSEARCA" | "ARCA" => "ARCA".to_owned(),
+        "CBOE BZX" | "BATS" => "BATS".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
+fn build_identity_field_projection(
+    candidates: &[IdentityCandidate],
+    policy: &IdentityResolutionPolicy,
+) -> IdentityFieldProjection {
+    let fields = vec![
+        build_field_decision(
+            "company_name",
+            candidates,
+            &policy.company_name_provider_priority,
+            |claim| Some(claim.company_name.clone()),
+        ),
+        build_field_decision(
+            "security_type",
+            candidates,
+            &policy.security_type_provider_priority,
+            |claim| (!claim.asset_class.is_empty()).then(|| claim.asset_class.clone()),
+        ),
+        build_field_decision(
+            "venue",
+            candidates,
+            &policy.venue_provider_priority,
+            |claim| Some(normalize_venue(&claim.exchange)),
+        ),
+        build_field_decision(
+            "symbol",
+            candidates,
+            &policy.symbol_provider_priority,
+            |claim| Some(claim.symbol.clone()),
+        ),
+        build_field_decision(
+            "status",
+            candidates,
+            &policy.status_provider_priority,
+            |claim| (!claim.asset_status.is_empty()).then(|| claim.asset_status.clone()),
+        ),
+        build_field_decision(
+            "tradable",
+            candidates,
+            &policy.tradable_provider_priority,
+            |claim| claim.tradable.map(|value| value.to_string()),
+        ),
+    ];
+    let agreement_count = fields
+        .iter()
+        .filter(|field| field.agreement == "agreed")
+        .count();
+    let conflict_count = fields
+        .iter()
+        .filter(|field| field.agreement == "conflict")
+        .count();
+    let single_source_count = fields
+        .iter()
+        .filter(|field| field.agreement == "single-source")
+        .count();
+    let providers = candidates
+        .iter()
+        .map(|candidate| candidate.provider_id.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    IdentityFieldProjection {
+        fields,
+        agreement_count,
+        conflict_count,
+        single_source_count,
+        providers,
+    }
+}
+
+fn build_field_decision<F>(
+    field: &str,
+    candidates: &[IdentityCandidate],
+    priority: &[String],
+    value_for: F,
+) -> IdentityFieldDecision
+where
+    F: Fn(&SecurityMasterClaim) -> Option<String>,
+{
+    let mut evidence = candidates
+        .iter()
+        .filter_map(|candidate| {
+            value_for(&candidate.claim).map(|value| IdentityFieldEvidence {
+                provider_id: candidate.provider_id.clone(),
+                value,
+                claim_id: candidate.claim.claim_id.clone(),
+                receipt_id: candidate.claim.receipt_id.clone(),
+                snapshot_id: candidate.snapshot_id.clone(),
+                known_from_utc: candidate.known_from_utc.clone(),
+            })
+        })
+        .collect::<Vec<_>>();
+    evidence.sort_by_key(|item| provider_rank(priority, &item.provider_id));
+    let selected = evidence.first();
+    let normalized = evidence
+        .iter()
+        .map(|item| normalize_field_value(field, &item.value))
+        .collect::<BTreeSet<_>>();
+    let agreement = match evidence.len() {
+        0 => "unknown",
+        1 => "single-source",
+        _ if normalized.len() == 1 => "agreed",
+        _ => "conflict",
+    }
+    .to_owned();
+    IdentityFieldDecision {
+        field: field.to_owned(),
+        selected_value: selected.map(|item| item.value.clone()),
+        selected_provider: selected.map(|item| item.provider_id.clone()),
+        agreement,
+        evidence,
+    }
+}
+
+fn normalize_field_value(field: &str, value: &str) -> String {
+    if field == "venue" {
+        normalize_venue(value)
+    } else {
+        value
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_ascii_lowercase()
+    }
+}
+
+fn identity_candidate_json(candidate: &IdentityCandidate) -> String {
+    let entry = &candidate.claim;
     format!(
         concat!(
             "{{\"claim_id\":\"{}\",\"company_id\":\"{}\",",
             "\"security_id\":\"{}\",\"listing_id\":\"{}\",",
             "\"symbol_assignment_id\":\"{}\",\"company_name\":\"{}\",",
             "\"symbol\":\"{}\",\"venue\":\"{}\",\"cik\":{},",
+            "\"asset_id\":{},\"asset_class\":{},\"asset_status\":{},\"tradable\":{},",
+            "\"provider_id\":\"{}\",\"snapshot_id\":\"{}\",",
             "\"provider_record_id\":\"{}\",\"source_url\":\"{}\",",
             "\"receipt_id\":\"{}\",\"assignment_known_from_utc\":\"{}\",",
             "\"assignment_known_to_utc\":null,",
@@ -1178,11 +1981,92 @@ fn identity_candidate_json(entry: &SecurityMasterClaim, known_from: &Timestamp) 
         } else {
             format!("\"{}\"", entry.cik)
         },
+        option_nonempty_string_json(&entry.asset_id),
+        option_nonempty_string_json(&entry.asset_class),
+        option_nonempty_string_json(&entry.asset_status),
+        entry
+            .tradable
+            .map_or("null".to_owned(), |value| value.to_string()),
+        json_escape(&candidate.provider_id),
+        candidate.snapshot_id,
         json_escape(&entry.provider_record_id),
         json_escape(&entry.source_url),
         entry.receipt_id,
-        known_from,
+        candidate.known_from_utc,
     )
+}
+
+fn identity_field_projection_json(projection: &IdentityFieldProjection) -> String {
+    let fields = projection
+        .fields
+        .iter()
+        .map(|field| {
+            let evidence = field
+                .evidence
+                .iter()
+                .map(|item| {
+                    format!(
+                        concat!(
+                            "{{\"provider_id\":\"{}\",\"value\":\"{}\",",
+                            "\"claim_id\":\"{}\",\"receipt_id\":\"{}\",",
+                            "\"snapshot_id\":\"{}\",\"known_from_utc\":\"{}\"}}"
+                        ),
+                        json_escape(&item.provider_id),
+                        json_escape(&item.value),
+                        item.claim_id,
+                        item.receipt_id,
+                        item.snapshot_id,
+                        item.known_from_utc,
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            format!(
+                concat!(
+                    "{{\"field\":\"{}\",\"selected_value\":{},",
+                    "\"selected_provider\":{},\"agreement\":\"{}\",",
+                    "\"evidence\":[{}]}}"
+                ),
+                json_escape(&field.field),
+                field.selected_value.as_ref().map_or_else(
+                    || "null".to_owned(),
+                    |value| format!("\"{}\"", json_escape(value)),
+                ),
+                field.selected_provider.as_ref().map_or_else(
+                    || "null".to_owned(),
+                    |value| format!("\"{}\"", json_escape(value)),
+                ),
+                field.agreement,
+                evidence,
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let providers = projection
+        .providers
+        .iter()
+        .map(|provider| format!("\"{}\"", json_escape(provider)))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        concat!(
+            "{{\"agreement_count\":{},\"conflict_count\":{},",
+            "\"single_source_count\":{},\"providers\":[{}],\"fields\":[{}]}}"
+        ),
+        projection.agreement_count,
+        projection.conflict_count,
+        projection.single_source_count,
+        providers,
+        fields,
+    )
+}
+
+fn option_nonempty_string_json(value: &str) -> String {
+    if value.is_empty() {
+        "null".to_owned()
+    } else {
+        format!("\"{}\"", json_escape(value))
+    }
 }
 
 pub trait MarketDataAdapter: Send + Sync {
@@ -3896,6 +4780,23 @@ fn validate_claim_text(value: &str, max_length: usize, label: &str) -> Result<()
     Ok(())
 }
 
+fn validate_alpaca_asset_id(value: &str) -> Result<(), DomainError> {
+    if value.len() != 36
+        || value.bytes().enumerate().any(|(index, byte)| {
+            if matches!(index, 8 | 13 | 18 | 23) {
+                byte != b'-'
+            } else {
+                !byte.is_ascii_hexdigit()
+            }
+        })
+    {
+        return Err(DomainError(
+            "Alpaca asset ID must be a UUID-shaped identifier".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
 fn parse_bounded_u32(
     value: &str,
     label: &str,
@@ -4392,6 +5293,107 @@ mod tests {
     }
 
     #[test]
+    fn alpaca_assets_and_sec_claims_fuse_by_field_without_lookahead() {
+        let root = temporary_root("multi-source-security-master");
+        let archive = LocalArchive::new(&root).unwrap();
+        let ingestion = SecurityMasterIngestion::new(archive.clone());
+        ingestion
+            .ingest(
+                &SecCompanyTickerExchangeAdapter,
+                br#"{"data":[[320193,"Apple Inc.","AAPL","Nasdaq"]]}"#,
+                Timestamp::parse("2026-12-18T15:00:00Z").unwrap(),
+            )
+            .unwrap();
+        let first_alpaca = ingestion
+            .ingest(
+                &AlpacaAssetAdapter,
+                br#"[{"id":"b0b6dd9d-8b9b-48a9-ba46-b9d54906e415","class":"us_equity","exchange":"NASDAQ","symbol":"AAPL","name":"Apple Inc. Common Stock","status":"active","tradable":true,"marginable":true,"shortable":true,"easy_to_borrow":true,"fractionable":true,"attributes":[]}]"#,
+                Timestamp::parse("2026-12-18T16:00:00Z").unwrap(),
+            )
+            .unwrap();
+        assert_eq!(first_alpaca.snapshot.entries[0].tradable, Some(true));
+        assert_eq!(first_alpaca.snapshot.entries[0].asset_class, "us_equity");
+        ingestion
+            .ingest(
+                &AlpacaAssetAdapter,
+                br#"[{"id":"b0b6dd9d-8b9b-48a9-ba46-b9d54906e415","class":"us_equity","exchange":"NASDAQ","symbol":"AAPL","name":"Apple Inc. Common Stock","status":"active","tradable":false,"marginable":false,"shortable":false,"easy_to_borrow":false,"fractionable":true,"attributes":[]}]"#,
+                Timestamp::parse("2026-12-18T17:00:00Z").unwrap(),
+            )
+            .unwrap();
+
+        let history = SecurityMasterRepository::new(archive)
+            .load_history()
+            .unwrap();
+        assert_eq!(history.len(), 3);
+        let policy = IdentityResolutionPolicy::parse(include_str!(
+            "../../../config/v2-identity-resolution.conf"
+        ))
+        .unwrap();
+        let before_alpaca = resolve_symbol_across_snapshots(
+            &history,
+            "AAPL",
+            Timestamp::parse("2026-12-18T15:30:00Z").unwrap(),
+            &policy,
+        )
+        .unwrap();
+        assert_eq!(before_alpaca.candidate_count, 1);
+        assert_eq!(before_alpaca.snapshots_considered, 1);
+
+        let first_projection = resolve_symbol_across_snapshots(
+            &history,
+            "AAPL",
+            Timestamp::parse("2026-12-18T16:30:00Z").unwrap(),
+            &policy,
+        )
+        .unwrap();
+        assert_eq!(
+            first_projection.status,
+            IdentityResolutionStatus::ResolvedProvisional
+        );
+        assert_eq!(first_projection.candidate_count, 2);
+        assert_eq!(first_projection.identity_cluster_count, 1);
+        let projection = first_projection.field_projection.unwrap();
+        let company = projection
+            .fields
+            .iter()
+            .find(|field| field.field == "company_name")
+            .unwrap();
+        assert_eq!(company.selected_value.as_deref(), Some("Apple Inc."));
+        assert_eq!(company.agreement, "conflict");
+        let venue = projection
+            .fields
+            .iter()
+            .find(|field| field.field == "venue")
+            .unwrap();
+        assert_eq!(venue.agreement, "agreed");
+        let tradable = projection
+            .fields
+            .iter()
+            .find(|field| field.field == "tradable")
+            .unwrap();
+        assert_eq!(tradable.selected_value.as_deref(), Some("true"));
+
+        let corrected = resolve_symbol_across_snapshots(
+            &history,
+            "AAPL",
+            Timestamp::parse("2026-12-18T17:00:00.000001Z").unwrap(),
+            &policy,
+        )
+        .unwrap();
+        let corrected_tradable = corrected
+            .field_projection
+            .as_ref()
+            .unwrap()
+            .fields
+            .iter()
+            .find(|field| field.field == "tradable")
+            .unwrap();
+        assert_eq!(corrected_tradable.selected_value.as_deref(), Some("false"));
+        assert!(corrected.to_json().contains("identity-resolution-v2"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn identity_resolution_is_knowledge_time_safe_and_never_rewrites_observations() {
         let policy = IdentityResolutionPolicy::parse(include_str!(
             "../../../config/v2-identity-resolution.conf"
@@ -4427,7 +5429,7 @@ mod tests {
         );
         assert_eq!(resolution.candidate_count, 1);
         assert_eq!(
-            resolution.selected.as_ref().unwrap().issuer_id,
+            resolution.selected.as_ref().unwrap().claim.issuer_id,
             "issuer:sec-cik:0000320193"
         );
         assert_eq!(
@@ -4589,25 +5591,23 @@ mod tests {
 
     #[test]
     fn security_master_config_is_fixed_destination_and_bounded() {
-        let config = SecurityMasterSourceConfig::parse(concat!(
-            "security_master_version=1.0.0\n",
-            "sec.enabled=true\n",
-            "sec.source_url=https://www.sec.gov/files/company_tickers_exchange.json\n",
-            "sec.refresh_interval_hours=24\n",
-            "sec.timeout_seconds=20\n",
-            "sec.max_bytes=2097152\n",
-        ))
-        .unwrap();
+        let text = include_str!("../../../config/v2-security-master.conf");
+        let config = SecurityMasterSourceConfig::parse(text).unwrap();
         assert!(config.sec_enabled);
-        assert_eq!(config.refresh_interval_hours, 24);
+        assert!(config.alpaca_enabled);
+        assert_eq!(config.sec_refresh_interval_hours, 24);
+        assert_eq!(config.alpaca_refresh_interval_hours, 24);
         assert!(
-            SecurityMasterSourceConfig::parse(concat!(
-                "security_master_version=1.0.0\n",
-                "sec.enabled=true\n",
-                "sec.source_url=https://example.com/redirect\n",
-                "sec.refresh_interval_hours=24\n",
-                "sec.timeout_seconds=20\n",
-                "sec.max_bytes=2097152\n",
+            SecurityMasterSourceConfig::parse(&text.replace(
+                SecCompanyTickerExchangeAdapter::SOURCE_URL,
+                "https://example.com/redirect"
+            ))
+            .is_err()
+        );
+        assert!(
+            SecurityMasterSourceConfig::parse(&text.replace(
+                AlpacaAssetAdapter::SOURCE_URL,
+                "https://api.alpaca.markets/v2/assets"
             ))
             .is_err()
         );

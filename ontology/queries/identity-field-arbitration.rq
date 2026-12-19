@@ -1,0 +1,18 @@
+PREFIX ts: <https://example.org/market-radar/truth-surface#>
+PREFIX mr: <https://example.org/market-radar/core#>
+
+# Which field-level identity projections were made, did the sources agree,
+# and which immutable provider records were retained as evidence?
+SELECT ?decision ?field ?agreement ?selectedProvider ?providerRecord
+WHERE {
+  GRAPH ?graph {
+    ?resolution a ts:IdentityResolutionDecision ;
+                ts:hasFieldArbitrationDecision ?decision .
+    ?decision ts:arbitratedField ?field ;
+              ts:agreementStatus ?agreement ;
+              ts:selectedProviderIdentifier ?selectedProvider ;
+              ts:consideredProviderRecord ?providerRecord .
+    OPTIONAL { ?decision mr:isFictional ?fictional }
+  }
+}
+ORDER BY ?field ?providerRecord

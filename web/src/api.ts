@@ -14,6 +14,7 @@ import type {
   ExternalReplayPublication,
   ExplanationResponse,
   FusionResponse,
+  IdentityFieldDecision,
   IdentityResolution,
   IntakeDraft,
   IntakeResult,
@@ -342,10 +343,20 @@ export async function loadConnectorStatus(
         orders_permitted: false
       },
       security_master: {
-        provider_id: "sec-edgar-company-tickers-exchange",
+        provider_id: "market-radar-multi-source-projection",
         enabled: true,
         source_url: "https://www.sec.gov/files/company_tickers_exchange.json",
-        refresh_interval_hours: 24
+        refresh_interval_hours: 24,
+        providers: ["sec-edgar-company-tickers-exchange", "alpaca-paper-assets"],
+        alpaca_enabled: true,
+        automatic_refresh_enabled: false,
+        alpaca_source_url:
+          "https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity",
+        alpaca_refresh_interval_hours: 24,
+        alpaca_refresh_state: "waiting-for-credentials",
+        last_alpaca_refresh_at_utc: null,
+        last_alpaca_error: null,
+        orders_permitted: false
       }
     };
   }
@@ -569,6 +580,19 @@ export async function refreshSecurityMaster(
   });
 }
 
+export async function refreshAlpacaSecurityMaster(
+  mode: DemoBundle["mode"]
+): Promise<SecurityMasterSnapshot> {
+  if (forceDemo || mode === "snapshot") {
+    throw new Error("A private local service is required to load Alpaca asset claims.");
+  }
+  return fetchJson<SecurityMasterSnapshot>("/v1/security-master/refresh/alpaca", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    body: ""
+  });
+}
+
 function fictionalSecurityMaster(query: string): SecurityMasterSnapshot {
   const snapshot = fictionalMarketSnapshot();
   const normalized = query.trim().toLowerCase();
@@ -616,6 +640,14 @@ function fictionalSecurityMaster(query: string): SecurityMasterSnapshot {
       company_name: instrument.company_name,
       symbol: instrument.symbol,
       exchange: instrument.venue,
+      asset_id: null,
+      asset_class: "us_equity",
+      asset_status: "fictional",
+      tradable: null,
+      provider_id: "fictional-market-session",
+      source_claim_count: 1,
+      providers: ["fictional-market-session"],
+      conflict_count: 0,
       truth_status: "unverified-provider-claim" as const,
       provider_record_id: `provider-record:fictional:${instrument.symbol}`
     }));
@@ -659,6 +691,12 @@ function fictionalIdentityResolution(symbol: string, at?: string): IdentityResol
       symbol: entry.symbol,
       venue: entry.exchange,
       cik: entry.cik,
+      asset_id: entry.asset_id,
+      asset_class: entry.asset_class,
+      asset_status: entry.asset_status,
+      tradable: entry.tradable,
+      provider_id: entry.provider_id,
+      snapshot_id: snapshot.snapshot_id,
       provider_record_id: entry.provider_record_id,
       source_url: snapshot.source_url,
       receipt_id: snapshot.receipt_id,
@@ -684,7 +722,7 @@ function fictionalIdentityResolution(symbol: string, at?: string): IdentityResol
     .toString(16)
     .padStart(2, "0");
   return {
-    schema_version: "identity-resolution-v1",
+    schema_version: "identity-resolution-v2",
     resolution_id: `sha256:${digestSeed.repeat(32).slice(0, 64)}`,
     status,
     provisional: true,
@@ -695,22 +733,79 @@ function fictionalIdentityResolution(symbol: string, at?: string): IdentityResol
     snapshot_received_at_utc: snapshot.received_at_utc,
     provider_id: snapshot.provider_id,
     policy: {
-      version: "1.0.0",
+      version: "2.0.0",
       fingerprint:
         "sha256:2424242424242424242424242424242424242424242424242424242424242424",
       provider_priority: [
         "sec-edgar-company-tickers-exchange",
+        "alpaca-paper-assets",
         "fictional-market-session"
       ],
+      company_name_provider_priority: [
+        "sec-edgar-company-tickers-exchange",
+        "alpaca-paper-assets",
+        "fictional-market-session"
+      ],
+      security_type_provider_priority: [
+        "alpaca-paper-assets",
+        "sec-edgar-company-tickers-exchange",
+        "fictional-market-session"
+      ],
+      venue_provider_priority: [
+        "alpaca-paper-assets",
+        "sec-edgar-company-tickers-exchange",
+        "fictional-market-session"
+      ],
+      symbol_provider_priority: [
+        "alpaca-paper-assets",
+        "sec-edgar-company-tickers-exchange",
+        "fictional-market-session"
+      ],
+      status_provider_priority: ["alpaca-paper-assets"],
+      tradable_provider_priority: ["alpaca-paper-assets"],
       symbol_match: "exact-case-sensitive",
+      identity_join: "exact-symbol-and-normalized-venue",
       knowledge_time_rule: "snapshot-received-at-or-before-cutoff",
+      conflict_action: "retain-all-claims-and-project-by-policy",
       ambiguity_action: "retain-provider-subject",
       unmatched_action: "retain-provider-subject",
       max_candidates: 25
     },
     selected: candidates.length === 1 ? candidates[0]! : null,
     candidate_count: candidates.length,
+    identity_cluster_count: candidates.length,
+    snapshots_considered: unavailableAtCutoff ? 0 : 1,
     candidates,
+    field_projection:
+      candidates.length === 1
+        ? {
+            agreement_count: 0,
+            conflict_count: 0,
+            single_source_count: 4,
+            providers: ["fictional-market-session"],
+            fields: [
+              ["company_name", candidates[0]!.company_name],
+              ["security_type", candidates[0]!.asset_class ?? "us_equity"],
+              ["venue", candidates[0]!.venue],
+              ["symbol", candidates[0]!.symbol]
+            ].map(([field, value]) => ({
+              field,
+              selected_value: value,
+              selected_provider: "fictional-market-session",
+              agreement: "single-source" as const,
+              evidence: [
+                {
+                  provider_id: "fictional-market-session",
+                  value,
+                  claim_id: candidates[0]!.claim_id,
+                  receipt_id: candidates[0]!.receipt_id,
+                  snapshot_id: snapshot.snapshot_id,
+                  known_from_utc: snapshot.received_at_utc
+                }
+              ]
+            })) as IdentityFieldDecision[]
+          }
+        : null,
     rationale: unavailableAtCutoff
       ? "The active snapshot was received after the requested knowledge-time cutoff and cannot be used without look-ahead."
       : candidates.length === 1

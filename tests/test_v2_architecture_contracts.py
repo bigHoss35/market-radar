@@ -117,6 +117,8 @@ class OntologyRepositoryTests(unittest.TestCase):
             "sm:SecurityMasterEntry",
             "sm:SymbolAssignment",
             "sm:ProviderAssetRecord",
+            "sm:AlpacaAssetRecord",
+            "sm:ProviderSecurityMasterSnapshot",
             "sm:ClassificationAssertion",
             "sm:RelationshipAssertion",
         ):
@@ -133,6 +135,8 @@ class OntologyRepositoryTests(unittest.TestCase):
             "ts:CandidateClaimSet",
             "ts:ArbitrationDecision",
             "ts:IdentityResolutionDecision",
+            "ts:FieldArbitrationDecision",
+            "ts:IdentityCluster",
             "ts:ProjectionUncertainty",
             "ts:knowledgeTimeCutoff",
             "ts:governedByPolicy",
@@ -145,6 +149,8 @@ class OntologyRepositoryTests(unittest.TestCase):
             self.assertIn(term, truth_surface)
         shapes = (ONTOLOGY / "market-radar-shapes.ttl").read_text(encoding="utf-8")
         self.assertIn("mrs:IdentityResolutionDecisionShape", shapes)
+        self.assertIn("mrs:FieldArbitrationDecisionShape", shapes)
+        self.assertIn("mrs:AlpacaAssetRecordShape", shapes)
         self.assertIn('sh:hasValue false', shapes)
 
     def test_intraday_model_preserves_feed_and_exchange_context(self):

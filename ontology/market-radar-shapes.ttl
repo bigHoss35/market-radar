@@ -490,6 +490,20 @@ mrs:IdentityResolutionDecisionShape
         sh:minCount 1 ;
         sh:maxCount 1
     ] ;
+    sh:property [
+        sh:path ts:identityClusterCount ;
+        sh:datatype xsd:nonNegativeInteger ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:consideredSnapshot ;
+        sh:class sm:ProviderSecurityMasterSnapshot
+    ] ;
+    sh:property [
+        sh:path ts:hasFieldArbitrationDecision ;
+        sh:class ts:FieldArbitrationDecision
+    ] ;
     sh:or (
         [
             sh:property [ sh:path ts:resolutionStatus ; sh:hasValue "resolved-provisional" ] ;
@@ -501,6 +515,61 @@ mrs:IdentityResolutionDecisionShape
             sh:property [ sh:path ts:selectedSecurityMasterEntry ; sh:maxCount 0 ]
         ]
     ) .
+
+mrs:FieldArbitrationDecisionShape
+    a sh:NodeShape ;
+    sh:targetClass ts:FieldArbitrationDecision ;
+    sh:property [
+        sh:path ts:arbitratedField ;
+        sh:datatype xsd:string ;
+        sh:in ("company_name" "security_type" "venue" "symbol" "status" "tradable") ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:agreementStatus ;
+        sh:datatype xsd:string ;
+        sh:in ("agreed" "single-source" "conflict" "unknown") ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:selectedProviderIdentifier ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:consideredProviderRecord ;
+        sh:class sm:ProviderAssetRecord ;
+        sh:minCount 1
+    ] .
+
+mrs:AlpacaAssetRecordShape
+    a sh:NodeShape ;
+    sh:targetClass sm:AlpacaAssetRecord ;
+    sh:property [
+        sh:path sm:providerAssetIdentifier ;
+        sh:datatype xsd:string ;
+        sh:pattern "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [ sh:path sm:providerAssetClass ; sh:hasValue "us_equity" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sm:providerAssetName ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sm:providerSymbol ; sh:datatype xsd:string ; sh:pattern "^[A-Z0-9.-]{1,32}$" ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sm:providerVenueCode ; sh:datatype xsd:string ; sh:minLength 1 ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sm:providerAssetStatus ; sh:datatype xsd:string ; sh:in ("active" "inactive") ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sm:providerTradable ; sh:datatype xsd:boolean ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:receivedAt ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+mrs:ProviderSecurityMasterSnapshotShape
+    a sh:NodeShape ;
+    sh:targetClass sm:ProviderSecurityMasterSnapshot ;
+    sh:property [ sh:path sm:hasProviderAssetRecord ; sh:class sm:ProviderAssetRecord ; sh:minCount 1 ] ;
+    sh:property [ sh:path mr:receivedAt ; sh:datatype xsd:dateTimeStamp ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path mr:contentHash ; sh:datatype xsd:string ; sh:pattern "^sha256:[0-9a-f]{64}$" ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 mrs:LineagedActivityShape
     a sh:NodeShape ;

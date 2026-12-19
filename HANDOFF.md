@@ -47,19 +47,25 @@ for a later S3-compatible adapter. The React client polls only the data that can
 actually change and surfaces live failures instead of silently replacing them
 with fictional fallback data.
 
-The real-data foundation is now operational. `crates/connectors` contains a
-provider-neutral security-master adapter and market-message adapter. The local
+The real-data foundation is now operational. `crates/connectors` contains
+provider-neutral security-master and market-message adapter boundaries. The local
 admin UI's **Universe** panel can refresh the reviewed SEC
 `company_tickers_exchange.json` destination, using a transient operator contact
 for the SEC User-Agent, then archive raw bytes and receipt before parsing. The
 result is an immutable, fingerprinted snapshot of unverified issuer/name,
-ticker and exchange claims; it is searchable and survives restart. The public
-service cannot refresh it. A separate fingerprinted identity resolver now maps
-an immutable provider symbol to zero or one provisional Company → Security →
-Listing → Symbol Assignment path. It enforces the snapshot receipt-time cutoff,
-retains ambiguity and unmatched provider subjects, and exposes its candidates,
-rationale, uncertainty, policy, and lineage in the Universe UI. It does not
-rewrite stored observations or declare the selected claim true. The Alpaca market-data adapter decodes and validates
+ticker and exchange claims; it is searchable and survives restart. A second
+fixed-host helper retrieves Alpaca's read-only paper asset catalog with the
+existing Keychain pair. The private service refreshes it automatically on a
+bounded schedule; raw bytes and receipt precede parsing and every snapshot
+version remains addressable in a durable history catalog. The public service
+cannot refresh either source. A fingerprinted multi-source resolver maps an
+immutable provider symbol to zero or one provisional Company → Security →
+Listing → Symbol Assignment path. It chooses only snapshots known at the
+cutoff, clusters by exact symbol and normalized venue, and arbitrates name,
+type, venue, symbol, status, and tradability independently. The Universe UI
+exposes agreements, conflicts, selected values, all source evidence, policy and
+receipt lineage. It does not rewrite observations or declare the projection
+true. The Alpaca market-data adapter decodes and validates
 official trade, quote and trading-status frames with separate original
 provider, normalized provider and receipt times. The private **Live data** flow
 stores an atomic credential pair in macOS Keychain, launches a fixed-host
@@ -99,8 +105,8 @@ Preserve version 0.2 as a working reference and continue version 2 side by side.
 The initial ontology, guided interface, full fictional market session, semantic
 intraday state projection and local strategy lab are now implemented. Keep the
 next work focused on exercising entitlement-aware recovery with the owner's
-account, adding a second reference-data source for per-field identity arbitration,
-receipt-first calendar refresh, authenticated GitOps config promotion, an
+account, prospective recovery testing, receipt-first calendar refresh,
+authenticated GitOps config promotion, an
 S3-compatible `ObjectStore` adapter, remaining
 manifest/event/projection store interfaces and point-in-time ML dataset export;
 do not add GraphRAG before the

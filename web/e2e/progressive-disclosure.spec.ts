@@ -141,7 +141,7 @@ test("keeps the ticker universe claim-based and progressively disclosed", async 
   await expect(
     dialog.getByRole("heading", { name: "Explore what each ticker refers to" })
   ).toBeVisible();
-  await expect(dialog.getByText(/provider claims loaded|Fictional seed universe/)).toBeVisible();
+  await expect(dialog.getByText(/claims are being compared|One external source is loaded|Fictional seed universe/)).toBeVisible();
   const firstCompany = dialog.locator(".universe-entry").first();
   await firstCompany.locator("summary").click();
   await expect(firstCompany.getByText("Projected security")).toBeVisible();
@@ -152,6 +152,12 @@ test("keeps the ticker universe claim-based and progressively disclosed", async 
     dialog.getByRole("heading", { name: "XYZF has one supported path" })
   ).toBeVisible();
   await expect(dialog.getByText("Provisional projection")).toBeVisible();
+  const fusion = dialog.getByText(/How the sources (fit together|disagree)/);
+  await expect(fusion).toBeVisible();
+  if ((await fusion.textContent())?.includes("fit together")) {
+    await fusion.click();
+  }
+  await expect(dialog.getByText("Company name")).toBeVisible();
   await dialog.getByText("Why did the resolver say this?").click();
   await expect(dialog.getByText("listing:provider-projection:alpaca:XYZF")).toBeVisible();
 });

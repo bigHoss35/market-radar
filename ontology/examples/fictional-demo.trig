@@ -716,6 +716,9 @@ ex:truth-surface {
         ts:resolutionPolicyFingerprint "sha256:2424242424242424242424242424242424242424242424242424242424242424" ;
         ts:observationSubjectRewritten false ;
         ts:isProvisionalProjection true ;
+        ts:identityClusterCount "1"^^xsd:nonNegativeInteger ;
+        ts:consideredSnapshot ex:FictionalSecIdentitySnapshot, ex:FictionalAlpacaIdentitySnapshot ;
+        ts:hasFieldArbitrationDecision ex:FictionalNameArbitration, ex:FictionalVenueArbitration ;
         ts:validTimeBasis "first-observed-by-market-radar-not-source-effective-time" ;
         ts:governedByPolicy ex:SectorProjectionPolicy ;
         mr:isFictional true .
@@ -729,6 +732,55 @@ ex:truth-surface {
         mr:contentHash "sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" ;
         mr:receivedAt "2026-12-16T14:32:01Z"^^xsd:dateTimeStamp ;
         sm:providerAssetIdentifier "provider-fictional-xyzf" ;
+        mr:isFictional true .
+
+    ex:FictionalAlpacaAssetRecord
+        a sm:AlpacaAssetRecord, sm:ProviderAssetRecord, mr:SourceArtifact ;
+        rdfs:label "Fictional Alpaca-shaped paper asset record for XYZF" ;
+        mr:providedBy ex:FictionalMarketSource ;
+        mr:sourceRecordId "fictional-alpaca-paper-asset-xyzf" ;
+        mr:sourceUrl "https://paper-assets.example.invalid/v2/assets/XYZF"^^xsd:anyURI ;
+        mr:contentHash "sha256:a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2" ;
+        mr:receivedAt "2026-12-16T14:32:01.500Z"^^xsd:dateTimeStamp ;
+        sm:providerAssetIdentifier "b0b6dd9d-8b9b-48a9-ba46-b9d54906e415" ;
+        sm:providerAssetClass "us_equity" ;
+        sm:providerAssetName "Aster Industries Common Stock" ;
+        sm:providerSymbol "XYZF" ;
+        sm:providerVenueCode "FICTIONAL" ;
+        sm:providerAssetStatus "active" ;
+        sm:providerTradable true ;
+        mr:isFictional true .
+
+    ex:FictionalSecIdentitySnapshot
+        a sm:ProviderSecurityMasterSnapshot ;
+        sm:hasProviderAssetRecord ex:FictionalProviderAssetRecord ;
+        mr:receivedAt "2026-12-16T14:32:01Z"^^xsd:dateTimeStamp ;
+        mr:contentHash "sha256:a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3" ;
+        mr:isFictional true .
+
+    ex:FictionalAlpacaIdentitySnapshot
+        a sm:ProviderSecurityMasterSnapshot ;
+        sm:hasProviderAssetRecord ex:FictionalAlpacaAssetRecord ;
+        mr:receivedAt "2026-12-16T14:32:01.500Z"^^xsd:dateTimeStamp ;
+        mr:contentHash "sha256:a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4" ;
+        mr:isFictional true .
+
+    ex:FictionalNameArbitration
+        a ts:FieldArbitrationDecision ;
+        ts:arbitratedField "company_name" ;
+        ts:agreementStatus "conflict" ;
+        ts:selectedProviderIdentifier "fictional-sec-association" ;
+        ts:consideredProviderRecord ex:FictionalProviderAssetRecord, ex:FictionalAlpacaAssetRecord ;
+        ts:governedByPolicy ex:SectorProjectionPolicy ;
+        mr:isFictional true .
+
+    ex:FictionalVenueArbitration
+        a ts:FieldArbitrationDecision ;
+        ts:arbitratedField "venue" ;
+        ts:agreementStatus "agreed" ;
+        ts:selectedProviderIdentifier "fictional-alpaca-paper-assets" ;
+        ts:consideredProviderRecord ex:FictionalProviderAssetRecord, ex:FictionalAlpacaAssetRecord ;
+        ts:governedByPolicy ex:SectorProjectionPolicy ;
         mr:isFictional true .
 
     ex:ProviderClassificationObservation

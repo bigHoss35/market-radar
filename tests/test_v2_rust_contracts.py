@@ -90,18 +90,26 @@ class RustWorkspaceContractTests(unittest.TestCase):
             "sec.source_url=https://www.sec.gov/files/company_tickers_exchange.json",
             config,
         )
+        self.assertIn(
+            "alpaca.source_url=https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity",
+            config,
+        )
+        self.assertIn("scripts/fetch-alpaca-assets.py", (ROOT / "crates" / "api" / "src" / "lib.rs").read_text(encoding="utf-8"))
         identity_policy = (
             ROOT / "config" / "v2-identity-resolution.conf"
         ).read_text(encoding="utf-8")
         for boundary in (
             "symbol_match=exact-case-sensitive",
+            "identity_join=exact-symbol-and-normalized-venue",
             "knowledge_time_rule=snapshot-received-at-or-before-cutoff",
+            "conflict_action=retain-all-claims-and-project-by-policy",
             "ambiguity_action=retain-provider-subject",
             "unmatched_action=retain-provider-subject",
         ):
             self.assertIn(boundary, identity_policy)
         self.assertIn("IdentityResolutionPolicy", connectors)
         self.assertIn("observation_subject_rewritten", connectors)
+        self.assertIn("resolve_symbol_across_snapshots", connectors)
 
     def test_fusion_policy_is_field_specific_and_auditable(self):
         policy = (ROOT / "config" / "v2-fusion-policy.conf").read_text(encoding="utf-8")

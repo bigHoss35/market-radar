@@ -15,8 +15,8 @@
     dcterms:description "Versioned projections from source claims to provisional, knowledge-time-aware beliefs without discarding disagreement or lineage."@en ;
     dcterms:issued "2026-12-17"^^xsd:date ;
     dcterms:modified "2026-12-19"^^xsd:date ;
-    owl:versionInfo "0.2.0-conceptual" ;
-    owl:versionIRI <https://example.org/market-radar/truth-surface/0.2.0> ;
+    owl:versionInfo "0.3.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/truth-surface/0.3.0> ;
     owl:imports
         <https://example.org/market-radar/core>,
         <https://example.org/market-radar/security-master> .
@@ -48,6 +48,16 @@ ts:IdentityResolutionDecision a owl:Class ;
     rdfs:subClassOf ts:ArbitrationDecision ;
     rdfs:label "identity-resolution decision"@en ;
     skos:definition "A knowledge-time-safe, policy-governed decision that links an immutable provider subject to zero or one provisional security-master entry while retaining every candidate and ambiguity."@en .
+
+ts:FieldArbitrationDecision a owl:Class ;
+    rdfs:subClassOf ts:ArbitrationDecision ;
+    rdfs:label "field arbitration decision"@en ;
+    skos:definition "A policy-governed selection for one field over retained provider records, including agreement, conflict, and single-source outcomes."@en .
+
+ts:IdentityCluster a owl:Class ;
+    rdfs:subClassOf mr:InformationArtifact ;
+    rdfs:label "identity cluster"@en ;
+    skos:definition "A provisional grouping of provider records under the configured identity-join rule; a cluster is not a canonical entity assertion."@en .
 
 ts:ProjectionUncertainty a owl:Class ;
     rdfs:subClassOf mr:ResearchArtifact ;
@@ -173,6 +183,41 @@ ts:validTimeBasis a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:range xsd:string ;
     rdfs:label "valid-time basis"@en ;
     skos:definition "A statement of whether the source supplied authoritative effective time or the projection relies on Market Radar first-observed time."@en .
+
+ts:hasFieldArbitrationDecision a owl:ObjectProperty ;
+    rdfs:domain ts:IdentityResolutionDecision ;
+    rdfs:range ts:FieldArbitrationDecision ;
+    rdfs:label "has field arbitration decision"@en .
+
+ts:arbitratedField a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:FieldArbitrationDecision ;
+    rdfs:range xsd:string ;
+    rdfs:label "arbitrated field"@en .
+
+ts:agreementStatus a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:FieldArbitrationDecision ;
+    rdfs:range xsd:string ;
+    rdfs:label "agreement status"@en .
+
+ts:selectedProviderIdentifier a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:FieldArbitrationDecision ;
+    rdfs:range xsd:string ;
+    rdfs:label "selected provider identifier"@en .
+
+ts:consideredProviderRecord a owl:ObjectProperty ;
+    rdfs:domain ts:FieldArbitrationDecision ;
+    rdfs:range sm:ProviderAssetRecord ;
+    rdfs:label "considered provider record"@en .
+
+ts:identityClusterCount a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:IdentityResolutionDecision ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "identity cluster count"@en .
+
+ts:consideredSnapshot a owl:ObjectProperty ;
+    rdfs:domain ts:IdentityResolutionDecision ;
+    rdfs:range sm:ProviderSecurityMasterSnapshot ;
+    rdfs:label "considered snapshot"@en .
 
 ts:governedByPolicy a owl:ObjectProperty ;
     rdfs:range mr:Policy ;

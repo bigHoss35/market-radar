@@ -26,6 +26,9 @@ prediction, profit estimate, or recommendation.
 
 ## Identity and point-in-time reference
 
+- **CQ-ID-010:** At a knowledge-time cutoff, which provider snapshots were eligible, which identity cluster was selected, and which later corrections were excluded?
+- **CQ-ID-011:** For each projected identity field, which source claim won by policy, did the sources agree or conflict, and which receipts preserve the non-selected values?
+
 - **CQ-ID-001:** Which issuer issued a security at a specified time?
 - **CQ-ID-002:** Which listing represented a security on a market venue at a
   specified time?
@@ -438,6 +441,7 @@ questions against `ontology/examples/fictional-demo.trig`:
 | `change-capture-lineage.rq` | CQ-CDC-001 through CQ-CDC-005 |
 | `security-master-identity.rq` | CQ-ID-001 through CQ-ID-003, CQ-ID-008 |
 | `identity-resolution.rq` | CQ-ID-005, CQ-ID-006, CQ-ID-008 |
+| `identity-field-arbitration.rq` | CQ-ID-010, CQ-ID-011 |
 | `taxonomy-classifications.rq` | CQ-ID-009, CQ-EV-003, CQ-EV-009 |
 | `truth-surface-projection.rq` | CQ-FUSE-001 through CQ-FUSE-006, CQ-TS-001 through CQ-TS-003 |
 | `intraday-observation-context.rq` | CQ-MKT-001 through CQ-MKT-003 |

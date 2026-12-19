@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import {
   loadConnectorStatus,
   loadSecurityMaster,
+  refreshAlpacaSecurityMaster,
   refreshSecurityMaster,
   resolveSecurityMaster
 } from "../api";
@@ -89,6 +90,20 @@ export function SecurityMasterPanel({
     }
   }
 
+  async function refreshAlpaca() {
+    setBusy(true);
+    setError("");
+    try {
+      setSnapshot(await refreshAlpacaSecurityMaster(mode));
+      setResolution(null);
+      setConnectors(await loadConnectorStatus(mode));
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="dialog-backdrop" role="presentation">
       <section
@@ -116,11 +131,19 @@ export function SecurityMasterPanel({
             <section className={`universe-status ${snapshot.fictional ? "is-fictional" : "is-external"}`}>
               <span aria-hidden="true">{snapshot.fictional ? "○" : "✓"}</span>
               <div>
-                <strong>{snapshot.fictional ? "Fictional seed universe" : "SEC provider claims loaded"}</strong>
+                <strong>
+                  {snapshot.fictional
+                    ? "Fictional seed universe"
+                    : snapshot.mode === "multi-source-projection"
+                      ? "SEC and Alpaca claims are being compared"
+                      : "One external source is loaded"}
+                </strong>
                 <p>
                   {snapshot.fictional
                     ? "Four clearly fictional identities keep the guided replay usable."
-                    : `${snapshot.counts.entries.toLocaleString()} ticker/exchange associations are available for exploration.`}
+                    : snapshot.mode === "multi-source-projection"
+                      ? `${snapshot.counts.entries.toLocaleString()} identities are projected from ${snapshot.counts.providers} independent sources.`
+                      : `${snapshot.counts.entries.toLocaleString()} source claims are available for exploration.`}
                 </p>
               </div>
             </section>
@@ -129,6 +152,7 @@ export function SecurityMasterPanel({
               <span><strong>{snapshot.counts.entries.toLocaleString()}</strong> associations</span>
               <span><strong>{snapshot.counts.issuers.toLocaleString()}</strong> issuers</span>
               <span><strong>{snapshot.counts.exchanges}</strong> venues</span>
+              {snapshot.counts.providers && <span><strong>{snapshot.counts.providers}</strong> sources</span>}
             </div>
 
             <form className="universe-search" onSubmit={search}>
@@ -173,6 +197,37 @@ export function SecurityMasterPanel({
                   </p>
                 )}
 
+                {resolution.field_projection && (
+                  <details className="identity-fusion" open={resolution.field_projection.conflict_count > 0}>
+                    <summary>
+                      How the sources {resolution.field_projection.conflict_count > 0 ? "disagree" : "fit together"}
+                    </summary>
+                    <p>
+                      Each row is selected independently by policy. A conflict stays visible and never deletes either source claim.
+                    </p>
+                    <div className="identity-field-list">
+                      {resolution.field_projection.fields.map((field) => (
+                        <details className={`identity-field is-${field.agreement}`} key={field.field}>
+                          <summary>
+                            <span>{fieldLabel(field.field)}</span>
+                            <strong>{displayFieldValue(field.selected_value)}</strong>
+                            <small>{agreementLabel(field.agreement)}</small>
+                          </summary>
+                          <ul>
+                            {field.evidence.map((evidence) => (
+                              <li key={`${field.field}-${evidence.claim_id}`}>
+                                <span>{providerLabel(evidence.provider_id)}</span>
+                                <strong>{displayFieldValue(evidence.value)}</strong>
+                                <small>known {formatUtcTime(evidence.known_from_utc)}</small>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ))}
+                    </div>
+                  </details>
+                )}
+
                 <details className="identity-why">
                   <summary>Why did the resolver say this?</summary>
                   <p>{resolution.rationale}</p>
@@ -181,6 +236,7 @@ export function SecurityMasterPanel({
                     <div><dt>Knowledge cutoff</dt><dd>{formatUtcTime(resolution.knowledge_at_utc)}</dd></div>
                     <div><dt>Snapshot received</dt><dd>{formatUtcTime(resolution.snapshot_received_at_utc)}</dd></div>
                     <div><dt>Claims considered</dt><dd>{resolution.candidate_count}</dd></div>
+                    <div><dt>Snapshots considered</dt><dd>{resolution.snapshots_considered}</dd></div>
                     <div><dt>Policy</dt><dd><code>{compactFingerprint(resolution.policy.fingerprint)}</code></dd></div>
                   </dl>
                   <p className="identity-caveat">{resolution.uncertainties[1]}</p>
@@ -196,7 +252,14 @@ export function SecurityMasterPanel({
                   <details className="universe-entry" key={entry.claim_id}>
                     <summary>
                       <span>{entry.symbol}</span>
-                      <div><strong>{entry.company_name}</strong><small>{entry.exchange} · source claim</small></div>
+                      <div>
+                        <strong>{entry.company_name}</strong>
+                        <small>
+                          {entry.exchange} · {entry.source_claim_count > 1
+                            ? `${entry.source_claim_count} source claims`
+                            : "source claim"}
+                        </small>
+                      </div>
                       <b aria-hidden="true">+</b>
                     </summary>
                     <ol>
@@ -204,19 +267,50 @@ export function SecurityMasterPanel({
                       <li><span>Projected security</span><code>{entry.security_id}</code></li>
                       <li><span>Projected listing</span><code>{entry.listing_id}</code></li>
                       <li><span>Time-bounded symbol</span><code>{entry.symbol_assignment_id}</code></li>
+                      {entry.asset_id && <li><span>Alpaca asset</span><code>{entry.asset_id}</code></li>}
                     </ol>
                     <p>
                       {entry.cik ? `SEC CIK ${entry.cik}. ` : ""}
-                      This row has not been promoted to canonical truth.
+                      {entry.asset_status ? `Asset status ${entry.asset_status}. ` : ""}
+                      {entry.tradable !== null ? `Tradable at Alpaca: ${entry.tradable ? "yes" : "no"}. ` : ""}
+                      This projection has not been promoted to canonical truth.
                     </p>
                   </details>
                 ))
               )}
             </div>
 
-            {snapshot.fictional && editable && connectors?.security_master.enabled && (
-              <details className="universe-refresh">
-                <summary>Load current SEC ticker associations</summary>
+            {editable && connectors?.security_master.enabled && (
+              <details className="universe-refresh" open={snapshot.fictional}>
+                <summary>Bring in reference claims</summary>
+                <div className="reference-source-card">
+                  <div>
+                    <strong>Alpaca asset catalog</strong>
+                    <p>
+                      Read-only asset IDs, names, symbols, venues, status, and tradability. The local service refreshes this automatically every {connectors.security_master.alpaca_refresh_interval_hours} hours.
+                    </p>
+                    <small>
+                      {connectors.market_data.credentials_configured
+                        ? `Automation is ${connectors.security_master.alpaca_refresh_state.replaceAll("-", " ")}.`
+                        : "Add Alpaca paper keys in Live data first."}
+                    </small>
+                  </div>
+                  <button
+                    className="button button-primary"
+                    type="button"
+                    onClick={refreshAlpaca}
+                    disabled={busy || !connectors.market_data.credentials_configured}
+                  >
+                    {busy ? "Loading and checking…" : "Load Alpaca claims now"}
+                  </button>
+                </div>
+                <div className="reference-source-card">
+                  <div>
+                    <strong>SEC ticker associations</strong>
+                    <p>
+                      Issuer CIK, name, ticker, and exchange from the fixed SEC file. Your contact is sent to SEC for this request only.
+                    </p>
+                  </div>
                 <p>
                   This fixed-destination refresh stores the raw SEC response and receipt before parsing.
                   SEC asks automated clients to identify a contact; the email is used for that request only and is not stored.
@@ -233,10 +327,11 @@ export function SecurityMasterPanel({
                 <button className="button button-primary" type="button" onClick={refresh} disabled={busy}>
                   {busy ? "Loading and checking…" : "Load SEC claims"}
                 </button>
+                </div>
               </details>
             )}
 
-            {snapshot.fictional && !editable && (
+            {!editable && (
               <p className="plain-note">
                 External refresh is available only on the private local admin service. The public showcase stays read-only.
               </p>
@@ -251,12 +346,13 @@ export function SecurityMasterPanel({
                 <div><dt>Computed</dt><dd>{formatUtcTime(snapshot.computed_at_utc)}</dd></div>
                 <div><dt>Snapshot</dt><dd><code>{compactFingerprint(snapshot.snapshot_id)}</code></dd></div>
                 <div><dt>Duplicates</dt><dd>{snapshot.counts.semantic_duplicates}</dd></div>
+                {snapshot.counts.historical_snapshots && <div><dt>Historical snapshots</dt><dd>{snapshot.counts.historical_snapshots}</dd></div>}
                 <div><dt>Alpaca market adapter</dt><dd>{connectors?.market_data.transport_state ?? "Checking"} · no orders</dd></div>
               </dl>
             </details>
 
             <p className="plain-note flow-note">
-              SEC says this association file is periodically updated and does not guarantee accuracy or scope. Market Radar therefore preserves it as evidence and projects identities without declaring them true.
+              SEC does not guarantee its association file’s accuracy or scope, and Alpaca describes availability on its own platform. Market Radar preserves both as timestamped evidence and projects fields without declaring either source to be objective truth.
             </p>
           </div>
         )}
@@ -284,4 +380,39 @@ function resolutionTitle(resolution: IdentityResolution): string {
     case "unresolved":
       return `${resolution.observed_symbol} has no identity claim yet`;
   }
+}
+
+function fieldLabel(field: string): string {
+  return {
+    company_name: "Company name",
+    security_type: "Security type",
+    venue: "Venue",
+    symbol: "Symbol",
+    status: "Asset status",
+    tradable: "Tradable at Alpaca"
+  }[field] ?? field;
+}
+
+function displayFieldValue(value: string | null): string {
+  if (value === null || value === "") return "Unknown";
+  if (value === "true") return "Yes";
+  if (value === "false") return "No";
+  return value.replaceAll("_", " ");
+}
+
+function agreementLabel(agreement: string): string {
+  return {
+    agreed: "sources agree",
+    "single-source": "one source",
+    conflict: "sources differ",
+    unknown: "not supplied"
+  }[agreement] ?? agreement;
+}
+
+function providerLabel(provider: string): string {
+  return {
+    "sec-edgar-company-tickers-exchange": "SEC",
+    "alpaca-paper-assets": "Alpaca",
+    "fictional-market-session": "Fictional demo"
+  }[provider] ?? provider;
 }

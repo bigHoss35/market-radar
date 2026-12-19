@@ -35,16 +35,27 @@ duplicates collapse into a fingerprinted snapshot. SEC explicitly does not
 guarantee that file's accuracy or scope, so every row remains an unverified
 provider claim rather than becoming canonical truth.
 
+The same private service retrieves Alpaca's read-only paper asset catalog from
+the fixed `/v2/assets` destination with the existing Keychain pair. It refreshes
+on a bounded 24-hour schedule, retries safely, and has no account, position,
+broker, or order path. Stable Alpaca asset ID, asset class, name, symbol, venue,
+status, and platform tradability are archived as a second set of immutable
+provider claims. Every provider version remains in a durable history catalog,
+so a replay cutoff selects the newest snapshot actually received by that time
+and cannot see later corrections.
+
 A fingerprinted identity-resolution policy now projects a ticker observation
-through Company → Security → Listing → time-bounded Symbol Assignment. The
-resolver is exact, knowledge-time safe, and deliberately fail-closed: one
-matching claim is `resolved-provisional`, multiple matches are `ambiguous`, no
-match is `unresolved`, and a snapshot received after the requested cutoff is
-`not-known-at-cutoff`. Every outcome retains the immutable provider subject,
-candidate claims, policy fingerprint, receipt-time validity caveat, and source
-lineage. The Universe UI reveals that path one step at a time; it never silently
-rewrites an observation or promotes the result to objective truth. The reviewed
-behavior is configured in `config/v2-identity-resolution.conf`.
+through Company → Security → Listing → time-bounded Symbol Assignment. Claims
+join only on exact symbol plus normalized venue. Company name, security type,
+venue, symbol, status, and tradability are arbitrated independently with
+explicit provider priority. Agreement, single-source support, conflicts, and
+every non-selected value remain visible with claim, receipt, snapshot, and
+policy lineage. The resolver is exact, knowledge-time safe, and deliberately
+fail-closed: one identity cluster is `resolved-provisional`, multiple clusters
+are `ambiguous`, no match is `unresolved`, and only future snapshots yields
+`not-known-at-cutoff`. The Universe UI reveals the result one layer at a time;
+it never rewrites an observation or promotes the projection to objective truth.
+The reviewed behavior is configured in `config/v2-identity-resolution.conf`.
 
 All committed demonstrations are fictional. Research priority, fused fields,
 semantic states, and simulations are derived research artifacts—not verified
@@ -175,6 +186,13 @@ private archive; the UI offers a simple pause/resume control with schedule and
 audit details behind a drill-down. All normalized timestamps use a fixed six
 fractional digits. Higher-precision provider text remains preserved separately,
 so the system never invents source precision. The recorder cannot place orders.
+
+Reference-data automation runs beside, not inside, the market observer. The
+Alpaca asset helper accepts credentials only through a private length-prefixed
+pipe and can reach only the paper Trading API asset path. Rust stores the exact
+bytes and receipt before parsing and publishes a snapshot only after bounded
+structural and semantic checks pass. The current projection is UI-friendly;
+immutable snapshots remain training/replay evidence and are never overwritten.
 
 The first automated connector is intentionally a local, non-resolving fictional
 stream. `archives/fixtures/fictional-stream/intraday-session.mrscenario` defines

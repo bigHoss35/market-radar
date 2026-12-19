@@ -34,10 +34,11 @@ retrieves trades and quotes for the explicit watchlist after reconnect, and the
 Rust parent receipts each page before validation. Provider 401, 403 and 429
 responses, truncation, and symbol caps remain visible recovery outcomes. A
 separate human action seals accepted observations into compressed external
-replay packs and a UI playhead; the fictional replay is untouched. The next
-connector milestone is provider-symbol arbitration against the reviewed
-security master and prospective recovery testing with the owner's entitlement,
-not a broker endpoint.
+replay packs and a UI playhead; the fictional replay is untouched. Provider
+symbols can now be resolved against the reviewed multi-source security master.
+The next connector milestone is attaching those resolution fingerprints to
+sealed market replay plus prospective recovery testing with the owner's
+entitlement, not a broker endpoint.
 
 The private always-on recorder is implemented around that connector. A strict,
 fingerprinted config schedules the initial SPY/AAPL/MSFT IEX watchlist only for
@@ -50,24 +51,28 @@ original provider timestamp text remains a separate evidence field. The next
 calendar step is an authenticated, receipt-first refresh from Alpaca's read-only
 calendar endpoint with human review before activation.
 
-The first external security-master source is also implemented. The local admin
+The first two external security-master sources are implemented. The local admin
 UI can retrieve the SEC company/ticker/exchange association file from the fixed
 official URL. Raw bytes and receipt are stored before parsing, malformed input
 is quarantined, and the active fingerprinted snapshot survives restart. These
 rows are source claims only: SEC states that it does not guarantee their
-accuracy or scope, and the file is not a complete security master. Later Alpaca
-asset and licensed reference-data claims can be fused per field without erasing
-the SEC evidence.
+accuracy or scope, and the file is not a complete security master. Alpaca's
+read-only paper asset catalog is retrieved from a second fixed destination with
+the Keychain pair, then archived and receipted before parsing. Its asset ID,
+class, name, symbol, venue, active status, and platform tradability remain
+source claims. A private scheduler refreshes the catalog every 24 hours with a
+bounded retry; there is no order or account endpoint in the helper.
 
-The first identity projection is now executable. A versioned, fingerprinted
-policy resolves an exact ticker against only the active snapshot known by the
-requested cutoff. It returns `resolved-provisional`, `ambiguous`, `unresolved`,
-or `not-known-at-cutoff`, retains all candidate claims, and never rewrites the
-provider-specific subject on a market observation. Receipt time is explicitly
-recorded as the current known-from basis because the SEC association file does
-not supply authoritative effective dates or permanent security identifiers.
-The next identity step is a second provider plus per-field arbitration and
-correction history, not silent promotion of the SEC row to truth.
+The identity projection is now multi-source. A versioned, fingerprinted policy
+selects the newest SEC and Alpaca snapshots known by the requested cutoff,
+groups claims by exact ticker and normalized venue, and arbitrates company name,
+security type, venue, symbol, status, and tradability separately. It returns
+`resolved-provisional`, `ambiguous`, `unresolved`, or `not-known-at-cutoff`,
+retains all candidates and field conflicts, and never rewrites the provider
+subject on a market observation. Receipt time is explicitly the known-from
+basis because neither source supplies authoritative issuer/security effective
+dates. Historical snapshot selection prevents later corrections from leaking
+into earlier replay.
 
 The always-on control path is now exercised end to end with a generated,
 non-resolving fictional stream. The Rust CDC supervisor uses a durable source
@@ -86,6 +91,8 @@ Official references:
 - https://docs.alpaca.markets/us/docs/streaming-market-data
 - https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data
 - https://docs.alpaca.markets/us/reference/legacycalendar
+- https://docs.alpaca.markets/us/v1.1/reference/get-v2-assets-1
+- https://docs.alpaca.markets/us/docs/authentication
 - https://www.nyse.com/trade/hours-calendars
 - https://docs.alpaca.markets/us/reference/stocksnapshots-1
 - https://docs.alpaca.markets/us/reference/news-3

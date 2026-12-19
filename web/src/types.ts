@@ -285,12 +285,20 @@ export interface SecurityMasterEntry {
   company_name: string;
   symbol: string;
   exchange: string;
-  truth_status: "unverified-provider-claim";
+  asset_id: string | null;
+  asset_class: string | null;
+  asset_status: string | null;
+  tradable: boolean | null;
+  provider_id: string;
+  source_claim_count: number;
+  providers: string[];
+  conflict_count: number;
+  truth_status: "unverified-provider-claim" | "policy-projected-provider-claims";
   provider_record_id: string;
 }
 
 export interface SecurityMasterSnapshot {
-  mode: "fictional-seed" | "external-provider-claims";
+  mode: "fictional-seed" | "external-provider-claims" | "multi-source-projection";
   fictional: boolean;
   snapshot_id: string;
   provider_id: string;
@@ -300,9 +308,21 @@ export interface SecurityMasterSnapshot {
   computed_at_utc: string;
   raw_artifact_id: string;
   receipt_id: string;
-  truth_status: "provider-claims-not-canonical-truth";
+  truth_status:
+    | "provider-claims-not-canonical-truth"
+    | "policy-projected-provider-claims-not-canonical-truth";
+  sources?: Array<{
+    provider_id: string;
+    source_url: string;
+    snapshot_id: string;
+    received_at_utc: string;
+    entry_count: number;
+  }>;
   counts: {
     entries: number;
+    raw_claims?: number;
+    providers?: number;
+    historical_snapshots?: number;
     issuers: number;
     exchanges: number;
     semantic_duplicates: number;
@@ -327,6 +347,12 @@ export interface IdentityResolutionCandidate {
   symbol: string;
   venue: string;
   cik: string | null;
+  asset_id: string | null;
+  asset_class: string | null;
+  asset_status: string | null;
+  tradable: boolean | null;
+  provider_id: string;
+  snapshot_id: string;
   provider_record_id: string;
   source_url: string;
   receipt_id: string;
@@ -335,8 +361,33 @@ export interface IdentityResolutionCandidate {
   valid_time_basis: "first-observed-by-market-radar-not-source-effective-time";
 }
 
+export interface IdentityFieldEvidence {
+  provider_id: string;
+  value: string;
+  claim_id: string;
+  receipt_id: string;
+  snapshot_id: string;
+  known_from_utc: string;
+}
+
+export interface IdentityFieldDecision {
+  field: "company_name" | "security_type" | "venue" | "symbol" | "status" | "tradable";
+  selected_value: string | null;
+  selected_provider: string | null;
+  agreement: "agreed" | "single-source" | "conflict" | "unknown";
+  evidence: IdentityFieldEvidence[];
+}
+
+export interface IdentityFieldProjection {
+  agreement_count: number;
+  conflict_count: number;
+  single_source_count: number;
+  providers: string[];
+  fields: IdentityFieldDecision[];
+}
+
 export interface IdentityResolution {
-  schema_version: "identity-resolution-v1";
+  schema_version: "identity-resolution-v2";
   resolution_id: string;
   status: IdentityResolutionStatus;
   provisional: true;
@@ -350,15 +401,26 @@ export interface IdentityResolution {
     version: string;
     fingerprint: string;
     provider_priority: string[];
+    company_name_provider_priority: string[];
+    security_type_provider_priority: string[];
+    venue_provider_priority: string[];
+    symbol_provider_priority: string[];
+    status_provider_priority: string[];
+    tradable_provider_priority: string[];
     symbol_match: "exact-case-sensitive";
+    identity_join: "exact-symbol-and-normalized-venue";
     knowledge_time_rule: "snapshot-received-at-or-before-cutoff";
+    conflict_action: "retain-all-claims-and-project-by-policy";
     ambiguity_action: "retain-provider-subject";
     unmatched_action: "retain-provider-subject";
     max_candidates: number;
   };
   selected: IdentityResolutionCandidate | null;
   candidate_count: number;
+  identity_cluster_count: number;
+  snapshots_considered: number;
   candidates: IdentityResolutionCandidate[];
+  field_projection: IdentityFieldProjection | null;
   rationale: string;
   uncertainties: string[];
   truth_status: "policy-projected-best-available-claim";
@@ -385,10 +447,23 @@ export interface ConnectorStatus {
     orders_permitted: false;
   };
   security_master: {
-    provider_id: "sec-edgar-company-tickers-exchange";
+    provider_id: "market-radar-multi-source-projection";
     enabled: boolean;
     source_url: string;
     refresh_interval_hours: number;
+    providers: string[];
+    alpaca_enabled: boolean;
+    automatic_refresh_enabled: boolean;
+    alpaca_source_url: string;
+    alpaca_refresh_interval_hours: number;
+    alpaca_refresh_state:
+      | "waiting-for-credentials"
+      | "refreshing"
+      | "scheduled"
+      | "retry-scheduled";
+    last_alpaca_refresh_at_utc: string | null;
+    last_alpaca_error: string | null;
+    orders_permitted: false;
   };
 }
 

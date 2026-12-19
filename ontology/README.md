@@ -122,6 +122,14 @@ the SHACL shape requires exactly one of each, a generating activity, valid time,
 and lineage. UI forms read the same shapes for cardinality, datatype, range, and
 constraint information, then add presentation hints from `market-radar-ui.ttl`.
 
+The security-master model treats each SEC or Alpaca snapshot as a distinct
+`ProviderSecurityMasterSnapshot`. `AlpacaAssetRecord` is an immutable source
+artifact, not a security or company. `IdentityResolutionDecision` groups
+eligible records only at a knowledge-time cutoff; its
+`FieldArbitrationDecision` children retain every source value and explicitly
+label agreement, single-source support, conflict, or unknown. Run
+`queries/identity-field-arbitration.rq` to inspect that lineage.
+
 ## Guided Protégé walkthrough
 
 1. Install a current Protégé Desktop release from the official Protégé project.
@@ -163,8 +171,10 @@ constraint information, then add presentation hints from `market-radar-ui.ttl`.
     fusion-lineage, and transition-history competency queries.
 15. Open `market-radar-security-master.ttl` and inspect `LegalEntity`,
     `ShareClass`, `SymbolAssignment`, and `ClassificationAssertion`.
-16. Open `market-radar-truth-surface.ttl` and follow `ProjectionCell` to its
-    candidate claims, arbitration decision, uncertainty, policy, and snapshot.
+16. Open `market-radar-truth-surface.ttl` and follow `IdentityResolutionDecision`
+    to its provider snapshots and `FieldArbitrationDecision` children. Compare
+    the retained provider records, agreement status, selected provider, policy,
+    and knowledge cutoff.
 17. Open `market-radar-paper-simulation.ttl`. Confirm that
     `brokerRoutingPermitted` is constrained to false in SHACL and that the
     end-of-day result retains accepted and rejected action counts.

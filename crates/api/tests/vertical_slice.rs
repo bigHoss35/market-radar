@@ -5,7 +5,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use market_radar_api::{ApiState, restore_and_verify, run_pipeline, serve};
 use market_radar_config::fingerprint as config_fingerprint;
-use market_radar_connectors::{SecCompanyTickerExchangeAdapter, SecurityMasterIngestion};
+use market_radar_connectors::{
+    AlpacaAssetAdapter, SecCompanyTickerExchangeAdapter, SecurityMasterIngestion,
+};
 use market_radar_domain::{CanonicalEvent, EventDraft, Fingerprints, ObservationKind, Timestamp};
 use market_radar_fusion::FusionPolicy;
 
@@ -573,6 +575,12 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
             .status,
         403
     );
+    assert_eq!(
+        public
+            .route_with_body("POST", "/v1/security-master/refresh/alpaca", "")
+            .status,
+        403
+    );
     let live_health = public.route("GET", "/v1/live-market");
     assert_eq!(live_health.status, 200, "{}", live_health.body);
     assert!(live_health.body.contains("\"orders_permitted\":false"));
@@ -649,6 +657,13 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
             Timestamp::parse("2026-12-18T16:00:00Z").unwrap(),
         )
         .unwrap();
+    SecurityMasterIngestion::new(local_archive.clone())
+        .ingest(
+            &AlpacaAssetAdapter,
+            br#"[{"id":"b0b6dd9d-8b9b-48a9-ba46-b9d54906e415","class":"us_equity","exchange":"NASDAQ","symbol":"AAPL","name":"Apple Inc. Common Stock","status":"active","tradable":true,"marginable":true,"shortable":true,"easy_to_borrow":true,"fractionable":true,"attributes":[]}]"#,
+            Timestamp::parse("2026-12-18T16:00:00.000001Z").unwrap(),
+        )
+        .unwrap();
     let external_events = [
         ("last_price_usd", "126.550000", 8_u64),
         ("trade_size_shares", "2", 9_u64),
@@ -697,18 +712,20 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
     assert!(
         provider
             .body
-            .contains("\"mode\":\"external-provider-claims\"")
+            .contains("\"mode\":\"multi-source-projection\"")
     );
     assert!(provider.body.contains("\"company_name\":\"Apple Inc.\""));
     assert!(
         provider
             .body
-            .contains("\"truth_status\":\"unverified-provider-claim\"")
+            .contains("\"truth_status\":\"policy-projected-provider-claims\"")
     );
+    assert!(provider.body.contains("\"source_claim_count\":2"));
+    assert!(provider.body.contains("\"providers\":2"));
     assert!(!provider.body.contains("MICROSOFT"));
     let resolved = reloaded.route(
         "GET",
-        "/v1/security-master/resolve?symbol=AAPL&at=2026-12-18T16:00:00.000001Z",
+        "/v1/security-master/resolve?symbol=AAPL&at=2026-12-18T16:00:00.000002Z",
     );
     assert_eq!(resolved.status, 200, "{}", resolved.body);
     assert!(
@@ -722,6 +739,15 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
             .contains("\"company_id\":\"issuer:sec-cik:0000320193\"")
     );
     assert!(resolved.body.contains("\"fingerprint\":\"sha256:"));
+    assert!(
+        resolved
+            .body
+            .contains("\"schema_version\":\"identity-resolution-v2\"")
+    );
+    assert!(resolved.body.contains("\"candidate_count\":2"));
+    assert!(resolved.body.contains("\"identity_cluster_count\":1"));
+    assert!(resolved.body.contains("\"field\":\"company_name\""));
+    assert!(resolved.body.contains("\"agreement\":\"conflict\""));
     assert!(
         resolved
             .body

@@ -9,7 +9,7 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
@@ -24,10 +24,10 @@ use market_radar_config::{
     ConfigKind, ConfigRegistry, ConfigSnapshot, fingerprint as config_fingerprint,
 };
 use market_radar_connectors::{
-    AlpacaMarketDataAdapter, IdentityResolutionPolicy, LiveMarketConfig, LiveMarketSupervisor,
-    MarketDataAdapter, SecCompanyTickerExchangeAdapter, SecurityMasterClaim,
+    AlpacaAssetAdapter, AlpacaMarketDataAdapter, IdentityResolutionPolicy, LiveMarketConfig,
+    LiveMarketSupervisor, MarketDataAdapter, SecCompanyTickerExchangeAdapter, SecurityMasterClaim,
     SecurityMasterIngestion, SecurityMasterRepository, SecurityMasterSnapshot,
-    SecurityMasterSnapshotMetadata, SecurityMasterSourceConfig,
+    SecurityMasterSnapshotMetadata, SecurityMasterSourceConfig, resolve_symbol_across_snapshots,
 };
 use market_radar_domain::{
     CanonicalEvent, DomainError, Fingerprints, Timestamp, encode_fields, json_escape, sha256_hex,
@@ -917,6 +917,7 @@ pub struct ApiState {
     identity_resolution_policy: IdentityResolutionPolicy,
     security_master_ingestion: SecurityMasterIngestion,
     security_master: Arc<RwLock<SecurityMasterRuntime>>,
+    security_master_refresh_started: Arc<AtomicBool>,
     local_credential_vault: MacOsKeychainVault,
     live_market: LiveMarketSupervisor,
     market_recorder: MarketSessionRecorder,
@@ -926,8 +927,294 @@ pub struct ApiState {
 
 #[derive(Debug, Clone)]
 struct SecurityMasterRuntime {
-    snapshot: SecurityMasterSnapshot,
+    snapshots: Vec<SecurityMasterSnapshot>,
     fictional: bool,
+    alpaca_refresh_state: &'static str,
+    last_alpaca_refresh_at_utc: Option<Timestamp>,
+    last_alpaca_error: Option<String>,
+}
+
+impl SecurityMasterRuntime {
+    fn push_external(&mut self, snapshot: SecurityMasterSnapshot) {
+        if self.fictional {
+            self.snapshots.clear();
+            self.fictional = false;
+        }
+        if !self
+            .snapshots
+            .iter()
+            .any(|existing| existing.snapshot_id == snapshot.snapshot_id)
+        {
+            self.snapshots.push(snapshot);
+            self.snapshots.sort_by(|left, right| {
+                (&left.received_at_utc, &left.provider_id, &left.snapshot_id).cmp(&(
+                    &right.received_at_utc,
+                    &right.provider_id,
+                    &right.snapshot_id,
+                ))
+            });
+        }
+    }
+
+    fn latest_snapshots(&self) -> Vec<&SecurityMasterSnapshot> {
+        let mut latest = BTreeMap::<&str, &SecurityMasterSnapshot>::new();
+        for snapshot in &self.snapshots {
+            let replace = latest
+                .get(snapshot.provider_id.as_str())
+                .is_none_or(|active| {
+                    (&snapshot.received_at_utc, &snapshot.snapshot_id)
+                        > (&active.received_at_utc, &active.snapshot_id)
+                });
+            if replace {
+                latest.insert(&snapshot.provider_id, snapshot);
+            }
+        }
+        latest.into_values().collect()
+    }
+
+    fn to_json(
+        &self,
+        query: &str,
+        limit: usize,
+        policy: &IdentityResolutionPolicy,
+    ) -> Result<String, DomainError> {
+        let active = self.latest_snapshots();
+        if active.len() == 1 {
+            return Ok(active[0].to_json(self.fictional, query, limit));
+        }
+        let normalized_query = query.trim().to_ascii_lowercase();
+        let mut groups =
+            BTreeMap::<String, Vec<(&SecurityMasterSnapshot, &SecurityMasterClaim)>>::new();
+        for snapshot in &active {
+            for claim in &snapshot.entries {
+                groups
+                    .entry(format!(
+                        "{}|{}",
+                        claim.symbol,
+                        normalize_security_venue(&claim.exchange)
+                    ))
+                    .or_default()
+                    .push((snapshot, claim));
+            }
+        }
+        let total_entries = groups.len();
+        let issuer_count = groups
+            .values()
+            .filter_map(|claims| select_security_claim(claims, &policy.provider_priority))
+            .map(|(_, claim)| claim.issuer_id.as_str())
+            .collect::<std::collections::BTreeSet<_>>()
+            .len();
+        let exchange_count = groups
+            .values()
+            .filter_map(|claims| select_security_claim(claims, &policy.venue_provider_priority))
+            .map(|(_, claim)| normalize_security_venue(&claim.exchange))
+            .collect::<std::collections::BTreeSet<_>>()
+            .len();
+        let mut returned = Vec::new();
+        for claims in groups.values() {
+            let Some((base_snapshot, base)) =
+                select_security_claim(claims, &policy.provider_priority)
+            else {
+                continue;
+            };
+            let matches = normalized_query.is_empty()
+                || base.symbol.to_ascii_lowercase().contains(&normalized_query)
+                || claims.iter().any(|(_, claim)| {
+                    claim
+                        .company_name
+                        .to_ascii_lowercase()
+                        .contains(&normalized_query)
+                        || claim.cik.contains(&normalized_query)
+                        || claim
+                            .asset_id
+                            .to_ascii_lowercase()
+                            .contains(&normalized_query)
+                });
+            if !matches || returned.len() >= limit.clamp(1, 250) {
+                continue;
+            }
+            let providers = claims
+                .iter()
+                .map(|(snapshot, _)| snapshot.provider_id.clone())
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect::<Vec<_>>();
+            let provider_json = providers
+                .iter()
+                .map(|provider| format!("\"{}\"", json_escape(provider)))
+                .collect::<Vec<_>>()
+                .join(",");
+            let resolution = resolve_symbol_across_snapshots(
+                &self.snapshots,
+                &base.symbol,
+                active
+                    .iter()
+                    .map(|snapshot| snapshot.received_at_utc.clone())
+                    .max()
+                    .unwrap_or_else(|| base_snapshot.received_at_utc.clone()),
+                policy,
+            )?;
+            let field = |name: &str| {
+                resolution
+                    .field_projection
+                    .as_ref()
+                    .and_then(|projection| {
+                        projection.fields.iter().find(|field| field.field == name)
+                    })
+                    .and_then(|field| field.selected_value.clone())
+            };
+            let selected_name = field("company_name").unwrap_or_else(|| base.company_name.clone());
+            let selected_symbol = field("symbol").unwrap_or_else(|| base.symbol.clone());
+            let selected_venue =
+                field("venue").unwrap_or_else(|| normalize_security_venue(&base.exchange));
+            let selected_class = field("security_type");
+            let selected_status = field("status");
+            let selected_tradable = field("tradable").and_then(|value| value.parse::<bool>().ok());
+            let conflict_count = resolution
+                .field_projection
+                .as_ref()
+                .map_or(0, |projection| projection.conflict_count);
+            returned.push(format!(
+                concat!(
+                    "{{\"claim_id\":\"{}\",\"issuer_id\":\"{}\",",
+                    "\"security_id\":\"{}\",\"listing_id\":\"{}\",",
+                    "\"symbol_assignment_id\":\"{}\",\"cik\":{},",
+                    "\"company_name\":\"{}\",\"symbol\":\"{}\",",
+                    "\"exchange\":\"{}\",\"asset_id\":{},\"asset_class\":{},",
+                    "\"asset_status\":{},\"tradable\":{},\"provider_id\":\"{}\",",
+                    "\"source_claim_count\":{},\"providers\":[{}],\"conflict_count\":{},",
+                    "\"truth_status\":\"policy-projected-provider-claims\",",
+                    "\"provider_record_id\":\"{}\"}}"
+                ),
+                base.claim_id,
+                json_escape(&base.issuer_id),
+                json_escape(&base.security_id),
+                json_escape(&base.listing_id),
+                json_escape(&base.symbol_assignment_id),
+                if base.cik.is_empty() {
+                    "null".to_owned()
+                } else {
+                    format!("\"{}\"", base.cik)
+                },
+                json_escape(&selected_name),
+                json_escape(&selected_symbol),
+                json_escape(&selected_venue),
+                optional_json_text(&base.asset_id),
+                selected_class.as_ref().map_or_else(
+                    || "null".to_owned(),
+                    |value| format!("\"{}\"", json_escape(value))
+                ),
+                selected_status.as_ref().map_or_else(
+                    || "null".to_owned(),
+                    |value| format!("\"{}\"", json_escape(value))
+                ),
+                selected_tradable.map_or("null".to_owned(), |value| value.to_string()),
+                json_escape(&base_snapshot.provider_id),
+                claims.len(),
+                provider_json,
+                conflict_count,
+                json_escape(&base.provider_record_id),
+            ));
+        }
+        let snapshot_ids = active
+            .iter()
+            .map(|snapshot| snapshot.snapshot_id.as_str())
+            .collect::<Vec<_>>();
+        let snapshot_id = format!("sha256:{}", sha256_hex(&encode_fields(&snapshot_ids)));
+        let received_at = active
+            .iter()
+            .map(|snapshot| snapshot.received_at_utc.clone())
+            .max()
+            .ok_or_else(|| DomainError("security-master runtime is empty".to_owned()))?;
+        let computed_at = active
+            .iter()
+            .map(|snapshot| snapshot.computed_at_utc.clone())
+            .max()
+            .unwrap_or_else(|| received_at.clone());
+        let sources = active
+            .iter()
+            .map(|snapshot| {
+                format!(
+                    concat!(
+                        "{{\"provider_id\":\"{}\",\"source_url\":\"{}\",",
+                        "\"snapshot_id\":\"{}\",\"received_at_utc\":\"{}\",",
+                        "\"entry_count\":{}}}"
+                    ),
+                    json_escape(&snapshot.provider_id),
+                    json_escape(&snapshot.source_url),
+                    snapshot.snapshot_id,
+                    snapshot.received_at_utc,
+                    snapshot.entries.len(),
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        Ok(format!(
+            concat!(
+                "{{\"mode\":\"multi-source-projection\",\"fictional\":false,",
+                "\"snapshot_id\":\"{}\",\"provider_id\":\"market-radar-multi-source-projection\",",
+                "\"source_url\":\"urn:market-radar:multi-source-security-master\",",
+                "\"source_published_at_utc\":null,\"received_at_utc\":\"{}\",",
+                "\"computed_at_utc\":\"{}\",\"raw_artifact_id\":\"{}\",",
+                "\"receipt_id\":\"{}\",\"truth_status\":",
+                "\"policy-projected-provider-claims-not-canonical-truth\",",
+                "\"sources\":[{}],\"counts\":{{\"entries\":{},\"raw_claims\":{},",
+                "\"providers\":{},\"historical_snapshots\":{},\"issuers\":{},",
+                "\"exchanges\":{},\"semantic_duplicates\":{},\"returned\":{}}},",
+                "\"entries\":[{}]}}\n"
+            ),
+            snapshot_id,
+            received_at,
+            computed_at,
+            snapshot_id,
+            snapshot_id,
+            sources,
+            total_entries,
+            active
+                .iter()
+                .map(|snapshot| snapshot.entries.len())
+                .sum::<usize>(),
+            active.len(),
+            self.snapshots.len(),
+            issuer_count,
+            exchange_count,
+            active
+                .iter()
+                .map(|snapshot| snapshot.duplicate_claim_count)
+                .sum::<usize>(),
+            returned.len(),
+            returned.join(","),
+        ))
+    }
+}
+
+fn normalize_security_venue(value: &str) -> String {
+    match value.trim().to_ascii_uppercase().as_str() {
+        "NYSE AMERICAN" | "AMEX" => "AMEX".to_owned(),
+        "NYSE ARCA" | "NYSEARCA" | "ARCA" => "ARCA".to_owned(),
+        "CBOE BZX" | "BATS" => "BATS".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
+fn select_security_claim<'a>(
+    claims: &'a [(&SecurityMasterSnapshot, &SecurityMasterClaim)],
+    priority: &[String],
+) -> Option<(&'a SecurityMasterSnapshot, &'a SecurityMasterClaim)> {
+    claims.iter().copied().min_by_key(|(snapshot, _)| {
+        priority
+            .iter()
+            .position(|provider| provider == &snapshot.provider_id)
+            .unwrap_or(priority.len())
+    })
+}
+
+fn optional_json_text(value: &str) -> String {
+    if value.is_empty() {
+        "null".to_owned()
+    } else {
+        format!("\"{}\"", json_escape(value))
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -1046,8 +1333,8 @@ fn fetch_sec_security_master(
         ),
         json_escape(&config.sec_source_url),
         json_escape(contact),
-        config.timeout_seconds,
-        config.max_bytes,
+        config.sec_timeout_seconds,
+        config.sec_max_bytes,
     );
     child
         .stdin
@@ -1062,9 +1349,80 @@ fn fetch_sec_security_master(
             "SEC refresh failed; no provider claims were activated".to_owned(),
         ));
     }
-    if output.stdout.is_empty() || output.stdout.len() > config.max_bytes {
+    if output.stdout.is_empty() || output.stdout.len() > config.sec_max_bytes {
         return Err(DomainError(
             "SEC refresh returned an invalid payload size".to_owned(),
+        ));
+    }
+    Ok(output.stdout)
+}
+
+fn write_private_field<W: Write>(writer: &mut W, value: &[u8]) -> Result<(), DomainError> {
+    let length = u32::try_from(value.len())
+        .map_err(|_| DomainError("private helper field is too large".to_owned()))?;
+    writer.write_all(&length.to_be_bytes())?;
+    writer.write_all(value)?;
+    Ok(())
+}
+
+fn fetch_alpaca_assets(
+    repo_root: &Path,
+    config: &SecurityMasterSourceConfig,
+    credentials: &AlpacaCredentialPair,
+) -> Result<Vec<u8>, DomainError> {
+    let script = repo_root.join("scripts/fetch-alpaca-assets.py");
+    if !script.is_file() {
+        return Err(DomainError(
+            "the bounded Alpaca asset helper is unavailable".to_owned(),
+        ));
+    }
+    let mut child = Command::new("python3")
+        .arg(script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| DomainError("the Alpaca asset helper could not start".to_owned()))?;
+    let request = format!(
+        concat!(
+            "{{\"source_url\":\"{}\",\"timeout_seconds\":{},",
+            "\"max_bytes\":{}}}"
+        ),
+        json_escape(&config.alpaca_source_url),
+        config.alpaca_timeout_seconds,
+        config.alpaca_max_bytes,
+    );
+    let mut input = child
+        .stdin
+        .take()
+        .ok_or_else(|| DomainError("the Alpaca asset helper has no private input".to_owned()))?;
+    write_private_field(
+        &mut input,
+        credentials
+            .key_id_utf8()
+            .map_err(|error| DomainError(error.to_string()))?
+            .as_bytes(),
+    )?;
+    write_private_field(
+        &mut input,
+        credentials
+            .secret_key_utf8()
+            .map_err(|error| DomainError(error.to_string()))?
+            .as_bytes(),
+    )?;
+    write_private_field(&mut input, request.as_bytes())?;
+    drop(input);
+    let output = child
+        .wait_with_output()
+        .map_err(|_| DomainError("the Alpaca asset helper did not complete".to_owned()))?;
+    if !output.status.success() {
+        return Err(DomainError(
+            "Alpaca asset refresh failed; no provider claims were activated".to_owned(),
+        ));
+    }
+    if output.stdout.is_empty() || output.stdout.len() > config.alpaca_max_bytes {
+        return Err(DomainError(
+            "Alpaca asset refresh returned an invalid payload size".to_owned(),
         ));
     }
     Ok(output.stdout)
@@ -1189,15 +1547,35 @@ impl ApiState {
             )
         })?;
         let security_master_repository = SecurityMasterRepository::new(archive.clone());
-        let security_master_runtime = match security_master_repository.load_active()? {
-            Some(snapshot) => SecurityMasterRuntime {
-                snapshot,
-                fictional: false,
-            },
-            None => SecurityMasterRuntime {
-                snapshot: fictional_security_master(&market_session, &cdc_config.source_url)?,
+        let security_master_history = security_master_repository.load_history()?;
+        let security_master_runtime = if security_master_history.is_empty() {
+            SecurityMasterRuntime {
+                snapshots: vec![fictional_security_master(
+                    &market_session,
+                    &cdc_config.source_url,
+                )?],
                 fictional: true,
-            },
+                alpaca_refresh_state: "waiting-for-credentials",
+                last_alpaca_refresh_at_utc: None,
+                last_alpaca_error: None,
+            }
+        } else {
+            let last_alpaca_refresh_at_utc = security_master_history
+                .iter()
+                .filter(|snapshot| snapshot.provider_id == "alpaca-paper-assets")
+                .map(|snapshot| snapshot.received_at_utc.clone())
+                .max();
+            SecurityMasterRuntime {
+                snapshots: security_master_history,
+                fictional: false,
+                alpaca_refresh_state: if last_alpaca_refresh_at_utc.is_some() {
+                    "scheduled"
+                } else {
+                    "waiting-for-credentials"
+                },
+                last_alpaca_refresh_at_utc,
+                last_alpaca_error: None,
+            }
         };
         let security_master_ingestion = SecurityMasterIngestion::new(archive.clone());
         let cdc = CdcSupervisor::new(
@@ -1269,6 +1647,7 @@ impl ApiState {
             identity_resolution_policy,
             security_master_ingestion,
             security_master: Arc::new(RwLock::new(security_master_runtime)),
+            security_master_refresh_started: Arc::new(AtomicBool::new(false)),
             local_credential_vault,
             live_market,
             market_recorder,
@@ -1290,8 +1669,77 @@ impl ApiState {
         if self.config_edits_enabled {
             self.cdc.start()?;
             self.market_recorder.start()?;
+            self.start_alpaca_asset_scheduler();
         }
         Ok(())
+    }
+
+    fn start_alpaca_asset_scheduler(&self) {
+        if !self.security_master_source.alpaca_enabled
+            || self
+                .security_master_refresh_started
+                .swap(true, Ordering::SeqCst)
+        {
+            return;
+        }
+        let repo_root = self.repo_root.clone();
+        let config = self.security_master_source.clone();
+        let vault = self.local_credential_vault.clone();
+        let ingestion = self.security_master_ingestion.clone();
+        let runtime = Arc::clone(&self.security_master);
+        std::thread::spawn(move || {
+            loop {
+                let configured = vault.is_configured().unwrap_or(false);
+                if !configured {
+                    if let Ok(mut state) = runtime.write() {
+                        state.alpaca_refresh_state = "waiting-for-credentials";
+                        state.last_alpaca_error = None;
+                    }
+                    std::thread::sleep(Duration::from_secs(
+                        u64::from(config.alpaca_retry_interval_minutes) * 60,
+                    ));
+                    continue;
+                }
+                if let Ok(mut state) = runtime.write() {
+                    state.alpaca_refresh_state = "refreshing";
+                    state.last_alpaca_error = None;
+                }
+                let result = vault
+                    .load()
+                    .map_err(|error| DomainError(error.to_string()))
+                    .and_then(|credentials| fetch_alpaca_assets(&repo_root, &config, &credentials))
+                    .and_then(|bytes| {
+                        let received_at_utc = Timestamp::now_utc()?;
+                        let outcome = ingestion.ingest(
+                            &AlpacaAssetAdapter,
+                            &bytes,
+                            received_at_utc.clone(),
+                        )?;
+                        Ok((outcome.snapshot, received_at_utc))
+                    });
+                let succeeded = result.is_ok();
+                if let Ok(mut state) = runtime.write() {
+                    match result {
+                        Ok((snapshot, received_at_utc)) => {
+                            state.push_external(snapshot);
+                            state.alpaca_refresh_state = "scheduled";
+                            state.last_alpaca_refresh_at_utc = Some(received_at_utc);
+                            state.last_alpaca_error = None;
+                        }
+                        Err(error) => {
+                            state.alpaca_refresh_state = "retry-scheduled";
+                            state.last_alpaca_error = Some(error.0);
+                        }
+                    }
+                }
+                let delay_seconds = if succeeded {
+                    u64::from(config.alpaca_refresh_interval_hours) * 60 * 60
+                } else {
+                    u64::from(config.alpaca_retry_interval_minutes) * 60
+                };
+                std::thread::sleep(Duration::from_secs(delay_seconds));
+            }
+        });
     }
 
     #[must_use]
@@ -1322,6 +1770,9 @@ impl ApiState {
         }
         if path == "/v1/security-master/refresh" {
             return self.route_security_master_refresh(method, body);
+        }
+        if path == "/v1/security-master/refresh/alpaca" {
+            return self.route_alpaca_security_master_refresh(method);
         }
         if path == "/v1/live-market" {
             return self.route_live_market(method);
@@ -1395,10 +1846,10 @@ impl ApiState {
             },
         };
         match self.security_master.read() {
-            Ok(runtime) => HttpResponse::json(
-                200,
-                &runtime.snapshot.to_json(runtime.fictional, search, limit),
-            ),
+            Ok(runtime) => match runtime.to_json(search, limit, &self.identity_resolution_policy) {
+                Ok(body) => HttpResponse::json(200, &body),
+                Err(error) => HttpResponse::error(500, &error.0),
+            },
             Err(_) => HttpResponse::error(500, "security-master runtime lock is poisoned"),
         }
     }
@@ -1430,7 +1881,8 @@ impl ApiState {
                 return HttpResponse::error(500, "security-master runtime lock is poisoned");
             }
         };
-        match runtime.snapshot.resolve_symbol(
+        match resolve_symbol_across_snapshots(
+            &runtime.snapshots,
             symbol,
             knowledge_at_utc,
             &self.identity_resolution_policy,
@@ -1475,15 +1927,68 @@ impl ApiState {
             Ok(value) => value,
             Err(error) => return HttpResponse::error(422, &error.0),
         };
-        let response = outcome.snapshot.to_json(false, "", 25);
         match self.security_master.write() {
             Ok(mut runtime) => {
-                runtime.snapshot = outcome.snapshot;
-                runtime.fictional = false;
+                runtime.push_external(outcome.snapshot);
+                match runtime.to_json("", 25, &self.identity_resolution_policy) {
+                    Ok(body) => HttpResponse::json(201, &body),
+                    Err(error) => HttpResponse::error(500, &error.0),
+                }
             }
-            Err(_) => return HttpResponse::error(500, "security-master runtime lock is poisoned"),
+            Err(_) => HttpResponse::error(500, "security-master runtime lock is poisoned"),
         }
-        HttpResponse::json(201, &response)
+    }
+
+    fn route_alpaca_security_master_refresh(&self, method: &str) -> HttpResponse {
+        if method != "POST" {
+            return HttpResponse::error(405, "POST is required for an Alpaca asset refresh");
+        }
+        if !self.config_edits_enabled {
+            return HttpResponse::error(
+                403,
+                "Alpaca asset refresh is disabled on the public read-only service",
+            );
+        }
+        if !self.security_master_source.alpaca_enabled {
+            return HttpResponse::error(403, "the Alpaca asset source is disabled");
+        }
+        let credentials = match self.local_credential_vault.load() {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(503, &error.to_string()),
+        };
+        let bytes = match fetch_alpaca_assets(
+            &self.repo_root,
+            &self.security_master_source,
+            &credentials,
+        ) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(503, &error.0),
+        };
+        let received_at_utc = match Timestamp::now_utc() {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        let outcome = match self.security_master_ingestion.ingest(
+            &AlpacaAssetAdapter,
+            &bytes,
+            received_at_utc.clone(),
+        ) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(422, &error.0),
+        };
+        match self.security_master.write() {
+            Ok(mut runtime) => {
+                runtime.push_external(outcome.snapshot);
+                runtime.alpaca_refresh_state = "scheduled";
+                runtime.last_alpaca_refresh_at_utc = Some(received_at_utc);
+                runtime.last_alpaca_error = None;
+                match runtime.to_json("", 25, &self.identity_resolution_policy) {
+                    Ok(body) => HttpResponse::json(201, &body),
+                    Err(error) => HttpResponse::error(500, &error.0),
+                }
+            }
+            Err(_) => HttpResponse::error(500, "security-master runtime lock is poisoned"),
+        }
     }
 
     fn route_connectors(&self) -> HttpResponse {
@@ -1510,6 +2015,23 @@ impl ApiState {
         } else {
             "credential-needed"
         };
+        let (alpaca_refresh_state, last_alpaca_refresh_at_utc, last_alpaca_error) = match self
+            .security_master
+            .read()
+        {
+            Ok(runtime) => (
+                runtime.alpaca_refresh_state,
+                runtime
+                    .last_alpaca_refresh_at_utc
+                    .as_ref()
+                    .map_or_else(|| "null".to_owned(), |value| format!("\"{value}\"")),
+                runtime.last_alpaca_error.as_ref().map_or_else(
+                    || "null".to_owned(),
+                    |value| format!("\"{}\"", json_escape(value)),
+                ),
+            ),
+            Err(_) => return HttpResponse::error(500, "security-master runtime lock is poisoned"),
+        };
         HttpResponse::json(
             200,
             &format!(
@@ -1522,8 +2044,13 @@ impl ApiState {
                     "\"channels\":[\"trade\",\"quote\",\"trading-status\"],",
                     "\"orders_permitted\":false}},",
                     "\"security_master\":{{\"provider_id\":",
-                    "\"sec-edgar-company-tickers-exchange\",\"enabled\":{},",
-                    "\"source_url\":\"{}\",\"refresh_interval_hours\":{}}}}}\n"
+                    "\"market-radar-multi-source-projection\",\"enabled\":{},",
+                    "\"source_url\":\"{}\",\"refresh_interval_hours\":{},",
+                    "\"providers\":[\"sec-edgar-company-tickers-exchange\",\"alpaca-paper-assets\"],",
+                    "\"alpaca_enabled\":{},\"automatic_refresh_enabled\":{},",
+                    "\"alpaca_source_url\":\"{}\",\"alpaca_refresh_interval_hours\":{},",
+                    "\"alpaca_refresh_state\":\"{}\",\"last_alpaca_refresh_at_utc\":{},",
+                    "\"last_alpaca_error\":{},\"orders_permitted\":false}}}}\n"
                 ),
                 alpaca.provider_id,
                 self.connector_config.alpaca_enabled || self.live_market.is_running(),
@@ -1534,7 +2061,14 @@ impl ApiState {
                 transport_state,
                 self.security_master_source.sec_enabled,
                 json_escape(&self.security_master_source.sec_source_url),
-                self.security_master_source.refresh_interval_hours,
+                self.security_master_source.sec_refresh_interval_hours,
+                self.security_master_source.alpaca_enabled,
+                self.config_edits_enabled && self.security_master_source.alpaca_enabled,
+                json_escape(&self.security_master_source.alpaca_source_url),
+                self.security_master_source.alpaca_refresh_interval_hours,
+                alpaca_refresh_state,
+                last_alpaca_refresh_at_utc,
+                last_alpaca_error,
             ),
         )
     }
