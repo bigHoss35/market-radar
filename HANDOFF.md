@@ -79,6 +79,15 @@ pause/resume control and progressive schedule/audit details. Domain and server
 timestamps now normalize to fixed-width microsecond UTC while raw provider
 timestamp text is preserved. No order path was added.
 
+The private local stack is also packaged as a macOS user LaunchAgent. A release
+Rust binary serves the built React UI and API on the single loopback origin
+`127.0.0.1:4173`, starts after login, and is restarted by launchd after an
+unexpected exit. Installation performs a live health check. Runtime logs are
+kept under ignored, owner-only `.radar/logs`; the plist, process arguments and
+logs contain no secret values. Browser mutations require a loopback Host and
+Origin, while security headers constrain the static UI. The service preserves
+archives, audits and Keychain data when uninstalled and still has no order path.
+
 ## Agreed next direction
 
 Preserve version 0.2 as a working reference and continue version 2 side by side.

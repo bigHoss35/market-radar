@@ -74,7 +74,7 @@ fn run() -> Result<(), DomainError> {
             } else {
                 "read-only"
             };
-            println!("{mode} fictional API listening on http://{bind}");
+            println!("Market Radar {mode} service listening on http://{bind}");
             serve(state, bind, max_connections)
         }
         "help" | "--help" | "-h" => {
@@ -114,8 +114,8 @@ fn print_help() {
         "  market-radar-v2 serve [--repo-root PATH] [--archive-root PATH] ",
         "[--bind 127.0.0.1:8787] [--max-connections 16] ",
         "[--allow-config-edits false]\n\n",
-        "The server serves only the committed fictional dataset. Runtime config edits are ",
-        "off by default and loopback-only when enabled. Validated snapshots and their audit ",
-        "history are durable; ingestion/storage changes wait for a controlled restart.\n"
+        "The service exposes the built UI and API. Runtime config edits are off by default ",
+        "and loopback-only when enabled. Validated snapshots and their audit history are ",
+        "durable; ingestion/storage changes wait for a controlled restart.\n"
     ));
 }

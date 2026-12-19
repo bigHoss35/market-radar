@@ -17,6 +17,13 @@ compressed archive-backed price, quote, volume and halt observations, derives
 config-driven intraday semantic states with lineage, and presents a cash-only
 strategy simulation and end-of-day review through progressive drill-down.
 
+On macOS, the reviewed local installation runs the built UI, private API and
+observation-only session recorder as one user LaunchAgent at
+`http://127.0.0.1:4173/`. It starts after login, restarts after a crash, remains
+strictly loopback-only, and reads Alpaca market-data credentials from Keychain
+only when the recorder needs them. The LaunchAgent and its logs contain no
+credentials. It does not add an order or broker-execution path.
+
 The **Universe** explorer operationalizes the security-master ontology. It
 keeps legal entity, security, listing and time-bounded symbol assignment as
 separate identities. A local editable service can fetch the SEC's public
@@ -76,6 +83,15 @@ feed context, replay summary, evidence, source arbitration, then fingerprints
 and audit details. **Data flow** shows automated
 source progress and explains storage tiers progressively. If the Rust API is
 unavailable, the UI uses a clearly labeled fictional browser preview.
+
+For a durable local installation, `scripts/macos-service.sh install` builds a
+release binary and production web bundle, installs a per-user LaunchAgent, and
+verifies the health endpoint. The Rust service serves the production UI and API
+from the same loopback origin, so Node/Vite is not part of the always-on runtime.
+Use `scripts/macos-service.sh status` to inspect it and
+`scripts/macos-service.sh uninstall` to stop and remove the LaunchAgent without
+deleting archives, audits, configuration history, Keychain credentials or any
+other local data.
 
 The **Bring in data** flow exercises the actual receipt-first Rust intake path
 without terminal work. It currently accepts only clearly labeled fictional

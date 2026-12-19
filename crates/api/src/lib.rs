@@ -3027,6 +3027,8 @@ pub struct HttpResponse {
     pub status: u16,
     pub body: String,
     pub etag: Option<String>,
+    content_type: &'static str,
+    cache_control: &'static str,
 }
 
 impl HttpResponse {
@@ -3035,14 +3037,32 @@ impl HttpResponse {
             status,
             body: body.to_owned(),
             etag: (status == 200).then(|| format!("\"sha256:{}\"", sha256_hex(body.as_bytes()))),
+            content_type: "application/json; charset=utf-8",
+            cache_control: "no-cache",
         }
     }
 
-    fn not_modified(etag: String) -> Self {
+    fn static_asset(body: String, content_type: &'static str, immutable: bool) -> Self {
+        Self {
+            status: 200,
+            etag: Some(format!("\"sha256:{}\"", sha256_hex(body.as_bytes()))),
+            body,
+            content_type,
+            cache_control: if immutable {
+                "public, max-age=31536000, immutable"
+            } else {
+                "no-cache"
+            },
+        }
+    }
+
+    fn not_modified(etag: String, content_type: &'static str, cache_control: &'static str) -> Self {
         Self {
             status: 304,
             body: String::new(),
             etag: Some(etag),
+            content_type,
+            cache_control,
         }
     }
 
@@ -3153,6 +3173,8 @@ fn handle_connection(stream: &mut TcpStream, state: &ApiState) -> Result<(), Dom
     let mut content_length = None;
     let mut content_type_is_text = false;
     let mut if_none_match = None;
+    let mut host = None;
+    let mut origin = None;
     for line in lines.filter(|line| !line.is_empty()) {
         let (name, value) = match line.split_once(':') {
             Some(parts) => parts,
@@ -3182,6 +3204,33 @@ fn handle_connection(stream: &mut TcpStream, state: &ApiState) -> Result<(), Dom
         if name.eq_ignore_ascii_case("if-none-match") {
             if_none_match = Some(value.trim().to_owned());
         }
+        if name.eq_ignore_ascii_case("host") {
+            if host.is_some() {
+                return write_http(stream, &HttpResponse::error(400, "duplicate Host header"));
+            }
+            host = Some(value.trim().to_owned());
+        }
+        if name.eq_ignore_ascii_case("origin") {
+            if origin.is_some() {
+                return write_http(stream, &HttpResponse::error(400, "duplicate Origin header"));
+            }
+            origin = Some(value.trim().to_owned());
+        }
+    }
+    if state.config_edits_enabled && !host.as_deref().is_some_and(is_loopback_authority) {
+        return write_http(
+            stream,
+            &HttpResponse::error(403, "a loopback Host header is required"),
+        );
+    }
+    if state.config_edits_enabled
+        && method != "GET"
+        && !origin.as_deref().is_some_and(is_loopback_origin)
+    {
+        return write_http(
+            stream,
+            &HttpResponse::error(403, "state changes require a loopback browser origin"),
+        );
     }
     let content_length = content_length.unwrap_or(0);
     let body_limit = if target.starts_with("/v1/intake") {
@@ -3212,14 +3261,19 @@ fn handle_connection(stream: &mut TcpStream, state: &ApiState) -> Result<(), Dom
     }
     let body = std::str::from_utf8(&request_bytes[header_end..expected_length])
         .map_err(|error| DomainError(format!("HTTP body is not UTF-8: {error}")))?;
-    let response = state.route_with_body(&method, &target, body);
+    let response = static_response(&state.repo_root, &method, &target)
+        .unwrap_or_else(|| state.route_with_body(&method, &target, body));
     if method == "GET"
         && response.status == 200
         && response.etag.as_deref() == if_none_match.as_deref()
     {
         return write_http(
             stream,
-            &HttpResponse::not_modified(response.etag.unwrap_or_default()),
+            &HttpResponse::not_modified(
+                response.etag.unwrap_or_default(),
+                response.content_type,
+                response.cache_control,
+            ),
         );
     }
     write_http(stream, &response)
@@ -3246,18 +3300,107 @@ fn write_http(stream: &mut TcpStream, response: &HttpResponse) -> Result<(), Dom
         .map_or_else(String::new, |value| format!("ETag: {value}\r\n"));
     let headers = format!(
         concat!(
-            "HTTP/1.1 {} {}\r\nContent-Type: application/json; charset=utf-8\r\n",
-            "Content-Length: {}\r\nCache-Control: no-cache\r\n{}",
+            "HTTP/1.1 {} {}\r\nContent-Type: {}\r\n",
+            "Content-Length: {}\r\nCache-Control: {}\r\n{}",
+            "Content-Security-Policy: default-src 'self'; connect-src 'self'; img-src 'self' data:; ",
+            "style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; ",
+            "frame-ancestors 'none'\r\n",
+            "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\r\n",
+            "Referrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\n",
             "X-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
         ),
         response.status,
         reason,
+        response.content_type,
         response.body.len(),
+        response.cache_control,
         etag
     );
     stream.write_all(headers.as_bytes())?;
     stream.write_all(response.body.as_bytes())?;
     Ok(())
+}
+
+fn static_response(repo_root: &Path, method: &str, target: &str) -> Option<HttpResponse> {
+    if method != "GET" {
+        return None;
+    }
+    let path = target.split_once('?').map_or(target, |(path, _)| path);
+    let (relative, content_type, immutable) = match path {
+        "/" | "/index.html" => ("index.html", "text/html; charset=utf-8", false),
+        value if value.starts_with("/assets/") => {
+            let relative = value.trim_start_matches('/');
+            if !safe_static_path(relative) {
+                return Some(HttpResponse::error(404, "static asset not found"));
+            }
+            let content_type = if relative.ends_with(".js") {
+                "text/javascript; charset=utf-8"
+            } else if relative.ends_with(".css") {
+                "text/css; charset=utf-8"
+            } else if relative.ends_with(".map") {
+                "application/json; charset=utf-8"
+            } else if relative.ends_with(".svg") {
+                "image/svg+xml; charset=utf-8"
+            } else {
+                return Some(HttpResponse::error(404, "static asset type is not allowed"));
+            };
+            (relative, content_type, true)
+        }
+        _ => return None,
+    };
+    let path = repo_root.join("web/dist").join(relative);
+    match fs::read_to_string(path) {
+        Ok(body) => Some(HttpResponse::static_asset(body, content_type, immutable)),
+        Err(error) if relative == "index.html" && error.kind() == std::io::ErrorKind::NotFound => {
+            Some(HttpResponse::error(
+                503,
+                "the web UI has not been built; run the reviewed service installer",
+            ))
+        }
+        Err(_) => Some(HttpResponse::error(404, "static asset not found")),
+    }
+}
+
+fn safe_static_path(path: &str) -> bool {
+    !path.is_empty()
+        && !path.contains("..")
+        && !path.contains('%')
+        && !path.contains('\\')
+        && path.split('/').all(|segment| {
+            !segment.is_empty()
+                && segment
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || "-_.".contains(character))
+        })
+}
+
+fn is_loopback_authority(value: &str) -> bool {
+    if let Some(value) = value.strip_prefix('[') {
+        let Some((host, suffix)) = value.split_once(']') else {
+            return false;
+        };
+        let valid_suffix = suffix.is_empty()
+            || suffix.strip_prefix(':').is_some_and(|port| {
+                !port.is_empty() && port.chars().all(|value| value.is_ascii_digit())
+            });
+        return host == "::1" && valid_suffix;
+    }
+    let (host, valid_port) = value
+        .rsplit_once(':')
+        .map_or((value, true), |(host, port)| {
+            (
+                host,
+                !port.is_empty() && port.chars().all(|value| value.is_ascii_digit()),
+            )
+        });
+    valid_port && matches!(host, "127.0.0.1" | "localhost")
+}
+
+fn is_loopback_origin(value: &str) -> bool {
+    let Some(authority) = value.strip_prefix("http://") else {
+        return false;
+    };
+    !authority.contains('/') && is_loopback_authority(authority)
 }
 
 fn parse_query(query: &str) -> Result<BTreeMap<String, String>, DomainError> {
@@ -3324,5 +3467,28 @@ mod tests {
             fingerprint_code(&repo_root).unwrap(),
             fingerprint_code(&repo_root).unwrap()
         );
+    }
+
+    #[test]
+    fn static_paths_are_narrow_and_do_not_traverse() {
+        assert!(safe_static_path("assets/index-abc123.js"));
+        assert!(safe_static_path("assets/index-abc123.css"));
+        assert!(!safe_static_path("assets/../secret"));
+        assert!(!safe_static_path("assets/%2e%2e/secret"));
+        assert!(!safe_static_path("assets\\secret.js"));
+        assert!(!safe_static_path("assets//secret.js"));
+    }
+
+    #[test]
+    fn browser_boundary_accepts_only_loopback_http_origins() {
+        assert!(is_loopback_authority("127.0.0.1:4173"));
+        assert!(is_loopback_authority("localhost:4173"));
+        assert!(is_loopback_authority("[::1]:4173"));
+        assert!(!is_loopback_authority("[::1].attacker:4173"));
+        assert!(!is_loopback_authority("market-radar.example"));
+        assert!(is_loopback_origin("http://127.0.0.1:4173"));
+        assert!(is_loopback_origin("http://localhost:4173"));
+        assert!(!is_loopback_origin("https://127.0.0.1:4173"));
+        assert!(!is_loopback_origin("http://attacker.example"));
     }
 }

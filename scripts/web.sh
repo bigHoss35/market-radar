@@ -17,6 +17,12 @@ case "$COMMAND" in
     npm test
     exec npm run build
     ;;
+  build)
+    if [ ! -d node_modules ]; then
+      npm ci
+    fi
+    exec npm run build
+    ;;
   e2e)
     npm ci
     npx playwright install chromium
@@ -29,7 +35,7 @@ case "$COMMAND" in
     exec npm run dev
     ;;
   *)
-    echo "Usage: scripts/web.sh [install|check|e2e|dev]" >&2
+    echo "Usage: scripts/web.sh [install|check|build|e2e|dev]" >&2
     exit 2
     ;;
 esac
