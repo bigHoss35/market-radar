@@ -1,0 +1,20 @@
+PREFIX sm: <https://example.org/market-radar/security-master#>
+PREFIX ts: <https://example.org/market-radar/truth-surface#>
+
+SELECT ?decision ?providerSubject ?status ?knowledgeTime ?selectedEntry
+       ?security ?policyFingerprint ?subjectRewritten
+WHERE {
+  GRAPH ?graph {
+    ?decision a ts:IdentityResolutionDecision ;
+      ts:observedProviderSubject ?providerSubject ;
+      ts:resolutionStatus ?status ;
+      ts:knowledgeTimeCutoff ?knowledgeTime ;
+      ts:resolutionPolicyFingerprint ?policyFingerprint ;
+      ts:observationSubjectRewritten ?subjectRewritten .
+    OPTIONAL {
+      ?decision ts:selectedSecurityMasterEntry ?selectedEntry .
+      ?selectedEntry sm:describesSecurity ?security .
+    }
+  }
+}
+ORDER BY ?knowledgeTime ?decision

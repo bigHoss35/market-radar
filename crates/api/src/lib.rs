@@ -24,10 +24,10 @@ use market_radar_config::{
     ConfigKind, ConfigRegistry, ConfigSnapshot, fingerprint as config_fingerprint,
 };
 use market_radar_connectors::{
-    AlpacaMarketDataAdapter, LiveMarketConfig, LiveMarketSupervisor, MarketDataAdapter,
-    SecCompanyTickerExchangeAdapter, SecurityMasterClaim, SecurityMasterIngestion,
-    SecurityMasterRepository, SecurityMasterSnapshot, SecurityMasterSnapshotMetadata,
-    SecurityMasterSourceConfig,
+    AlpacaMarketDataAdapter, IdentityResolutionPolicy, LiveMarketConfig, LiveMarketSupervisor,
+    MarketDataAdapter, SecCompanyTickerExchangeAdapter, SecurityMasterClaim,
+    SecurityMasterIngestion, SecurityMasterRepository, SecurityMasterSnapshot,
+    SecurityMasterSnapshotMetadata, SecurityMasterSourceConfig,
 };
 use market_radar_domain::{
     CanonicalEvent, DomainError, Fingerprints, Timestamp, encode_fields, json_escape, sha256_hex,
@@ -544,6 +544,7 @@ pub fn build_fingerprints(repo_root: &Path) -> Result<Fingerprints, DomainError>
         "config/v2-connectors.conf",
         "config/v2-fictional-slice.conf",
         "config/v2-ingestion.conf",
+        "config/v2-identity-resolution.conf",
         "config/v2-security-master.conf",
         "config/v2-state-machine.conf",
         "config/v2-fusion-policy.conf",
@@ -913,6 +914,7 @@ pub struct ApiState {
     market_session: FictionalMarketSession,
     connector_config: ConnectorSecretConfig,
     security_master_source: SecurityMasterSourceConfig,
+    identity_resolution_policy: IdentityResolutionPolicy,
     security_master_ingestion: SecurityMasterIngestion,
     security_master: Arc<RwLock<SecurityMasterRuntime>>,
     local_credential_vault: MacOsKeychainVault,
@@ -1110,6 +1112,9 @@ impl ApiState {
         let security_master_source = SecurityMasterSourceConfig::parse(&fs::read_to_string(
             repo_root.join("config/v2-security-master.conf"),
         )?)?;
+        let identity_resolution_policy = IdentityResolutionPolicy::parse(&fs::read_to_string(
+            repo_root.join("config/v2-identity-resolution.conf"),
+        )?)?;
         let config = SliceConfig::load(repo_root)?;
         let archive = LocalArchive::new(archive_root)?;
         let config_registry = ConfigRegistry::new(archive.root().join("runtime/config-registry"))?;
@@ -1261,6 +1266,7 @@ impl ApiState {
             market_session,
             connector_config,
             security_master_source,
+            identity_resolution_policy,
             security_master_ingestion,
             security_master: Arc::new(RwLock::new(security_master_runtime)),
             local_credential_vault,
@@ -1310,6 +1316,9 @@ impl ApiState {
         }
         if path == "/v1/security-master" {
             return self.route_security_master(method, query);
+        }
+        if path == "/v1/security-master/resolve" {
+            return self.route_security_master_resolution(method, query);
         }
         if path == "/v1/security-master/refresh" {
             return self.route_security_master_refresh(method, body);
@@ -1391,6 +1400,43 @@ impl ApiState {
                 &runtime.snapshot.to_json(runtime.fictional, search, limit),
             ),
             Err(_) => HttpResponse::error(500, "security-master runtime lock is poisoned"),
+        }
+    }
+
+    fn route_security_master_resolution(&self, method: &str, query: &str) -> HttpResponse {
+        if method != "GET" {
+            return HttpResponse::error(405, "GET is required for identity resolution");
+        }
+        let parameters = match parse_query(query) {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(400, &error.0),
+        };
+        let Some(symbol) = parameters.get("symbol") else {
+            return HttpResponse::error(400, "symbol is required");
+        };
+        let knowledge_at_utc = match parameters.get("at") {
+            Some(value) => match Timestamp::parse(value) {
+                Ok(value) => value,
+                Err(error) => return HttpResponse::error(400, &error.0),
+            },
+            None => match Timestamp::now_utc() {
+                Ok(value) => value,
+                Err(error) => return HttpResponse::error(500, &error.0),
+            },
+        };
+        let runtime = match self.security_master.read() {
+            Ok(value) => value,
+            Err(_) => {
+                return HttpResponse::error(500, "security-master runtime lock is poisoned");
+            }
+        };
+        match runtime.snapshot.resolve_symbol(
+            symbol,
+            knowledge_at_utc,
+            &self.identity_resolution_policy,
+        ) {
+            Ok(resolution) => HttpResponse::json(200, &format!("{}\n", resolution.to_json())),
+            Err(error) => HttpResponse::error(400, &error.0),
         }
     }
 

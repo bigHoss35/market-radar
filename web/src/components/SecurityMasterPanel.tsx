@@ -2,12 +2,14 @@ import { FormEvent, useEffect, useState } from "react";
 import {
   loadConnectorStatus,
   loadSecurityMaster,
-  refreshSecurityMaster
+  refreshSecurityMaster,
+  resolveSecurityMaster
 } from "../api";
 import { compactFingerprint, formatUtcTime, hostLabel } from "../format";
 import type {
   ConnectorStatus,
   DemoBundle,
+  IdentityResolution,
   SecurityMasterSnapshot
 } from "../types";
 
@@ -21,6 +23,7 @@ export function SecurityMasterPanel({
   onClose: () => void;
 }) {
   const [snapshot, setSnapshot] = useState<SecurityMasterSnapshot | null>(null);
+  const [resolution, setResolution] = useState<IdentityResolution | null>(null);
   const [connectors, setConnectors] = useState<ConnectorStatus | null>(null);
   const [query, setQuery] = useState("");
   const [contact, setContact] = useState("");
@@ -48,7 +51,19 @@ export function SecurityMasterPanel({
     setBusy(true);
     setError("");
     try {
-      setSnapshot(await loadSecurityMaster(mode, query));
+      const nextSnapshot = await loadSecurityMaster(mode, query);
+      setSnapshot(nextSnapshot);
+      const entered = query.trim();
+      const ticker = entered.toUpperCase();
+      const tickerShaped = /^[A-Z0-9.-]{1,15}$/.test(ticker);
+      const namesExactTicker = nextSnapshot.entries.some(
+        (entry) => entry.symbol === ticker
+      );
+      if (tickerShaped && (entered === ticker || namesExactTicker)) {
+        setResolution(await resolveSecurityMaster(mode, ticker));
+      } else {
+        setResolution(null);
+      }
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -65,6 +80,7 @@ export function SecurityMasterPanel({
     setError("");
     try {
       setSnapshot(await refreshSecurityMaster(mode, contact.trim()));
+      setResolution(null);
       setContact("");
     } catch (caught) {
       setError(errorMessage(caught));
@@ -127,6 +143,50 @@ export function SecurityMasterPanel({
                 <button className="button button-primary" type="submit" disabled={busy}>Search</button>
               </div>
             </form>
+
+            {resolution && (
+              <section className={`identity-resolution is-${resolution.status}`} aria-live="polite">
+                <div className="identity-resolution-heading">
+                  <div>
+                    <p className="eyebrow">Best available identity</p>
+                    <h3>{resolutionTitle(resolution)}</h3>
+                  </div>
+                  <span>Provisional projection</span>
+                </div>
+
+                {resolution.selected ? (
+                  <>
+                    <p className="identity-lead">
+                      <strong>{resolution.selected.symbol}</strong> currently leads to one supported path.
+                      The original market observation keeps its own provider identity.
+                    </p>
+                    <ol className="identity-path">
+                      <li><span>Company</span><strong>{resolution.selected.company_name}</strong><code>{resolution.selected.company_id}</code></li>
+                      <li><span>Security</span><strong>Provider-projected security</strong><code>{resolution.selected.security_id}</code></li>
+                      <li><span>Listing</span><strong>{resolution.selected.venue}</strong><code>{resolution.selected.listing_id}</code></li>
+                      <li><span>Symbol assignment</span><strong>{resolution.selected.symbol}</strong><code>{resolution.selected.symbol_assignment_id}</code></li>
+                    </ol>
+                  </>
+                ) : (
+                  <p className="identity-lead">
+                    {resolution.rationale} Nothing was silently linked or renamed.
+                  </p>
+                )}
+
+                <details className="identity-why">
+                  <summary>Why did the resolver say this?</summary>
+                  <p>{resolution.rationale}</p>
+                  <dl className="detail-list">
+                    <div><dt>Observation stays at</dt><dd><code>{resolution.provider_subject_id}</code></dd></div>
+                    <div><dt>Knowledge cutoff</dt><dd>{formatUtcTime(resolution.knowledge_at_utc)}</dd></div>
+                    <div><dt>Snapshot received</dt><dd>{formatUtcTime(resolution.snapshot_received_at_utc)}</dd></div>
+                    <div><dt>Claims considered</dt><dd>{resolution.candidate_count}</dd></div>
+                    <div><dt>Policy</dt><dd><code>{compactFingerprint(resolution.policy.fingerprint)}</code></dd></div>
+                  </dl>
+                  <p className="identity-caveat">{resolution.uncertainties[1]}</p>
+                </details>
+              </section>
+            )}
 
             <div className="universe-results" aria-live="polite">
               {snapshot.entries.length === 0 ? (
@@ -211,4 +271,17 @@ export function SecurityMasterPanel({
 
 function errorMessage(value: unknown): string {
   return value instanceof Error ? value.message : "The security master is unavailable.";
+}
+
+function resolutionTitle(resolution: IdentityResolution): string {
+  switch (resolution.status) {
+    case "resolved-provisional":
+      return `${resolution.observed_symbol} has one supported path`;
+    case "ambiguous":
+      return `${resolution.observed_symbol} has more than one possible path`;
+    case "not-known-at-cutoff":
+      return `${resolution.observed_symbol} was not known yet`;
+    case "unresolved":
+      return `${resolution.observed_symbol} has no identity claim yet`;
+  }
 }

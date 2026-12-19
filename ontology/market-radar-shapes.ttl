@@ -18,7 +18,7 @@
 <https://example.org/market-radar/shapes>
     a owl:Ontology ;
     rdfs:label "Market Radar SHACL Core shapes"@en ;
-    owl:versionInfo "0.3.0-conceptual" ;
+    owl:versionInfo "0.4.0-conceptual" ;
     owl:imports
         <https://example.org/market-radar/core>,
         <https://example.org/market-radar/security-master>,
@@ -434,6 +434,73 @@ mrs:FusedFieldProjectionShape
         sh:minCount 1 ;
         sh:maxCount 1
     ] .
+
+mrs:IdentityResolutionDecisionShape
+    a sh:NodeShape ;
+    sh:targetClass ts:IdentityResolutionDecision ;
+    sh:property [
+        sh:path ts:observedProviderSubject ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:knowledgeTimeCutoff ;
+        sh:datatype xsd:dateTimeStamp ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:resolutionStatus ;
+        sh:datatype xsd:string ;
+        sh:in ("resolved-provisional" "ambiguous" "unresolved" "not-known-at-cutoff") ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:consideredSecurityMasterEntry ;
+        sh:class sm:SecurityMasterEntry
+    ] ;
+    sh:property [
+        sh:path ts:resolutionPolicyFingerprint ;
+        sh:datatype xsd:string ;
+        sh:pattern "^sha256:[0-9a-f]{64}$" ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:observationSubjectRewritten ;
+        sh:datatype xsd:boolean ;
+        sh:hasValue false ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:isProvisionalProjection ;
+        sh:datatype xsd:boolean ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:property [
+        sh:path ts:validTimeBasis ;
+        sh:datatype xsd:string ;
+        sh:minLength 1 ;
+        sh:minCount 1 ;
+        sh:maxCount 1
+    ] ;
+    sh:or (
+        [
+            sh:property [ sh:path ts:resolutionStatus ; sh:hasValue "resolved-provisional" ] ;
+            sh:property [ sh:path ts:selectedSecurityMasterEntry ; sh:class sm:SecurityMasterEntry ; sh:minCount 1 ; sh:maxCount 1 ] ;
+            sh:property [ sh:path ts:consideredSecurityMasterEntry ; sh:minCount 1 ]
+        ]
+        [
+            sh:property [ sh:path ts:resolutionStatus ; sh:in ("ambiguous" "unresolved" "not-known-at-cutoff") ] ;
+            sh:property [ sh:path ts:selectedSecurityMasterEntry ; sh:maxCount 0 ]
+        ]
+    ) .
 
 mrs:LineagedActivityShape
     a sh:NodeShape ;

@@ -146,6 +146,14 @@ test("keeps the ticker universe claim-based and progressively disclosed", async 
   await firstCompany.locator("summary").click();
   await expect(firstCompany.getByText("Projected security")).toBeVisible();
   await expect(firstCompany.getByText(/not been promoted to canonical truth/i)).toBeVisible();
+  await dialog.getByLabel("Find a company, ticker, or CIK").fill("XYZF");
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "XYZF has one supported path" })
+  ).toBeVisible();
+  await expect(dialog.getByText("Provisional projection")).toBeVisible();
+  await dialog.getByText("Why did the resolver say this?").click();
+  await expect(dialog.getByText("listing:provider-projection:alpaca:XYZF")).toBeVisible();
 });
 
 test("keeps live observation read-only and credentials progressively disclosed", async ({ page }) => {

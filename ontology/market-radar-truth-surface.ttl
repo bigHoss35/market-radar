@@ -14,8 +14,9 @@
     dcterms:title "Market Radar truth-surface ontology"@en ;
     dcterms:description "Versioned projections from source claims to provisional, knowledge-time-aware beliefs without discarding disagreement or lineage."@en ;
     dcterms:issued "2026-12-17"^^xsd:date ;
-    owl:versionInfo "0.1.0-conceptual" ;
-    owl:versionIRI <https://example.org/market-radar/truth-surface/0.1.0> ;
+    dcterms:modified "2026-12-19"^^xsd:date ;
+    owl:versionInfo "0.2.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/truth-surface/0.2.0> ;
     owl:imports
         <https://example.org/market-radar/core>,
         <https://example.org/market-radar/security-master> .
@@ -42,6 +43,11 @@ ts:CandidateClaimSet a owl:Class ;
 ts:ArbitrationDecision a owl:Class ;
     rdfs:subClassOf mr:Decision ;
     rdfs:label "arbitration decision"@en .
+
+ts:IdentityResolutionDecision a owl:Class ;
+    rdfs:subClassOf ts:ArbitrationDecision ;
+    rdfs:label "identity-resolution decision"@en ;
+    skos:definition "A knowledge-time-safe, policy-governed decision that links an immutable provider subject to zero or one provisional security-master entry while retaining every candidate and ambiguity."@en .
 
 ts:ProjectionUncertainty a owl:Class ;
     rdfs:subClassOf mr:ResearchArtifact ;
@@ -124,6 +130,49 @@ ts:uncertaintyNote a owl:DatatypeProperty ;
 ts:knowledgeTimeCutoff a owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:range xsd:dateTimeStamp ;
     rdfs:label "knowledge-time cutoff"@en .
+
+ts:observedProviderSubject a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:IdentityResolutionDecision ;
+    rdfs:range xsd:string ;
+    rdfs:label "observed provider subject"@en ;
+    skos:definition "The immutable provider-specific subject identifier presented for resolution; the decision does not replace it in stored observations."@en .
+
+ts:resolutionStatus a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:IdentityResolutionDecision ;
+    rdfs:range xsd:string ;
+    rdfs:label "resolution status"@en .
+
+ts:selectedSecurityMasterEntry a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:IdentityResolutionDecision ;
+    rdfs:range sm:SecurityMasterEntry ;
+    rdfs:label "selected security-master entry"@en .
+
+ts:consideredSecurityMasterEntry a owl:ObjectProperty ;
+    rdfs:domain ts:IdentityResolutionDecision ;
+    rdfs:range sm:SecurityMasterEntry ;
+    rdfs:label "considered security-master entry"@en .
+
+ts:resolutionPolicyFingerprint a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:IdentityResolutionDecision ;
+    rdfs:range xsd:string ;
+    rdfs:label "resolution-policy fingerprint"@en .
+
+ts:observationSubjectRewritten a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:IdentityResolutionDecision ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "observation subject rewritten"@en ;
+    skos:definition "Whether the resolution changed the subject stored on the source observation. Market Radar identity decisions require false."@en .
+
+ts:isProvisionalProjection a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:IdentityResolutionDecision ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "is provisional projection"@en .
+
+ts:validTimeBasis a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ts:IdentityResolutionDecision ;
+    rdfs:range xsd:string ;
+    rdfs:label "valid-time basis"@en ;
+    skos:definition "A statement of whether the source supplied authoritative effective time or the projection relies on Market Radar first-observed time."@en .
 
 ts:governedByPolicy a owl:ObjectProperty ;
     rdfs:range mr:Policy ;

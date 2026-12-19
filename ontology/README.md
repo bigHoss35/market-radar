@@ -17,8 +17,8 @@ trade. The current operational model contains paper execution only.
   reference SHACL shapes without changing domain semantics.
 - `market-radar-security-master.ttl` — provider-independent legal entities,
   roles, instruments, listings, time-bounded symbols, and assertion patterns.
-- `market-radar-truth-surface.ttl` — provisional field projections, candidate
-  claims, arbitration decisions, disagreement, and immutable snapshots.
+- `market-radar-truth-surface.ttl` — provisional field and identity projections,
+  candidate claims, arbitration decisions, disagreement, and immutable snapshots.
 - `market-radar-intraday.ttl` — feeds, sessions, quote context, sequences,
   corrections, halts, bounded gap-recovery activities, sealed external replay
   publications, freshness, spread, liquidity, and volatility states.
@@ -85,6 +85,8 @@ ontology release.
     External asset records and classifications enter as evidence-bearing claims.
 15. A truth-surface snapshot is a policy-governed projection of supportable
     belief, never an assertion of objective truth. Conflicting claims remain.
+    Identity resolution retains the provider subject and must select no entry
+    when evidence is ambiguous, missing, or unavailable at the knowledge cutoff.
 16. The UI and ML tables are disposable projections over the same immutable
     event tape. Both preserve knowledge time and rebuild lineage.
 17. Automated strategy actions are allowed only inside a broker-isolated local

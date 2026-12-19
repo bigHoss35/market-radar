@@ -59,6 +59,16 @@ accuracy or scope, and the file is not a complete security master. Later Alpaca
 asset and licensed reference-data claims can be fused per field without erasing
 the SEC evidence.
 
+The first identity projection is now executable. A versioned, fingerprinted
+policy resolves an exact ticker against only the active snapshot known by the
+requested cutoff. It returns `resolved-provisional`, `ambiguous`, `unresolved`,
+or `not-known-at-cutoff`, retains all candidate claims, and never rewrites the
+provider-specific subject on a market observation. Receipt time is explicitly
+recorded as the current known-from basis because the SEC association file does
+not supply authoritative effective dates or permanent security identifiers.
+The next identity step is a second provider plus per-field arbitration and
+correction history, not silent promotion of the SEC row to truth.
+
 The always-on control path is now exercised end to end with a generated,
 non-resolving fictional stream. The Rust CDC supervisor uses a durable source
 cursor, rejects gaps, retries safely after a pre-checkpoint crash, preserves
@@ -86,7 +96,7 @@ Official references:
 
 ## Pipeline design
 1. Ingest immutable source observations; distinguish event occurrence, source publication, first seen and fetch time. **Foundation implemented:** live Alpaca scans and manual SEC lookups populate v0.2 observations and receipts; v2 adds receipt-first fictional automated intake, semantic change envelopes, durable checkpoints and tiered UTC storage.
-2. Map stable issuer ID (CIK) and point-in-time security/ticker identity. Do not assume an ambiguous cashtag is a company.
+2. Map stable issuer ID (CIK) and point-in-time security/ticker identity. Do not assume an ambiguous cashtag is a company. **Foundation implemented:** exact symbol claims project through separate company, security, listing and symbol-assignment identifiers under a fingerprinted, knowledge-time-safe policy; ambiguity and missing effective dates remain explicit.
 3. Normalize distinct facts; deduplicate syndicated headlines without suppressing unique events.
 4. Classify catalyst, severity, direction uncertainty, source authority and dilution/financing risk.
 5. Join market activity as corroboration, not proof that a headline caused the move. Preserve reported quote/trade timestamps and feed.

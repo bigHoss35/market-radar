@@ -35,6 +35,17 @@ duplicates collapse into a fingerprinted snapshot. SEC explicitly does not
 guarantee that file's accuracy or scope, so every row remains an unverified
 provider claim rather than becoming canonical truth.
 
+A fingerprinted identity-resolution policy now projects a ticker observation
+through Company → Security → Listing → time-bounded Symbol Assignment. The
+resolver is exact, knowledge-time safe, and deliberately fail-closed: one
+matching claim is `resolved-provisional`, multiple matches are `ambiguous`, no
+match is `unresolved`, and a snapshot received after the requested cutoff is
+`not-known-at-cutoff`. Every outcome retains the immutable provider subject,
+candidate claims, policy fingerprint, receipt-time validity caveat, and source
+lineage. The Universe UI reveals that path one step at a time; it never silently
+rewrites an observation or promotes the result to objective truth. The reviewed
+behavior is configured in `config/v2-identity-resolution.conf`.
+
 All committed demonstrations are fictional. Research priority, fused fields,
 semantic states, and simulations are derived research artifacts—not verified
 facts, profit forecasts, recommendations, or authorization to trade. The v2

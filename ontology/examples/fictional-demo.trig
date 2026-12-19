@@ -698,6 +698,28 @@ ex:ingestion {
 }
 
 ex:truth-surface {
+    ex:FictionalSecurityMasterEntry
+        a sm:SecurityMasterEntry ;
+        rdfs:label "Fictional provisional security-master entry for XYZF" ;
+        sm:describesSecurity ex:FictionalSecurity ;
+        prov:wasDerivedFrom ex:FictionalProviderAssetRecord ;
+        mr:isFictional true .
+
+    ex:FictionalIdentityResolution
+        a ts:IdentityResolutionDecision ;
+        rdfs:label "Fictional knowledge-time identity resolution for XYZF" ;
+        ts:observedProviderSubject "listing:provider-projection:fictional:XYZF" ;
+        ts:knowledgeTimeCutoff "2026-12-16T14:32:02.010Z"^^xsd:dateTimeStamp ;
+        ts:resolutionStatus "resolved-provisional" ;
+        ts:selectedSecurityMasterEntry ex:FictionalSecurityMasterEntry ;
+        ts:consideredSecurityMasterEntry ex:FictionalSecurityMasterEntry ;
+        ts:resolutionPolicyFingerprint "sha256:2424242424242424242424242424242424242424242424242424242424242424" ;
+        ts:observationSubjectRewritten false ;
+        ts:isProvisionalProjection true ;
+        ts:validTimeBasis "first-observed-by-market-radar-not-source-effective-time" ;
+        ts:governedByPolicy ex:SectorProjectionPolicy ;
+        mr:isFictional true .
+
     ex:FictionalProviderAssetRecord
         a sm:ProviderAssetRecord, mr:SourceArtifact ;
         rdfs:label "Fictional provider asset record for XYZF" ;

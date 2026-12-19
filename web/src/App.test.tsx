@@ -161,6 +161,19 @@ describe("human-friendly progressive disclosure", () => {
     expect(entry.getByText("Company claim")).toBeInTheDocument();
     expect(entry.getByText("Projected security")).toBeInTheDocument();
     expect(entry.getByText(/not been promoted to canonical truth/i)).toBeInTheDocument();
+
+    fireEvent.change(dialog.getByLabelText("Find a company, ticker, or CIK"), {
+      target: { value: "XYZF" }
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Search" }));
+    expect(
+      await dialog.findByRole("heading", { name: "XYZF has one supported path" })
+    ).toBeInTheDocument();
+    expect(dialog.getByText("Provisional projection")).toBeInTheDocument();
+    expect(dialog.getByText(/original market observation keeps its own provider identity/i)).toBeInTheDocument();
+    fireEvent.click(dialog.getByText("Why did the resolver say this?"));
+    expect(dialog.getByText("Observation stays at")).toBeInTheDocument();
+    expect(dialog.getByText("listing:provider-projection:alpaca:XYZF")).toBeInTheDocument();
   });
 
   it("introduces live observation without exposing trading or credentials", async () => {

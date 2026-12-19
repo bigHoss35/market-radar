@@ -132,11 +132,20 @@ class OntologyRepositoryTests(unittest.TestCase):
             "ts:ProjectionCell",
             "ts:CandidateClaimSet",
             "ts:ArbitrationDecision",
+            "ts:IdentityResolutionDecision",
             "ts:ProjectionUncertainty",
             "ts:knowledgeTimeCutoff",
             "ts:governedByPolicy",
+            "ts:observedProviderSubject",
+            "ts:selectedSecurityMasterEntry",
+            "ts:consideredSecurityMasterEntry",
+            "ts:resolutionPolicyFingerprint",
+            "ts:observationSubjectRewritten",
         ):
             self.assertIn(term, truth_surface)
+        shapes = (ONTOLOGY / "market-radar-shapes.ttl").read_text(encoding="utf-8")
+        self.assertIn("mrs:IdentityResolutionDecisionShape", shapes)
+        self.assertIn('sh:hasValue false', shapes)
 
     def test_intraday_model_preserves_feed_and_exchange_context(self):
         intraday = (ONTOLOGY / "market-radar-intraday.ttl").read_text(encoding="utf-8")

@@ -437,6 +437,7 @@ questions against `ontology/examples/fictional-demo.trig`:
 | `simulation-reproducibility.rq` | CQ-TIME-001, CQ-TIME-005, CQ-ST-008 |
 | `change-capture-lineage.rq` | CQ-CDC-001 through CQ-CDC-005 |
 | `security-master-identity.rq` | CQ-ID-001 through CQ-ID-003, CQ-ID-008 |
+| `identity-resolution.rq` | CQ-ID-005, CQ-ID-006, CQ-ID-008 |
 | `taxonomy-classifications.rq` | CQ-ID-009, CQ-EV-003, CQ-EV-009 |
 | `truth-surface-projection.rq` | CQ-FUSE-001 through CQ-FUSE-006, CQ-TS-001 through CQ-TS-003 |
 | `intraday-observation-context.rq` | CQ-MKT-001 through CQ-MKT-003 |

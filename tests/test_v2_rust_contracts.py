@@ -90,6 +90,18 @@ class RustWorkspaceContractTests(unittest.TestCase):
             "sec.source_url=https://www.sec.gov/files/company_tickers_exchange.json",
             config,
         )
+        identity_policy = (
+            ROOT / "config" / "v2-identity-resolution.conf"
+        ).read_text(encoding="utf-8")
+        for boundary in (
+            "symbol_match=exact-case-sensitive",
+            "knowledge_time_rule=snapshot-received-at-or-before-cutoff",
+            "ambiguity_action=retain-provider-subject",
+            "unmatched_action=retain-provider-subject",
+        ):
+            self.assertIn(boundary, identity_policy)
+        self.assertIn("IdentityResolutionPolicy", connectors)
+        self.assertIn("observation_subject_rewritten", connectors)
 
     def test_fusion_policy_is_field_specific_and_auditable(self):
         policy = (ROOT / "config" / "v2-fusion-policy.conf").read_text(encoding="utf-8")

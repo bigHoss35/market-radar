@@ -311,6 +311,61 @@ export interface SecurityMasterSnapshot {
   entries: SecurityMasterEntry[];
 }
 
+export type IdentityResolutionStatus =
+  | "resolved-provisional"
+  | "ambiguous"
+  | "unresolved"
+  | "not-known-at-cutoff";
+
+export interface IdentityResolutionCandidate {
+  claim_id: string;
+  company_id: string;
+  security_id: string;
+  listing_id: string;
+  symbol_assignment_id: string;
+  company_name: string;
+  symbol: string;
+  venue: string;
+  cik: string | null;
+  provider_record_id: string;
+  source_url: string;
+  receipt_id: string;
+  assignment_known_from_utc: string;
+  assignment_known_to_utc: null;
+  valid_time_basis: "first-observed-by-market-radar-not-source-effective-time";
+}
+
+export interface IdentityResolution {
+  schema_version: "identity-resolution-v1";
+  resolution_id: string;
+  status: IdentityResolutionStatus;
+  provisional: true;
+  observed_symbol: string;
+  provider_subject_id: string;
+  knowledge_at_utc: string;
+  snapshot_id: string;
+  snapshot_received_at_utc: string;
+  provider_id: string;
+  policy: {
+    version: string;
+    fingerprint: string;
+    provider_priority: string[];
+    symbol_match: "exact-case-sensitive";
+    knowledge_time_rule: "snapshot-received-at-or-before-cutoff";
+    ambiguity_action: "retain-provider-subject";
+    unmatched_action: "retain-provider-subject";
+    max_candidates: number;
+  };
+  selected: IdentityResolutionCandidate | null;
+  candidate_count: number;
+  candidates: IdentityResolutionCandidate[];
+  rationale: string;
+  uncertainties: string[];
+  truth_status: "policy-projected-best-available-claim";
+  observation_subject_rewritten: false;
+  orders_permitted: false;
+}
+
 export interface ConnectorStatus {
   market_data: {
     provider_id: "alpaca-market-data";

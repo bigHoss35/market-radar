@@ -1,6 +1,6 @@
 {
-  "baseline_version": "1.7.0",
-  "created_at_utc": "2026-12-18T00:00:00Z",
+  "baseline_version": "1.8.0",
+  "created_at_utc": "2026-12-19T00:00:00Z",
   "fictional": true,
   "validator": {
     "rdflib": "7.6.0",
@@ -10,10 +10,10 @@
   },
   "artifact_sha256": {
     "ontology/market-radar-core.ttl": "95e5ca3422c57213133fbe4a619004c3865b3c44f2ef99fe9ac3285d8d18f672",
-    "ontology/market-radar-shapes.ttl": "0aca09d0aa01fcfbc63dbe634f1a061e857ae381fdd69d270f9ed6d2591d2f65",
+    "ontology/market-radar-shapes.ttl": "c6ff1892d31039ed1b6e9e61a722a901d832219699069a083f2236cd05ffa566",
     "ontology/market-radar-ui.ttl": "9891219c52cb0f38074746809f281810a49983527b3f134bb4c351840516dc85",
     "ontology/market-radar-security-master.ttl": "f2d1671f391a5a056bf4829387e51b16b789093cf2adf09f3b45ffe90f392756",
-    "ontology/market-radar-truth-surface.ttl": "11801b7a52bf15a576b8c04fe6562f4bf536a204165e599e010023d69216bdb1",
+    "ontology/market-radar-truth-surface.ttl": "692aa1da4617833a39d44f4488577876e6a0fea274828af478445181fc0a30ff",
     "ontology/market-radar-intraday.ttl": "f2f73f79ecad07d28dcd1f82723f5ffe3ce1ac45b629b5dc19a6d5fd7b809b5d",
     "ontology/market-radar-data-products.ttl": "22fce18a1f2a344c2dd21efbf8c0759b728e70aaf5a1abbeb0367e61919bcf54",
     "ontology/market-radar-paper-simulation.ttl": "5f1edba091d882984cc54f7a8150698d4c3a87bcfed84e7b897355a9b4012f95",
@@ -26,21 +26,21 @@
     "ontology/taxonomies/market-metadata.ttl": "1935b5acfe4bd8f849ccc53d6d3d8eebfa15ac665e12acde05db88e26a412c8c",
     "ontology/taxonomies/relationship-types.ttl": "d9a10735fd54d8af55f275d91bb642f31d71bf7ac546685c8980e6b1bd616ca1",
     "ontology/taxonomies/uncertainty-and-evidence.ttl": "17b27d220cfa97cd97baded2681efa30ef7b65175a55339dbabe78ecd4c2de62",
-    "ontology/examples/fictional-demo.trig": "45e3880847dec1282ac815adc49d217b51b9401429c3fcffc6bdedab5b71db6f"
+    "ontology/examples/fictional-demo.trig": "7d58edbe27210913672a44f91086e9c767a96e82c0af897df0e67c2b98146f32"
   },
   "graph_counts": {
     "core_triples": 1620,
-    "shape_triples": 2332,
+    "shape_triples": 2414,
     "ui_triples": 257,
     "security_master_triples": 226,
-    "truth_surface_triples": 120,
+    "truth_surface_triples": 167,
     "intraday_triples": 240,
     "data_product_triples": 149,
     "paper_simulation_triples": 285,
     "regime_triples": 712,
     "objective_triples": 347,
     "taxonomy_triples": 473,
-    "fictional_data_quads": 1872
+    "fictional_data_quads": 1890
   },
   "shacl_conforms": true,
   "query_row_counts": {
@@ -48,9 +48,10 @@
     "change-capture-lineage.rq": 1,
     "config-impact.rq": 55,
     "data-product-lineage.rq": 4,
-    "day-replay.rq": 61,
+    "day-replay.rq": 64,
     "explanation-lineage.rq": 4,
     "field-fusion-lineage.rq": 2,
+    "identity-resolution.rq": 1,
     "ingestion-lineage.rq": 1,
     "ingestion-quality.rq": 2,
     "intraday-observation-context.rq": 1,

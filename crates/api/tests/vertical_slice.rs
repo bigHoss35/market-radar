@@ -517,6 +517,41 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
     assert!(universe.body.contains("\"mode\":\"fictional-seed\""));
     assert!(universe.body.contains("\"entries\":4"));
     assert!(universe.body.contains("\"symbol\":\"XYZF\""));
+    let fictional_identity = initial.route("GET", "/v1/security-master/resolve?symbol=XYZF");
+    assert_eq!(
+        fictional_identity.status, 200,
+        "{}",
+        fictional_identity.body
+    );
+    assert!(
+        fictional_identity
+            .body
+            .contains("\"status\":\"resolved-provisional\"")
+    );
+    assert!(
+        fictional_identity
+            .body
+            .contains("\"company_id\":\"issuer:ASTER\"")
+    );
+    assert!(
+        fictional_identity
+            .body
+            .contains("\"observation_subject_rewritten\":false")
+    );
+    assert!(
+        fictional_identity
+            .body
+            .contains("\"orders_permitted\":false")
+    );
+    let unknown_identity = initial.route("GET", "/v1/security-master/resolve?symbol=AAPL");
+    assert_eq!(unknown_identity.status, 200, "{}", unknown_identity.body);
+    assert!(unknown_identity.body.contains("\"status\":\"unresolved\""));
+    assert_eq!(
+        initial
+            .route("GET", "/v1/security-master/resolve?symbol=lower")
+            .status,
+        400
+    );
     let connectors = initial.route("GET", "/v1/connectors");
     assert_eq!(connectors.status, 200);
     assert!(
@@ -526,6 +561,12 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
     );
     assert!(connectors.body.contains("\"orders_permitted\":false"));
     let public = ApiState::load(&repo, &archive).unwrap();
+    assert_eq!(
+        public
+            .route("GET", "/v1/security-master/resolve?symbol=XYZF")
+            .status,
+        200
+    );
     assert_eq!(
         public
             .route_with_body("POST", "/v1/security-master/refresh", "owner@example.com")
@@ -665,6 +706,38 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
             .contains("\"truth_status\":\"unverified-provider-claim\"")
     );
     assert!(!provider.body.contains("MICROSOFT"));
+    let resolved = reloaded.route(
+        "GET",
+        "/v1/security-master/resolve?symbol=AAPL&at=2026-12-18T16:00:00.000001Z",
+    );
+    assert_eq!(resolved.status, 200, "{}", resolved.body);
+    assert!(
+        resolved
+            .body
+            .contains("\"status\":\"resolved-provisional\"")
+    );
+    assert!(
+        resolved
+            .body
+            .contains("\"company_id\":\"issuer:sec-cik:0000320193\"")
+    );
+    assert!(resolved.body.contains("\"fingerprint\":\"sha256:"));
+    assert!(
+        resolved
+            .body
+            .contains("\"provider_subject_id\":\"listing:provider-projection:alpaca:AAPL\"")
+    );
+    let before_snapshot = reloaded.route(
+        "GET",
+        "/v1/security-master/resolve?symbol=AAPL&at=2026-12-18T15:59:59.999999Z",
+    );
+    assert_eq!(before_snapshot.status, 200, "{}", before_snapshot.body);
+    assert!(
+        before_snapshot
+            .body
+            .contains("\"status\":\"not-known-at-cutoff\"")
+    );
+    assert!(before_snapshot.body.contains("\"selected\":null"));
     fs::remove_dir_all(root).unwrap();
 }
 

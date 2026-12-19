@@ -14,6 +14,7 @@ import type {
   ExternalReplayPublication,
   ExplanationResponse,
   FusionResponse,
+  IdentityResolution,
   IntakeDraft,
   IntakeResult,
   IntakeSummary,
@@ -306,6 +307,21 @@ export async function loadSecurityMaster(
   const parameters = new URLSearchParams({ limit: "50" });
   if (query.trim()) parameters.set("q", query.trim());
   return fetchJson<SecurityMasterSnapshot>(`/v1/security-master?${parameters}`);
+}
+
+export async function resolveSecurityMaster(
+  mode: DemoBundle["mode"],
+  symbol: string,
+  at?: string
+): Promise<IdentityResolution> {
+  if (forceDemo || mode === "snapshot") {
+    return fictionalIdentityResolution(symbol, at);
+  }
+  const parameters = new URLSearchParams({ symbol });
+  if (at) parameters.set("at", at);
+  return fetchJson<IdentityResolution>(
+    `/v1/security-master/resolve?${parameters}`
+  );
 }
 
 export async function loadConnectorStatus(
@@ -626,6 +642,90 @@ function fictionalSecurityMaster(query: string): SecurityMasterSnapshot {
       returned: entries.length
     },
     entries
+  };
+}
+
+function fictionalIdentityResolution(symbol: string, at?: string): IdentityResolution {
+  const snapshot = fictionalSecurityMaster(symbol);
+  const matchedCandidates = snapshot.entries
+    .filter((entry) => entry.symbol === symbol)
+    .map((entry) => ({
+      claim_id: entry.claim_id,
+      company_id: entry.issuer_id,
+      security_id: entry.security_id,
+      listing_id: entry.listing_id,
+      symbol_assignment_id: entry.symbol_assignment_id,
+      company_name: entry.company_name,
+      symbol: entry.symbol,
+      venue: entry.exchange,
+      cik: entry.cik,
+      provider_record_id: entry.provider_record_id,
+      source_url: snapshot.source_url,
+      receipt_id: snapshot.receipt_id,
+      assignment_known_from_utc: snapshot.received_at_utc,
+      assignment_known_to_utc: null,
+      valid_time_basis:
+        "first-observed-by-market-radar-not-source-effective-time" as const
+    }));
+  const unavailableAtCutoff = Boolean(
+    at && Date.parse(at) < Date.parse(snapshot.received_at_utc)
+  );
+  const candidates = unavailableAtCutoff ? [] : matchedCandidates;
+  const status: IdentityResolution["status"] = unavailableAtCutoff
+    ? "not-known-at-cutoff"
+    : candidates.length === 1
+      ? "resolved-provisional"
+      : candidates.length > 1
+        ? "ambiguous"
+        : "unresolved";
+  const digestSeed = symbol
+    .split("")
+    .reduce((sum, character) => sum + character.charCodeAt(0), 0)
+    .toString(16)
+    .padStart(2, "0");
+  return {
+    schema_version: "identity-resolution-v1",
+    resolution_id: `sha256:${digestSeed.repeat(32).slice(0, 64)}`,
+    status,
+    provisional: true,
+    observed_symbol: symbol,
+    provider_subject_id: `listing:provider-projection:alpaca:${symbol}`,
+    knowledge_at_utc: at ?? snapshot.received_at_utc,
+    snapshot_id: snapshot.snapshot_id,
+    snapshot_received_at_utc: snapshot.received_at_utc,
+    provider_id: snapshot.provider_id,
+    policy: {
+      version: "1.0.0",
+      fingerprint:
+        "sha256:2424242424242424242424242424242424242424242424242424242424242424",
+      provider_priority: [
+        "sec-edgar-company-tickers-exchange",
+        "fictional-market-session"
+      ],
+      symbol_match: "exact-case-sensitive",
+      knowledge_time_rule: "snapshot-received-at-or-before-cutoff",
+      ambiguity_action: "retain-provider-subject",
+      unmatched_action: "retain-provider-subject",
+      max_candidates: 25
+    },
+    selected: candidates.length === 1 ? candidates[0]! : null,
+    candidate_count: candidates.length,
+    candidates,
+    rationale: unavailableAtCutoff
+      ? "The active snapshot was received after the requested knowledge-time cutoff and cannot be used without look-ahead."
+      : candidates.length === 1
+        ? "Exactly one case-sensitive symbol claim was known by the cutoff; it is the provisional best-available projection."
+        : candidates.length > 1
+          ? "Multiple claims share the symbol, so policy retained the immutable provider subject instead of guessing."
+          : "No claim matched the symbol, so policy retained the immutable provider subject.",
+    uncertainties: [
+      "The source does not supply a permanent security identifier or authoritative effective dates.",
+      "Known-from time is Market Radar receipt time, not source-effective valid time.",
+      "Names, symbols, and venues remain source claims rather than objective truth."
+    ],
+    truth_status: "policy-projected-best-available-claim",
+    observation_subject_rewritten: false,
+    orders_permitted: false
   };
 }
 

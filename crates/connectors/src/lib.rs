@@ -835,6 +835,356 @@ impl SecurityMasterIngestion {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IdentityResolutionPolicy {
+    pub version: String,
+    pub provider_priority: Vec<String>,
+    pub symbol_match: String,
+    pub knowledge_time_rule: String,
+    pub ambiguity_action: String,
+    pub unmatched_action: String,
+    pub max_candidates: usize,
+    pub fingerprint: String,
+}
+
+impl IdentityResolutionPolicy {
+    pub fn parse(text: &str) -> Result<Self, DomainError> {
+        let mut values = BTreeMap::new();
+        for (index, raw_line) in text.lines().enumerate() {
+            let line = raw_line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let (key, value) = line.split_once('=').ok_or_else(|| {
+                DomainError(format!(
+                    "identity-resolution config line {} lacks '='",
+                    index + 1
+                ))
+            })?;
+            if !matches!(
+                key,
+                "identity_resolution_version"
+                    | "provider_priority"
+                    | "symbol_match"
+                    | "knowledge_time_rule"
+                    | "ambiguity_action"
+                    | "unmatched_action"
+                    | "max_candidates"
+            ) {
+                return Err(DomainError(format!(
+                    "unknown identity-resolution config key: {key}"
+                )));
+            }
+            if values.insert(key.to_owned(), value.to_owned()).is_some() {
+                return Err(DomainError(format!(
+                    "duplicate identity-resolution config key: {key}"
+                )));
+            }
+        }
+        let required = |key: &str| {
+            values
+                .get(key)
+                .map(String::as_str)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| {
+                    DomainError(format!("missing identity-resolution config value: {key}"))
+                })
+        };
+        let version = required("identity_resolution_version")?.to_owned();
+        if version != "1.0.0" {
+            return Err(DomainError(
+                "identity_resolution_version must be exactly 1.0.0".to_owned(),
+            ));
+        }
+        let provider_priority = required("provider_priority")?
+            .split('>')
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        if provider_priority.is_empty()
+            || provider_priority.len() > 8
+            || provider_priority.iter().any(|provider| {
+                provider.is_empty()
+                    || provider.len() > 128
+                    || !provider.bytes().all(|byte| {
+                        byte.is_ascii_lowercase()
+                            || byte.is_ascii_digit()
+                            || matches!(byte, b'-' | b'_')
+                    })
+            })
+            || provider_priority.iter().collect::<BTreeSet<_>>().len() != provider_priority.len()
+        {
+            return Err(DomainError(
+                "provider_priority must contain 1-8 unique provider identifiers".to_owned(),
+            ));
+        }
+        let symbol_match = required("symbol_match")?.to_owned();
+        if symbol_match != "exact-case-sensitive" {
+            return Err(DomainError(
+                "symbol_match must be exact-case-sensitive".to_owned(),
+            ));
+        }
+        let knowledge_time_rule = required("knowledge_time_rule")?.to_owned();
+        if knowledge_time_rule != "snapshot-received-at-or-before-cutoff" {
+            return Err(DomainError(
+                "knowledge_time_rule must fail closed at the snapshot receipt cutoff".to_owned(),
+            ));
+        }
+        let ambiguity_action = required("ambiguity_action")?.to_owned();
+        if ambiguity_action != "retain-provider-subject" {
+            return Err(DomainError(
+                "ambiguity_action must retain-provider-subject".to_owned(),
+            ));
+        }
+        let unmatched_action = required("unmatched_action")?.to_owned();
+        if unmatched_action != "retain-provider-subject" {
+            return Err(DomainError(
+                "unmatched_action must retain-provider-subject".to_owned(),
+            ));
+        }
+        let max_candidates = required("max_candidates")?
+            .parse::<usize>()
+            .map_err(|error| DomainError(format!("max_candidates must be an integer: {error}")))?;
+        if !(1..=100).contains(&max_candidates) {
+            return Err(DomainError(
+                "max_candidates must stay between 1 and 100".to_owned(),
+            ));
+        }
+        Ok(Self {
+            version,
+            provider_priority,
+            symbol_match,
+            knowledge_time_rule,
+            ambiguity_action,
+            unmatched_action,
+            max_candidates,
+            fingerprint: format!("sha256:{}", sha256_hex(text.as_bytes())),
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IdentityResolutionStatus {
+    ResolvedProvisional,
+    Ambiguous,
+    Unresolved,
+    NotKnownAtCutoff,
+}
+
+impl IdentityResolutionStatus {
+    #[must_use]
+    pub const fn token(self) -> &'static str {
+        match self {
+            Self::ResolvedProvisional => "resolved-provisional",
+            Self::Ambiguous => "ambiguous",
+            Self::Unresolved => "unresolved",
+            Self::NotKnownAtCutoff => "not-known-at-cutoff",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IdentityResolution {
+    pub resolution_id: String,
+    pub status: IdentityResolutionStatus,
+    pub observed_symbol: String,
+    pub provider_subject_id: String,
+    pub knowledge_at_utc: Timestamp,
+    pub snapshot_id: String,
+    pub snapshot_received_at_utc: Timestamp,
+    pub provider_id: String,
+    pub policy: IdentityResolutionPolicy,
+    pub selected: Option<SecurityMasterClaim>,
+    pub candidates: Vec<SecurityMasterClaim>,
+    pub candidate_count: usize,
+}
+
+impl IdentityResolution {
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        let selected = self.selected.as_ref().map_or_else(
+            || "null".to_owned(),
+            |entry| identity_candidate_json(entry, &self.snapshot_received_at_utc),
+        );
+        let candidates = self
+            .candidates
+            .iter()
+            .map(|entry| identity_candidate_json(entry, &self.snapshot_received_at_utc))
+            .collect::<Vec<_>>()
+            .join(",");
+        let provider_priority = self
+            .policy
+            .provider_priority
+            .iter()
+            .map(|provider| format!("\"{}\"", json_escape(provider)))
+            .collect::<Vec<_>>()
+            .join(",");
+        let rationale = match self.status {
+            IdentityResolutionStatus::ResolvedProvisional => {
+                "Exactly one case-sensitive symbol claim was known by the cutoff; it is the provisional best-available projection."
+            }
+            IdentityResolutionStatus::Ambiguous => {
+                "Multiple claims share the symbol, so policy retained the immutable provider subject instead of guessing."
+            }
+            IdentityResolutionStatus::Unresolved => {
+                "No claim matched the symbol, so policy retained the immutable provider subject."
+            }
+            IdentityResolutionStatus::NotKnownAtCutoff => {
+                "The active snapshot was received after the requested knowledge-time cutoff and cannot be used without look-ahead."
+            }
+        };
+        format!(
+            concat!(
+                "{{\"schema_version\":\"identity-resolution-v1\",",
+                "\"resolution_id\":\"{}\",\"status\":\"{}\",",
+                "\"provisional\":true,\"observed_symbol\":\"{}\",",
+                "\"provider_subject_id\":\"{}\",\"knowledge_at_utc\":\"{}\",",
+                "\"snapshot_id\":\"{}\",\"snapshot_received_at_utc\":\"{}\",",
+                "\"provider_id\":\"{}\",\"policy\":{{\"version\":\"{}\",",
+                "\"fingerprint\":\"{}\",\"provider_priority\":[{}],",
+                "\"symbol_match\":\"{}\",\"knowledge_time_rule\":\"{}\",",
+                "\"ambiguity_action\":\"{}\",\"unmatched_action\":\"{}\",",
+                "\"max_candidates\":{}}},",
+                "\"selected\":{},\"candidate_count\":{},\"candidates\":[{}],",
+                "\"rationale\":\"{}\",\"uncertainties\":[",
+                "\"The source does not supply a permanent security identifier or authoritative effective dates.\",",
+                "\"Known-from time is Market Radar receipt time, not source-effective valid time.\",",
+                "\"Names, symbols, and venues remain source claims rather than objective truth.\"],",
+                "\"truth_status\":\"policy-projected-best-available-claim\",",
+                "\"observation_subject_rewritten\":false,\"orders_permitted\":false}}"
+            ),
+            self.resolution_id,
+            self.status.token(),
+            json_escape(&self.observed_symbol),
+            json_escape(&self.provider_subject_id),
+            self.knowledge_at_utc,
+            self.snapshot_id,
+            self.snapshot_received_at_utc,
+            json_escape(&self.provider_id),
+            self.policy.version,
+            self.policy.fingerprint,
+            provider_priority,
+            self.policy.symbol_match,
+            self.policy.knowledge_time_rule,
+            self.policy.ambiguity_action,
+            self.policy.unmatched_action,
+            self.policy.max_candidates,
+            selected,
+            self.candidate_count,
+            candidates,
+            json_escape(rationale),
+        )
+    }
+}
+
+impl SecurityMasterSnapshot {
+    pub fn resolve_symbol(
+        &self,
+        symbol: &str,
+        knowledge_at_utc: Timestamp,
+        policy: &IdentityResolutionPolicy,
+    ) -> Result<IdentityResolution, DomainError> {
+        validate_symbol(symbol)?;
+        if !policy
+            .provider_priority
+            .iter()
+            .any(|provider| provider == &self.provider_id)
+        {
+            return Err(DomainError(format!(
+                "active security-master provider is not reviewed by identity policy: {}",
+                self.provider_id
+            )));
+        }
+        let provider_subject_id = format!("listing:provider-projection:alpaca:{symbol}");
+        let (status, selected, candidates, candidate_count) =
+            if knowledge_at_utc < self.received_at_utc {
+                (
+                    IdentityResolutionStatus::NotKnownAtCutoff,
+                    None,
+                    Vec::new(),
+                    0,
+                )
+            } else {
+                let first = self
+                    .entries
+                    .partition_point(|entry| entry.symbol.as_str() < symbol);
+                let after_last = self
+                    .entries
+                    .partition_point(|entry| entry.symbol.as_str() <= symbol);
+                let matches = self.entries[first..after_last].to_vec();
+                let candidate_count = matches.len();
+                let selected = (candidate_count == 1).then(|| matches[0].clone());
+                let status = match candidate_count {
+                    0 => IdentityResolutionStatus::Unresolved,
+                    1 => IdentityResolutionStatus::ResolvedProvisional,
+                    _ => IdentityResolutionStatus::Ambiguous,
+                };
+                (
+                    status,
+                    selected,
+                    matches.into_iter().take(policy.max_candidates).collect(),
+                    candidate_count,
+                )
+            };
+        let resolution_id = format!(
+            "sha256:{}",
+            sha256_hex(&encode_fields(&[
+                symbol,
+                &provider_subject_id,
+                knowledge_at_utc.as_str(),
+                &self.snapshot_id,
+                &policy.fingerprint,
+                status.token(),
+            ]))
+        );
+        Ok(IdentityResolution {
+            resolution_id,
+            status,
+            observed_symbol: symbol.to_owned(),
+            provider_subject_id,
+            knowledge_at_utc,
+            snapshot_id: self.snapshot_id.clone(),
+            snapshot_received_at_utc: self.received_at_utc.clone(),
+            provider_id: self.provider_id.clone(),
+            policy: policy.clone(),
+            selected,
+            candidates,
+            candidate_count,
+        })
+    }
+}
+
+fn identity_candidate_json(entry: &SecurityMasterClaim, known_from: &Timestamp) -> String {
+    format!(
+        concat!(
+            "{{\"claim_id\":\"{}\",\"company_id\":\"{}\",",
+            "\"security_id\":\"{}\",\"listing_id\":\"{}\",",
+            "\"symbol_assignment_id\":\"{}\",\"company_name\":\"{}\",",
+            "\"symbol\":\"{}\",\"venue\":\"{}\",\"cik\":{},",
+            "\"provider_record_id\":\"{}\",\"source_url\":\"{}\",",
+            "\"receipt_id\":\"{}\",\"assignment_known_from_utc\":\"{}\",",
+            "\"assignment_known_to_utc\":null,",
+            "\"valid_time_basis\":\"first-observed-by-market-radar-not-source-effective-time\"}}"
+        ),
+        entry.claim_id,
+        json_escape(&entry.issuer_id),
+        json_escape(&entry.security_id),
+        json_escape(&entry.listing_id),
+        json_escape(&entry.symbol_assignment_id),
+        json_escape(&entry.company_name),
+        json_escape(&entry.symbol),
+        json_escape(&entry.exchange),
+        if entry.cik.is_empty() {
+            "null".to_owned()
+        } else {
+            format!("\"{}\"", entry.cik)
+        },
+        json_escape(&entry.provider_record_id),
+        json_escape(&entry.source_url),
+        entry.receipt_id,
+        known_from,
+    )
+}
+
 pub trait MarketDataAdapter: Send + Sync {
     fn descriptor(&self) -> AdapterDescriptor;
 
@@ -4039,6 +4389,137 @@ mod tests {
         assert_eq!(restored, outcome.snapshot);
         assert!(restored.to_json(false, "AAPL", 10).contains("Apple Inc."));
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn identity_resolution_is_knowledge_time_safe_and_never_rewrites_observations() {
+        let policy = IdentityResolutionPolicy::parse(include_str!(
+            "../../../config/v2-identity-resolution.conf"
+        ))
+        .unwrap();
+        let received_at_utc = Timestamp::parse("2026-12-18T15:00:00Z").unwrap();
+        let snapshot = SecurityMasterSnapshot::new(
+            SecurityMasterSnapshotMetadata {
+                provider_id: "sec-edgar-company-tickers-exchange".to_owned(),
+                source_url: SecCompanyTickerExchangeAdapter::SOURCE_URL.to_owned(),
+                received_at_utc: received_at_utc.clone(),
+                computed_at_utc: Timestamp::parse("2026-12-18T15:00:00.000001Z").unwrap(),
+                raw_artifact_id: format!("sha256:{}", "a".repeat(64)),
+                receipt_id: format!("sha256:{}", "b".repeat(64)),
+                duplicate_claim_count: 0,
+            },
+            vec![
+                SecurityMasterClaim::from_sec_row(320_193, "Apple Inc.", "AAPL", "Nasdaq").unwrap(),
+            ],
+        )
+        .unwrap();
+
+        let resolution = snapshot
+            .resolve_symbol(
+                "AAPL",
+                Timestamp::parse("2026-12-18T15:00:00.000002Z").unwrap(),
+                &policy,
+            )
+            .unwrap();
+        assert_eq!(
+            resolution.status,
+            IdentityResolutionStatus::ResolvedProvisional
+        );
+        assert_eq!(resolution.candidate_count, 1);
+        assert_eq!(
+            resolution.selected.as_ref().unwrap().issuer_id,
+            "issuer:sec-cik:0000320193"
+        );
+        assert_eq!(
+            resolution.provider_subject_id,
+            "listing:provider-projection:alpaca:AAPL"
+        );
+        let json = resolution.to_json();
+        assert!(json.contains("\"observation_subject_rewritten\":false"));
+        assert!(json.contains("\"orders_permitted\":false"));
+        assert!(json.contains("\"provisional\":true"));
+        assert!(json.contains("not-source-effective-time"));
+        assert!(json.contains(&policy.fingerprint));
+
+        let before_receipt = snapshot
+            .resolve_symbol(
+                "AAPL",
+                Timestamp::parse("2026-12-18T14:59:59.999999Z").unwrap(),
+                &policy,
+            )
+            .unwrap();
+        assert_eq!(
+            before_receipt.status,
+            IdentityResolutionStatus::NotKnownAtCutoff
+        );
+        assert!(before_receipt.selected.is_none());
+        assert!(before_receipt.candidates.is_empty());
+
+        let unmatched = snapshot
+            .resolve_symbol(
+                "MSFT",
+                Timestamp::parse("2026-12-18T15:00:01Z").unwrap(),
+                &policy,
+            )
+            .unwrap();
+        assert_eq!(unmatched.status, IdentityResolutionStatus::Unresolved);
+        assert!(unmatched.selected.is_none());
+        assert_eq!(unmatched.candidate_count, 0);
+    }
+
+    #[test]
+    fn identity_resolution_retains_ambiguity_instead_of_guessing() {
+        let policy = IdentityResolutionPolicy::parse(include_str!(
+            "../../../config/v2-identity-resolution.conf"
+        ))
+        .unwrap();
+        let snapshot = SecurityMasterSnapshot::new(
+            SecurityMasterSnapshotMetadata {
+                provider_id: "sec-edgar-company-tickers-exchange".to_owned(),
+                source_url: SecCompanyTickerExchangeAdapter::SOURCE_URL.to_owned(),
+                received_at_utc: Timestamp::parse("2026-12-18T15:00:00Z").unwrap(),
+                computed_at_utc: Timestamp::parse("2026-12-18T15:00:00.000001Z").unwrap(),
+                raw_artifact_id: format!("sha256:{}", "c".repeat(64)),
+                receipt_id: format!("sha256:{}", "d".repeat(64)),
+                duplicate_claim_count: 0,
+            },
+            vec![
+                SecurityMasterClaim::from_sec_row(1, "One Corp", "DUAL", "NYSE").unwrap(),
+                SecurityMasterClaim::from_sec_row(2, "Two Corp", "DUAL", "Nasdaq").unwrap(),
+            ],
+        )
+        .unwrap();
+        let resolution = snapshot
+            .resolve_symbol(
+                "DUAL",
+                Timestamp::parse("2026-12-18T15:00:01Z").unwrap(),
+                &policy,
+            )
+            .unwrap();
+        assert_eq!(resolution.status, IdentityResolutionStatus::Ambiguous);
+        assert_eq!(resolution.candidate_count, 2);
+        assert_eq!(resolution.candidates.len(), 2);
+        assert!(resolution.selected.is_none());
+    }
+
+    #[test]
+    fn identity_resolution_policy_rejects_unreviewed_behavior() {
+        let text = include_str!("../../../config/v2-identity-resolution.conf");
+        let policy = IdentityResolutionPolicy::parse(text).unwrap();
+        assert_eq!(policy.max_candidates, 25);
+        assert!(policy.fingerprint.starts_with("sha256:"));
+        assert!(
+            IdentityResolutionPolicy::parse(
+                &text.replace("retain-provider-subject", "select-first-match")
+            )
+            .is_err()
+        );
+        assert!(
+            IdentityResolutionPolicy::parse(
+                &text.replace("exact-case-sensitive", "case-insensitive")
+            )
+            .is_err()
+        );
     }
 
     #[test]
