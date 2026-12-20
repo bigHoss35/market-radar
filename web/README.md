@@ -5,15 +5,34 @@ Market Radar identifiers remain unchanged. Brand copy is in
 `src/config/brand.json`; the HTML fallback title matches it.
 
 The calm welcome shows Seeker and one **Open workspace** action, without a tagline.
-**Change the cover** offers Book cover, Loose thread and Specimen through
-`src/config/covers.json`. Each preview uses the actual decorative SVG study;
-selecting a cover applies it and closes the picker. **Change the mood** offers
+**Change the cover** offers Smoke, Opal and Ultraviolet through
+`src/config/covers.json`. Scoped palettes put neon beneath a calm, misted
+surface. Mouse movement (frame-bounded, no permanent loop) or keyboard focus
+reveals a sharp window; reduced motion disables pointer tracking and fades.
+Selecting a cover applies it and closes the picker. **Change the mood** offers
 three visual presets in `src/config/appearance.json`. Only the selected IDs
 persist, independently, under `market-radar.cover` and `market-radar.appearance`;
 blocked storage is harmless, and unknown IDs fall back to configured defaults.
-Colors and body/heading fonts use shared CSS tokens. `src/components/Splash.tsx`
+Workspace colors and body/heading fonts use shared CSS tokens. `src/components/Splash.tsx`
 and `src/splash.css` own the welcome compositions and picker;
 `src/exploration.css` owns progressive layouts.
+
+**Look beneath** and Companies' **Explore the data model** enter the same
+allowlisted `#explore/companies/map` route. `OntologyGraph` lazy-loads the named
+OWL/SKOS projection in `src/config/ontology-map.json`. A small source-derived
+excerpt in `ontology-preview.json` powers the welcome. This is a schema view,
+not an individual-entity/claim graph. Domain/range edges are explicitly marked;
+inheritance/taxonomy edges are dashed. No reasoner runs and unsupported/outside
+links are counted rather than invented. Stable IRIs, local source paths and
+source SHA-256 values are available per node. Rotation/tilt/zoom/reset work via
+drag or buttons; the relationship list is a complete keyboard alternative to
+the displayed graph. Search covers all exported terms. Neighborhoods reveal
+ten at a time, capped at 50; selection history is session-local and bounded.
+
+The existing pinned RDF toolchain runs `scripts/export-ontology-map.py` to emit
+the full JSON, or `--preview` for the welcome excerpt. `--check` verifies both;
+it is included in `scripts/validate-ontology.sh`. Files are parsed locally with
+no imported-IRI fetches. Standard-library tests detect source fingerprint drift.
 
 The header has **Stocks**, **Explore**, and the **Glossary** utility. Stocks
 starts with a company picker—no charts or money figures. Selection reveals one

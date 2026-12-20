@@ -4,7 +4,7 @@ import exploration from "./config/exploration.json";
 export function isWorkspacePath(path: string): boolean {
   if (path === "" || path === "stocks" || /^stocks\/[A-Z0-9.-]{1,12}(?:\/(?:replay|evidence|simulation))?$/.test(path)) return true;
   return exploration.layers.some(({ id }) => path === `explore/${id}` || path === `explore/${id}/open`)
-    || ["explore/collection/connection", "explore/saved/trace", "explore/saved/intake"].includes(path);
+    || ["explore/collection/connection", "explore/companies/map", "explore/saved/trace", "explore/saved/intake"].includes(path);
 }
 
 function locationPath(): string {

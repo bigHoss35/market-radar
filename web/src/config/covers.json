@@ -1,9 +1,19 @@
 {
-  "version": "1.0.0",
-  "default": "book",
+  "version": "2.0.0",
+  "default": "smoke",
+  "revealRadiusPx": 175,
   "styles": [
-    { "id": "book", "label": "Book cover", "description": "Bold type. A folded form." },
-    { "id": "thread", "label": "Loose thread", "description": "A single line to follow." },
-    { "id": "specimen", "label": "Specimen", "description": "A small object of curiosity." }
+    {
+      "id": "smoke", "label": "Smoke", "description": "Smoked glass. Mint & ember.",
+      "tokens": { "veil-canvas": "#182426", "veil-ink": "#edf3ef", "veil-muted": "#b4c3be", "veil-line": "#3b4c4d", "machine-cool": "#8dffe0", "machine-warm": "#ff9169", "machine-glass": "#cae5df" }
+    },
+    {
+      "id": "opal", "label": "Opal", "description": "Pale mist. Apricot light.",
+      "tokens": { "veil-canvas": "#e8eeea", "veil-ink": "#253a35", "veil-muted": "#4c625b", "veil-line": "#c5d1cb", "machine-cool": "#22867a", "machine-warm": "#ed713c", "machine-glass": "#ffffff" }
+    },
+    {
+      "id": "ultraviolet", "label": "Ultraviolet", "description": "Violet glass. Acid light.",
+      "tokens": { "veil-canvas": "#262332", "veil-ink": "#f1edf8", "veil-muted": "#c3bbcf", "veil-line": "#51485e", "machine-cool": "#c6a4ff", "machine-warm": "#e3ff9d", "machine-glass": "#ded1ef" }
+    }
   ]
 }

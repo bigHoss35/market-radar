@@ -22,17 +22,18 @@ describe("independent splash composition", () => {
 
   it("preserves the selected mood while changing covers", () => {
     window.localStorage.setItem("market-radar.appearance", "plum");
-    window.localStorage.setItem("market-radar.cover", "thread");
+    window.localStorage.setItem("market-radar.cover", "opal");
     render(<App />);
-    expect(screen.getByRole("main")).toHaveAttribute("data-cover", "thread");
+    expect(screen.getByRole("main")).toHaveAttribute("data-cover", "opal");
     fireEvent.click(screen.getByRole("button", { name: "Change the cover" }));
-    fireEvent.click(screen.getByRole("button", { name: /Specimen/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ultraviolet/ }));
     expect(document.documentElement.dataset.appearance).toBe("plum");
     expect(window.localStorage.getItem("market-radar.appearance")).toBe("plum");
   });
 
   it("falls back safely for unknown or inaccessible preferences", () => {
     expect(resolveCover("obsolete").id).toBe(covers.default);
+    expect(resolveCover("specimen").id).toBe(covers.default);
     expect(resolveCover(null).id).toBe(covers.default);
     const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("Storage disabled"); });
     const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Storage disabled"); });
@@ -40,8 +41,8 @@ describe("independent splash composition", () => {
       render(<App />);
       expect(screen.getByRole("main")).toHaveAttribute("data-cover", covers.default);
       fireEvent.click(screen.getByRole("button", { name: "Change the cover" }));
-      fireEvent.click(screen.getByRole("button", { name: /Loose thread/ }));
-      expect(screen.getByRole("main")).toHaveAttribute("data-cover", "thread");
+      fireEvent.click(screen.getByRole("button", { name: /Opal/ }));
+      expect(screen.getByRole("main")).toHaveAttribute("data-cover", "opal");
     } finally { get.mockRestore(); set.mockRestore(); }
   });
 });

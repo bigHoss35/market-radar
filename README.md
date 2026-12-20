@@ -101,13 +101,22 @@ scripts/web.sh dev
 Open [Seeker](http://127.0.0.1:4173). Seeker is the product name; the
 repository, runtime and storage identifiers remain Market Radar for compatibility.
 The welcome shows **Seeker** and one **Open workspace** action, without a tagline.
-**Change the cover** previews Book cover, Loose thread and Specimen; selecting
-one applies it immediately. These decorative compositions are configured in
-`web/src/config/covers.json` and work with every mood.
+**Change the cover** previews Smoke, Opal and Ultraviolet: quiet glass with
+restrained neon beneath it. Selecting one applies it immediately. Palettes and
+reveal radius are configured in `web/src/config/covers.json`.
 **Change the mood** previews Graphite & ember, Sea glass or Plum & paper across
-the whole UI. These are versioned color/type presets in
+the workspace. These are versioned color/type presets in
 `web/src/config/appearance.json`; the browser stores only the selected cover and
 mood IDs, independently.
+
+**Look beneath** opens a rotatable 3D ontology map, also available from
+**Explore → Companies → Explore the data model**. Start with one concept,
+follow its connections, search, rotate/zoom, and reveal its stable IRI and
+source fingerprint. It shows actual named OWL classes and SKOS concepts—not
+live company records. Domain/range links describe the schema, not factual
+relationships between individual entities. This bounded projection omits
+anonymous expressions and outside terms; it does not run a reasoner. The
+export is checked against the local Turtle files during ontology validation.
 
 **Stocks** starts with company names, not a dashboard of numbers. Choose a
 company for its price chart, **Replay this day** for the playhead, then

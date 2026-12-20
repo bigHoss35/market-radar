@@ -130,15 +130,33 @@ not a claim of trademark or domain availability. Brand copy lives in
 The owner wants a calm, curious beginner surface with serious data engineering
 underneath, not a finance terminal. The welcome shows **Seeker** and one
 **Open workspace** action, without a tagline. **Change the cover** previews
-three compositions: Book cover (default), Loose thread and Specimen. The
+three misted-glass palettes: Smoke (default), Opal and Ultraviolet. The
 config-driven choice in `web/src/config/covers.json` applies immediately and
-closes the picker. Artwork is decorative SVG, not market data. **Change the mood** offers
+closes the picker. Neon light sits beneath a quiet surface; mouse exploration
+or keyboard focus reveals a sharp window into an actual named-model excerpt.
+There is no perpetual animation, fake telemetry or live-data implication.
+**Look beneath** opens the same ontology map owned by **Explore → Companies →
+Explore the data model**. Cover palettes are scoped to the welcome.
+**Change the mood** offers
 three config-driven visual directions: Graphite & ember (default), Sea glass,
-and Plum & paper. Colors and body/heading type apply throughout the app. Only
+and Plum & paper. These colors and body/heading type apply inside the workspace. Only
 the selected cover and mood IDs are persisted independently in localStorage;
 no data or credentials are stored there. Unknown IDs fall back to defaults and
 blocked storage is harmless. Welcome composition lives in `web/src/splash.css`; progressive
 layout in `web/src/exploration.css`.
+
+The ontology explorer is a read-only, true perspective-projected 3D view of
+477 named OWL classes/SKOS concepts and 623 links exported from 16 local source
+files. It starts at Company, reveals ten neighbors at a time (hard cap 50),
+supports drag rotation, keyboard rotation/tilt/zoom/reset, concept search, a
+back trail, and progressive stable-IRI/source-fingerprint inspection. It is
+explicitly a **schema map**, not a runtime entity/claim graph. Domain/range
+links do not assert relationships between individual companies. No reasoner
+runs; anonymous expressions and outside terms remain in source (90 omitted
+links). `scripts/export-ontology-map.py` uses the existing pinned RDF toolchain;
+`scripts/validate-ontology.sh` now also checks exact regeneration. Standard-library
+tests detect source drift. The full map is lazy-loaded; the splash loads only a
+bounded excerpt from that same projection. No new dependency or backend route.
 
 The workspace has **Stocks** and **Explore**, with a separate Glossary utility.
 Stocks starts with company names only. Choosing a company opens one price

@@ -1,0 +1,179 @@
+{
+  "nodes": [
+    "https://example.org/market-radar/core#DomainEntity",
+    "https://example.org/market-radar/core#Issuer",
+    "https://example.org/market-radar/core#Security",
+    "https://example.org/market-radar/core#Listing",
+    "https://example.org/market-radar/core#Claim",
+    "https://example.org/market-radar/core#Observation",
+    "https://example.org/market-radar/core#ConfigurationSnapshot",
+    "https://example.org/market-radar/core#DeploymentEnvironment",
+    "https://example.org/market-radar/core#Event",
+    "https://example.org/market-radar/core#Fill",
+    "https://example.org/market-radar/core#FinancialInstrument",
+    "https://example.org/market-radar/core#Organization",
+    "https://example.org/market-radar/core#EquitySecurity",
+    "https://example.org/market-radar/core#MarketObservation",
+    "https://example.org/market-radar/core#MarketVenue",
+    "https://example.org/market-radar/core#OrderIntent",
+    "https://example.org/market-radar/core#DerivedClaim",
+    "https://example.org/market-radar/core#Hypothesis",
+    "https://example.org/market-radar/core#IdentityAssertion",
+    "https://example.org/market-radar/core#InformationArtifact",
+    "https://example.org/market-radar/core#BroadcastObservation",
+    "https://example.org/market-radar/core#FilingObservation",
+    "https://example.org/market-radar/core#FinancialFactObservation",
+    "https://example.org/market-radar/core#FusedFieldProjection",
+    "https://example.org/market-radar/core#FingerprintedArtifact"
+  ],
+  "edges": [
+    {
+      "source": "https://example.org/market-radar/core#BroadcastObservation",
+      "target": "https://example.org/market-radar/core#Observation"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Claim",
+      "target": "https://example.org/market-radar/core#InformationArtifact"
+    },
+    {
+      "source": "https://example.org/market-radar/core#ConfigurationSnapshot",
+      "target": "https://example.org/market-radar/core#FingerprintedArtifact"
+    },
+    {
+      "source": "https://example.org/market-radar/core#DeploymentEnvironment",
+      "target": "https://example.org/market-radar/core#DomainEntity"
+    },
+    {
+      "source": "https://example.org/market-radar/core#DerivedClaim",
+      "target": "https://example.org/market-radar/core#Claim"
+    },
+    {
+      "source": "https://example.org/market-radar/core#EquitySecurity",
+      "target": "https://example.org/market-radar/core#Security"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Event",
+      "target": "https://example.org/market-radar/core#DomainEntity"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Event",
+      "target": "https://example.org/market-radar/core#DomainEntity"
+    },
+    {
+      "source": "https://example.org/market-radar/core#FilingObservation",
+      "target": "https://example.org/market-radar/core#Observation"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Fill",
+      "target": "https://example.org/market-radar/core#DomainEntity"
+    },
+    {
+      "source": "https://example.org/market-radar/core#FinancialFactObservation",
+      "target": "https://example.org/market-radar/core#Observation"
+    },
+    {
+      "source": "https://example.org/market-radar/core#FinancialInstrument",
+      "target": "https://example.org/market-radar/core#DomainEntity"
+    },
+    {
+      "source": "https://example.org/market-radar/core#FinancialInstrument",
+      "target": "https://example.org/market-radar/core#FinancialInstrument"
+    },
+    {
+      "source": "https://example.org/market-radar/core#FingerprintedArtifact",
+      "target": "https://example.org/market-radar/core#InformationArtifact"
+    },
+    {
+      "source": "https://example.org/market-radar/core#FusedFieldProjection",
+      "target": "https://example.org/market-radar/core#DerivedClaim"
+    },
+    {
+      "source": "https://example.org/market-radar/core#FusedFieldProjection",
+      "target": "https://example.org/market-radar/core#Observation"
+    },
+    {
+      "source": "https://example.org/market-radar/core#FusedFieldProjection",
+      "target": "https://example.org/market-radar/core#Observation"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Hypothesis",
+      "target": "https://example.org/market-radar/core#Claim"
+    },
+    {
+      "source": "https://example.org/market-radar/core#IdentityAssertion",
+      "target": "https://example.org/market-radar/core#Claim"
+    },
+    {
+      "source": "https://example.org/market-radar/core#IdentityAssertion",
+      "target": "https://example.org/market-radar/core#DomainEntity"
+    },
+    {
+      "source": "https://example.org/market-radar/core#IdentityAssertion",
+      "target": "https://example.org/market-radar/core#DomainEntity"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Issuer",
+      "target": "https://example.org/market-radar/core#Organization"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Issuer",
+      "target": "https://example.org/market-radar/core#Security"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Listing",
+      "target": "https://example.org/market-radar/core#DomainEntity"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Listing",
+      "target": "https://example.org/market-radar/core#MarketVenue"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Listing",
+      "target": "https://example.org/market-radar/core#Security"
+    },
+    {
+      "source": "https://example.org/market-radar/core#MarketObservation",
+      "target": "https://example.org/market-radar/core#Observation"
+    },
+    {
+      "source": "https://example.org/market-radar/core#MarketObservation",
+      "target": "https://example.org/market-radar/core#Listing"
+    },
+    {
+      "source": "https://example.org/market-radar/core#MarketObservation",
+      "target": "https://example.org/market-radar/core#MarketVenue"
+    },
+    {
+      "source": "https://example.org/market-radar/core#MarketVenue",
+      "target": "https://example.org/market-radar/core#Organization"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Observation",
+      "target": "https://example.org/market-radar/core#InformationArtifact"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Observation",
+      "target": "https://example.org/market-radar/core#DomainEntity"
+    },
+    {
+      "source": "https://example.org/market-radar/core#OrderIntent",
+      "target": "https://example.org/market-radar/core#Listing"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Organization",
+      "target": "https://example.org/market-radar/core#DomainEntity"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Security",
+      "target": "https://example.org/market-radar/core#FinancialInstrument"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Security",
+      "target": "https://example.org/market-radar/core#Listing"
+    },
+    {
+      "source": "https://example.org/market-radar/core#Security",
+      "target": "https://example.org/market-radar/core#Issuer"
+    }
+  ]
+}

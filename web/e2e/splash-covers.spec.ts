@@ -23,7 +23,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
       const chooser = page.getByRole("dialog", { name: "Choose a cover" });
       await expect(chooser.getByRole("button", { pressed: true })).toHaveCount(1);
       await accessible(page);
-      if (cover.id === "book") {
+      if (cover.id === covers.default) {
         await expect(chooser).toHaveScreenshot(`cover-picker-${viewport.width}.png`, { animations: "disabled" });
       }
       await page.keyboard.press("Tab");
@@ -66,6 +66,6 @@ test("the cover remains usable in a compact window", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Open workspace" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.getByRole("button", { name: "Change the cover" }).click();
-  await expect(page.getByRole("button", { name: /Specimen/ })).toBeInViewport();
+  await expect(page.getByRole("button", { name: /Ultraviolet/ })).toBeInViewport();
   await accessible(page);
 });

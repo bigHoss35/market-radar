@@ -13,7 +13,7 @@ export function Exploration({ path, go, children }: {
   const previous = exploration.layers[index - 1];
   const detail = path.split("/")[2];
   const root = `explore/${layer.id}`;
-  const back = detail === "connection" || detail === "intake" ? `${root}/open` : root;
+  const back = detail === "connection" || detail === "intake" || detail === "map" ? `${root}/open` : root;
   const stage = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

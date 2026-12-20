@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { Splash, CoverPanel } from "./components/Splash";
 import { useCover } from "./cover";
 import { useWorkspaceNavigation } from "./navigation";
@@ -39,6 +39,8 @@ const levels = presentation.levels as Array<{
   title: string;
   nextLabel: string;
 }>;
+
+const OntologyGraph = lazy(() => import("./components/OntologyGraph").then((module) => ({ default: module.OntologyGraph })));
 
 export default function App() {
   const { appearance, setAppearance } = useAppearance();
@@ -130,6 +132,7 @@ export default function App() {
       <>
       <Splash
         cover={cover.id}
+        onExplore={() => go("explore/companies/map")}
         onCover={() => setCoverOpen(true)}
         onAppearance={() => setAppearanceOpen(true)}
         onEnter={() => {
@@ -353,7 +356,8 @@ export default function App() {
         <Exploration path={path} go={go}>
           {path === "explore/collection/open" && <SessionOperationsPanel mode={bundle.mode} onOpenConnection={() => go("explore/collection/connection")} onClose={() => go("explore/collection")} />}
           {path === "explore/collection/connection" && <LiveDataPanel mode={bundle.mode} editable={bundle.runtimeConfig.editable} onBack={() => go("explore/collection/open")} onClose={() => go("explore/collection")} />}
-          {path === "explore/companies/open" && <SecurityMasterPanel mode={bundle.mode} editable={bundle.runtimeConfig.editable} onClose={() => go("explore/companies")} />}
+          {path === "explore/companies/open" && <SecurityMasterPanel mode={bundle.mode} editable={bundle.runtimeConfig.editable} onClose={() => go("explore/companies")} onExploreModel={() => go("explore/companies/map")} />}
+          {path === "explore/companies/map" && <Suspense fallback={<p role="status">Opening the model…</p>}><OntologyGraph /></Suspense>}
           {path === "explore/saved/open" && <IngestionPanel mode={bundle.mode} onClose={() => go("explore/saved")} onTrace={() => go("explore/saved/trace")} onAddTestData={() => go("explore/saved/intake")} />}
           {path === "explore/saved/intake" && <IntakePanel mode={bundle.mode} onClose={() => go("explore/saved/open")} />}
           {path === "explore/models/open" && <ModelLabPanel mode={bundle.mode} onClose={() => go("explore/models")} />}

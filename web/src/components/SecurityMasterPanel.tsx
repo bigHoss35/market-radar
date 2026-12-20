@@ -18,11 +18,13 @@ import type {
 export function SecurityMasterPanel({
   mode,
   editable,
-  onClose
+  onClose,
+  onExploreModel
 }: {
   mode: DemoBundle["mode"];
   editable: boolean;
   onClose: () => void;
+  onExploreModel?: () => void;
 }) {
   const [snapshot, setSnapshot] = useState<SecurityMasterSnapshot | null>(null);
   const [resolution, setResolution] = useState<IdentityResolution | null>(null);
@@ -115,6 +117,8 @@ export function SecurityMasterPanel({
           ×
         </button>
       </header>
+
+      {onExploreModel && <button className="text-action ontology-launch" type="button" onClick={onExploreModel}>Explore the data model ↗</button>}
 
       {!snapshot && !error && <p className="flow-loading">Preparing the universe…</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
