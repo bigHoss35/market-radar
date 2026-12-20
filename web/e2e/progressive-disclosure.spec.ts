@@ -181,6 +181,26 @@ test("keeps live observation read-only and credentials progressively disclosed",
   await expect(dialog.getByLabel("Alpaca secret key")).toHaveAttribute("type", "password");
 });
 
+test("shows session readiness without overstating the safe stream rehearsal", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Explore the market/ }).click();
+  await page.getByRole("button", { name: "Operations" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("heading", {
+      name: "Know what is ready. See what is still unproven."
+    })
+  ).toBeVisible();
+  await expect(dialog.getByText("Observation only · no orders")).toBeVisible();
+  await expect(dialog.getByText(/does not prove IEX entitlement/i)).toBeVisible();
+  await expect(dialog.getByText("Observed stream proof")).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Test credential + stream path" })
+  ).toBeDisabled();
+  await dialog.getByRole("button", { name: "Run and save preflight" }).click();
+  await expect(dialog.getByText("A few things need attention")).toBeVisible();
+});
+
 test("opens the fingerprinted prediction lab without exposing an action path", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Explore the market/ }).click();

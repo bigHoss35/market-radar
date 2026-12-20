@@ -247,6 +247,22 @@ struct LifecycleState {
     last_error: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DailyIngestionOperationsSnapshot {
+    pub enabled: bool,
+    pub scheduler_running: bool,
+    pub configuration_fingerprint: String,
+    pub last_session_date: Option<String>,
+    pub last_summary_fingerprint: Option<String>,
+    pub last_replay_fingerprint: Option<String>,
+    pub materialization_state: String,
+    pub last_materialization_id: Option<String>,
+    pub last_materialized_at_utc: Option<Timestamp>,
+    pub feature_rows: usize,
+    pub matured_labels: usize,
+    pub last_error: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct DailyIngestionCoordinator {
     archive: LocalArchive,
@@ -608,6 +624,29 @@ impl DailyIngestionCoordinator {
             lifecycle.matured_labels,
             optional_string(lifecycle.last_error.as_deref()),
         ))
+    }
+
+    pub fn operations_snapshot(&self) -> Result<DailyIngestionOperationsSnapshot, DomainError> {
+        let lifecycle = self
+            .lifecycle
+            .lock()
+            .map_err(|_| DomainError("daily ingestion lifecycle lock is poisoned".to_owned()))?
+            .clone();
+        let latest = lifecycle.latest_session.as_ref();
+        Ok(DailyIngestionOperationsSnapshot {
+            enabled: self.config.enabled,
+            scheduler_running: self.scheduler_started.load(Ordering::Acquire),
+            configuration_fingerprint: self.config.fingerprint.clone(),
+            last_session_date: latest.map(|session| session.session_date.clone()),
+            last_summary_fingerprint: latest.map(|session| session.summary_fingerprint.clone()),
+            last_replay_fingerprint: latest.and_then(|session| session.replay_fingerprint.clone()),
+            materialization_state: lifecycle.materialization_state.to_owned(),
+            last_materialization_id: lifecycle.last_materialization_id,
+            last_materialized_at_utc: lifecycle.last_materialized_at_utc,
+            feature_rows: lifecycle.feature_rows,
+            matured_labels: lifecycle.matured_labels,
+            last_error: lifecycle.last_error,
+        })
     }
 }
 

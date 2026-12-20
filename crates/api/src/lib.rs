@@ -3,6 +3,7 @@
 mod daily_ingestion;
 mod intraday;
 mod market_recorder;
+mod session_operations;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -51,6 +52,7 @@ use crate::intraday::{
     project_intraday_points, run_strategy_lab_configured,
 };
 use crate::market_recorder::MarketSessionRecorder;
+use crate::session_operations::{SessionOperations, SessionOperationsInput};
 
 #[derive(Debug, Clone)]
 pub struct SliceConfig {
@@ -549,6 +551,9 @@ pub fn build_fingerprints(repo_root: &Path) -> Result<Fingerprints, DomainError>
         "config/v2-ingestion.conf",
         "config/v2-identity-resolution.conf",
         "config/v2-security-master.conf",
+        "config/v2-market-recorder.conf",
+        "config/v2-daily-ingestion.conf",
+        "config/v2-session-operations.conf",
         "config/v2-state-machine.conf",
         "config/v2-fusion-policy.conf",
         "config/v2-paper-simulation.conf",
@@ -911,6 +916,7 @@ pub struct ApiState {
     ml_lab_report_json: String,
     ml_data_factory: MlDataFactory,
     daily_ingestion: DailyIngestionCoordinator,
+    session_operations: SessionOperations,
     archive: LocalArchive,
     config_registry: ConfigRegistry,
     projection_cache: Arc<RwLock<ProjectionCache>>,
@@ -1595,6 +1601,7 @@ impl ApiState {
             archive.clone(),
             &security_master_runtime.snapshots,
         )?;
+        let session_operations = SessionOperations::load(repo_root, archive.clone())?;
         let cdc = CdcSupervisor::new(
             cdc_config,
             archive.clone(),
@@ -1642,6 +1649,7 @@ impl ApiState {
             ml_lab_report_json,
             ml_data_factory,
             daily_ingestion,
+            session_operations,
             archive,
             config_registry,
             projection_cache: Arc::new(RwLock::new(ProjectionCache::default())),
@@ -1885,6 +1893,9 @@ impl ApiState {
         }
         if path == "/v1/daily-ingestion" {
             return self.route_daily_ingestion(method);
+        }
+        if path == "/v1/session-operations" {
+            return self.route_session_operations(method);
         }
         if path == "/v1/live-market/credentials" {
             return self.route_live_market_credentials(method, body);
@@ -2256,6 +2267,66 @@ impl ApiState {
             Ok(body) => HttpResponse::json(200, &body),
             Err(error) => HttpResponse::error(500, &error.0),
         }
+    }
+
+    fn route_session_operations(&self, method: &str) -> HttpResponse {
+        if !self.config_edits_enabled {
+            return HttpResponse::error(
+                403,
+                "session operations are available only on the private local service",
+            );
+        }
+        if !matches!(method, "GET" | "POST") {
+            return HttpResponse::error(
+                405,
+                "GET reads session operations and POST saves an immutable preflight",
+            );
+        }
+        let input = match self.session_operations_input() {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        let response = if method == "POST" {
+            self.session_operations.run_preflight(&input)
+        } else {
+            self.session_operations.status_json(&input)
+        };
+        match response {
+            Ok(body) => HttpResponse::json(if method == "POST" { 201 } else { 200 }, &body),
+            Err(error) => HttpResponse::error(500, &error.0),
+        }
+    }
+
+    fn session_operations_input(&self) -> Result<SessionOperationsInput, DomainError> {
+        let evaluated_at_utc = Timestamp::now_utc()?;
+        let credentials_configured = self
+            .local_credential_vault
+            .is_configured()
+            .map_err(|error| DomainError(error.to_string()))?;
+        let recorder = self.market_recorder.operations_snapshot()?;
+        let identity = self
+            .daily_ingestion
+            .identity_readiness(&recorder.symbols, &evaluated_at_utc)?;
+        let live = self.live_market.operations_snapshot()?;
+        let daily = self.daily_ingestion.operations_snapshot()?;
+        let storage = self.archive.storage_tier_counts()?;
+        let recorder_json = self
+            .market_recorder
+            .health_json(credentials_configured, true)?;
+        let live_json = self.live_market.health_json(credentials_configured)?;
+        let daily_json = self.daily_ingestion.health_json(&recorder.symbols, true)?;
+        Ok(SessionOperationsInput {
+            evaluated_at_utc,
+            credentials_configured,
+            identity,
+            recorder,
+            live,
+            daily,
+            storage,
+            recorder_json,
+            live_json,
+            daily_json,
+        })
     }
 
     fn route_live_market_credentials(&self, method: &str, body: &str) -> HttpResponse {

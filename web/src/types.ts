@@ -654,6 +654,81 @@ export interface DailyIngestionCoordinatorHealth {
   };
 }
 
+export interface SessionOperationsCheck {
+  control_id: string;
+  label: string;
+  status: "pass" | "pending" | "fail";
+  critical: boolean;
+  observation: string;
+}
+
+export interface SessionPreflightAudit {
+  schema_version: "session-preflight-audit-v1";
+  evaluated_at_utc: string;
+  timestamp_resolution: "microsecond";
+  state: "blocked" | "ready-with-pending-stream-proof" | "ready";
+  checks: SessionOperationsCheck[];
+  configuration_fingerprints: {
+    session_operations: string;
+    market_recorder: string;
+    daily_ingestion: string;
+  };
+  identity_snapshot_id: string | null;
+  identity_snapshot_received_at_utc: string | null;
+  observed_counts: {
+    frames: number;
+    observations: number;
+    gaps: number;
+    failed_recoveries: number;
+    quarantined: number;
+  };
+  automatic_model_training_permitted: false;
+  prediction_to_action_permitted: false;
+  broker_routing_permitted: false;
+  orders_permitted: false;
+}
+
+export interface SessionOperationsStatus {
+  schema_version: "session-operations-v1";
+  evaluated_at_utc: string;
+  timestamp_resolution: "microsecond";
+  state: "blocked" | "ready-with-pending-stream-proof" | "ready";
+  preflight_persisted: boolean;
+  checks: SessionOperationsCheck[];
+  storage: {
+    hot_objects: number;
+    warm_objects: number;
+    cold_objects: number;
+    checkpoint_history: number;
+    replay_packs: number;
+  };
+  rehearsal: {
+    feed: "test";
+    symbol: "FAKEPACA";
+    timeout_seconds: number;
+    poll_milliseconds: number;
+    proves: string;
+    does_not_prove: string;
+  };
+  policy: {
+    configuration_fingerprint: string;
+    preflight_max_age_minutes: number;
+    maximum_unresolved_gaps: 0;
+    maximum_quarantined_frames: 0;
+  };
+  recorder: MarketSessionRecorderHealth;
+  live_market: LiveMarketHealth;
+  daily_ingestion: DailyIngestionCoordinatorHealth;
+  audit_reference: { fingerprint: string; path: string } | null;
+  last_preflight: SessionPreflightAudit | null;
+  controls: {
+    automatic_model_training_permitted: false;
+    prediction_to_action_permitted: false;
+    broker_routing_permitted: false;
+    orders_permitted: false;
+  };
+}
+
 export interface ExternalReplayPublication {
   publication_fingerprint: string;
   published_at_utc: string;

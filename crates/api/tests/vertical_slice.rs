@@ -641,6 +641,13 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
     );
     assert_eq!(public.route("GET", "/v1/ml-data-factory").status, 403);
     assert_eq!(public.route("GET", "/v1/daily-ingestion").status, 403);
+    assert_eq!(public.route("GET", "/v1/session-operations").status, 403);
+    assert_eq!(
+        public
+            .route_with_body("POST", "/v1/session-operations", "")
+            .status,
+        403
+    );
     assert_eq!(
         public
             .route_with_body("POST", "/v1/ml-data-factory/materialize", "")
@@ -767,6 +774,33 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
             .contains("\"automatic_model_training_permitted\":false")
     );
     assert!(daily_ingestion.body.contains("\"orders_permitted\":false"));
+    let operations = reloaded.route("GET", "/v1/session-operations");
+    assert_eq!(operations.status, 200, "{}", operations.body);
+    assert!(
+        operations
+            .body
+            .contains("\"schema_version\":\"session-operations-v1\"")
+    );
+    assert!(operations.body.contains("\"symbol\":\"FAKEPACA\""));
+    assert!(
+        operations
+            .body
+            .contains("\"does_not_prove\":\"IEX entitlement or market-data quality\"")
+    );
+    assert!(operations.body.contains("\"orders_permitted\":false"));
+    let preflight = reloaded.route_with_body("POST", "/v1/session-operations", "");
+    assert_eq!(preflight.status, 201, "{}", preflight.body);
+    assert!(preflight.body.contains("\"preflight_persisted\":true"));
+    assert!(
+        preflight
+            .body
+            .contains("\"schema_version\":\"session-preflight-audit-v1\"")
+    );
+    assert!(
+        archive
+            .join("audits/session-preflight/latest.mrindex")
+            .is_file()
+    );
     let materialization = reloaded.route_with_body("POST", "/v1/ml-data-factory/materialize", "");
     assert_eq!(materialization.status, 201, "{}", materialization.body);
     assert!(

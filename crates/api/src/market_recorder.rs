@@ -41,6 +41,28 @@ struct RecorderHealth {
     identity_snapshot_received_at_utc: Option<Timestamp>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarketRecorderOperationsSnapshot {
+    pub enabled: bool,
+    pub scheduler_running: bool,
+    pub state: String,
+    pub feed: String,
+    pub symbols: Vec<String>,
+    pub calendar_valid_from: String,
+    pub calendar_valid_through: String,
+    pub configuration_fingerprint: String,
+    pub current_window: Option<MarketSessionWindow>,
+    pub next_window: Option<MarketSessionWindow>,
+    pub owned_session_date: Option<String>,
+    pub last_summary_fingerprint: Option<String>,
+    pub last_replay_fingerprint: Option<String>,
+    pub last_error: Option<String>,
+    pub recovery_enabled: bool,
+    pub recovery_page_limit: u32,
+    pub recovery_max_pages: u32,
+    pub recovery_max_symbols: u32,
+}
+
 impl Default for RecorderHealth {
     fn default() -> Self {
         Self {
@@ -233,6 +255,40 @@ impl MarketSessionRecorder {
             optional_string(health.last_error.as_deref()),
             self.daily_ingestion.identity_json(&identity),
         ))
+    }
+
+    pub fn operations_snapshot(&self) -> Result<MarketRecorderOperationsSnapshot, DomainError> {
+        let config = self
+            .config
+            .read()
+            .map_err(|_| DomainError("market recorder config lock is poisoned".to_owned()))?
+            .clone();
+        let health = self
+            .health
+            .lock()
+            .map_err(|_| DomainError("market recorder health lock is poisoned".to_owned()))?
+            .clone();
+        let recovery = config.live_market_config()?;
+        Ok(MarketRecorderOperationsSnapshot {
+            enabled: config.enabled,
+            scheduler_running: self.started.load(Ordering::Acquire),
+            state: health.state.to_owned(),
+            feed: config.feed,
+            symbols: config.symbols,
+            calendar_valid_from: config.calendar_valid_from,
+            calendar_valid_through: config.calendar_valid_through,
+            configuration_fingerprint: config.fingerprint,
+            current_window: health.current_window,
+            next_window: health.next_window,
+            owned_session_date: health.owned_session_date,
+            last_summary_fingerprint: health.last_summary_fingerprint,
+            last_replay_fingerprint: health.last_replay_fingerprint,
+            last_error: health.last_error,
+            recovery_enabled: recovery.gap_backfill_enabled,
+            recovery_page_limit: recovery.gap_backfill_page_limit,
+            recovery_max_pages: recovery.gap_backfill_max_pages,
+            recovery_max_symbols: recovery.gap_backfill_max_symbols,
+        })
     }
 
     fn run(self) {

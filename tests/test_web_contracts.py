@@ -51,6 +51,7 @@ class WebContractTests(unittest.TestCase):
             "/v1/live-market/recorder",
             "/v1/live-market/credentials",
             "/v1/live-market/replay/publish",
+            "/v1/session-operations",
         ):
             self.assertIn(route, api)
         for forbidden in ("/orders", "/broker", "localstorage", "sessionstorage"):
@@ -63,6 +64,12 @@ class WebContractTests(unittest.TestCase):
         self.assertIn("no broker endpoint, order route", live_panel)
         self.assertIn("Seal replay snapshot", live_panel)
         self.assertIn("Semantic market state remains deliberately unclassified", live_panel)
+        operations_panel = (
+            WEB / "src" / "components" / "SessionOperationsPanel.tsx"
+        ).read_text(encoding="utf-8")
+        self.assertIn("FAKEPACA", operations_panel)
+        self.assertIn("does not prove IEX entitlement", operations_panel)
+        self.assertIn("Observation only · no orders", operations_panel)
 
     def test_spoofed_market_view_is_labeled_and_replayable(self):
         dashboard = (WEB / "src" / "components" / "MarketDashboard.tsx").read_text(

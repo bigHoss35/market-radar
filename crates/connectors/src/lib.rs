@@ -3724,6 +3724,24 @@ pub struct LiveMarketSupervisor {
     child: Arc<Mutex<Option<Child>>>,
 }
 
+/// Secret-free operational counters used by the private preflight console.
+/// This deliberately exposes observations and recovery evidence, never
+/// credentials or an order-capable surface.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveMarketOperationsSnapshot {
+    pub state: String,
+    pub running: bool,
+    pub feed: Option<String>,
+    pub connection_attempts: u64,
+    pub frames_received: u64,
+    pub observations_received: u64,
+    pub gap_markers: u64,
+    pub gap_backfill_failed: u64,
+    pub quarantined_frames: u64,
+    pub last_received_at_utc: Option<Timestamp>,
+    pub last_error: Option<String>,
+}
+
 impl LiveMarketSupervisor {
     #[must_use]
     pub fn new(
@@ -3810,6 +3828,26 @@ impl LiveMarketSupervisor {
             .lock()
             .map_err(|_| DomainError("live market health lock is poisoned".to_owned()))?
             .to_json(self.is_running(), credentials_configured))
+    }
+
+    pub fn operations_snapshot(&self) -> Result<LiveMarketOperationsSnapshot, DomainError> {
+        let health = self
+            .health
+            .lock()
+            .map_err(|_| DomainError("live market health lock is poisoned".to_owned()))?;
+        Ok(LiveMarketOperationsSnapshot {
+            state: health.state.to_owned(),
+            running: self.is_running(),
+            feed: health.config.as_ref().map(|config| config.feed.clone()),
+            connection_attempts: health.connection_attempts,
+            frames_received: health.frames_received,
+            observations_received: health.observations_received,
+            gap_markers: health.gap_markers,
+            gap_backfill_failed: health.gap_backfill_failed,
+            quarantined_frames: health.quarantined_frames,
+            last_received_at_utc: health.last_received_at_utc.clone(),
+            last_error: health.last_error.clone(),
+        })
     }
 
     pub fn session_quality_json(&self) -> Result<String, DomainError> {

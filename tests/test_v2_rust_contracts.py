@@ -136,6 +136,29 @@ class RustWorkspaceContractTests(unittest.TestCase):
         self.assertIn("identity_snapshot_id", recorder)
         self.assertIn("notify_session_completion", recorder)
 
+    def test_session_operations_is_private_audited_and_observation_only(self):
+        config = (ROOT / "config" / "v2-session-operations.conf").read_text(
+            encoding="utf-8"
+        )
+        for boundary in (
+            "rehearsal_feed=test",
+            "rehearsal_symbol=FAKEPACA",
+            "maximum_unresolved_gaps=0",
+            "maximum_quarantined_frames=0",
+            "automatic_model_training_permitted=false",
+            "prediction_to_action_permitted=false",
+            "broker_routing_permitted=false",
+            "orders_permitted=false",
+        ):
+            self.assertIn(boundary, config)
+        operations = (
+            ROOT / "crates" / "api" / "src" / "session_operations.rs"
+        ).read_text(encoding="utf-8")
+        self.assertIn("audits/session-preflight/utc_date=", operations)
+        self.assertIn("put_immutable_object", operations)
+        self.assertIn("does_not_prove", operations)
+        self.assertNotIn("secret_key", operations.lower())
+
     def test_fusion_policy_is_field_specific_and_auditable(self):
         policy = (ROOT / "config" / "v2-fusion-policy.conf").read_text(encoding="utf-8")
         self.assertIn("field.issuer_status=FilingObservation>BroadcastObservation", policy)

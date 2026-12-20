@@ -200,6 +200,27 @@ describe("human-friendly progressive disclosure", () => {
     expect(dialog.getByLabelText("Alpaca secret key")).toHaveAttribute("type", "password");
   });
 
+  it("reveals a calm session preflight with honest stream proof", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
+    await screen.findByRole("heading", { name: "Market now" });
+    fireEvent.click(screen.getByRole("button", { name: "Operations" }));
+
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      await dialog.findByRole("heading", {
+        name: "Know what is ready. See what is still unproven."
+      })
+    ).toBeInTheDocument();
+    expect(dialog.getByText("Observation only · no orders")).toBeInTheDocument();
+    expect(dialog.getByText(/does not prove IEX entitlement/i)).toBeInTheDocument();
+    expect(dialog.getByText("Credentials")).toBeInTheDocument();
+    expect(dialog.getByText("Observed stream proof")).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Test credential + stream path" })).toBeDisabled();
+    fireEvent.click(dialog.getByRole("button", { name: "Run and save preflight" }));
+    expect(await dialog.findByText("A few things need attention")).toBeInTheDocument();
+  });
+
   it("reveals a pooled fictional model and its evaluation one layer at a time", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));

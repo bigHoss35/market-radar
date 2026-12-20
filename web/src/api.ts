@@ -32,6 +32,7 @@ import type {
   PaperLabResponse,
   RuntimeConfigResponse,
   SecurityMasterSnapshot,
+  SessionOperationsStatus,
   ConnectorStatus
 } from "./types";
 import {
@@ -695,6 +696,87 @@ export async function loadDailyIngestionCoordinator(
     };
   }
   return fetchJson<DailyIngestionCoordinatorHealth>("/v1/daily-ingestion", { signal });
+}
+
+export async function loadSessionOperations(
+  mode: DemoBundle["mode"],
+  signal?: AbortSignal
+): Promise<SessionOperationsStatus> {
+  if (forceDemo || mode === "snapshot") return previewSessionOperations();
+  return fetchJson<SessionOperationsStatus>("/v1/session-operations", { signal });
+}
+
+export async function runSessionPreflight(
+  mode: DemoBundle["mode"]
+): Promise<SessionOperationsStatus> {
+  if (forceDemo || mode === "snapshot") {
+    const preview = previewSessionOperations();
+    return { ...preview, preflight_persisted: true };
+  }
+  return fetchJson<SessionOperationsStatus>("/v1/session-operations", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    body: ""
+  });
+}
+
+function previewSessionOperations(): SessionOperationsStatus {
+  const recorder = previewMarketSessionRecorder();
+  const live = previewLiveMarket();
+  const daily: DailyIngestionCoordinatorHealth = {
+    schema_version: "daily-ingestion-coordinator-v1",
+    enabled: false,
+    editable: false,
+    scheduler_running: false,
+    state: "waiting-for-identity",
+    evaluated_at_utc: new Date().toISOString(),
+    timestamp_resolution: "microsecond",
+    configuration_fingerprint: "sha256:preview",
+    identity: previewIdentityReadiness(),
+    session: {
+      last_session_date: null,
+      last_summary_fingerprint: null,
+      last_replay_fingerprint: null,
+      materialization_state: "waiting-for-session",
+      last_materialization_id: null,
+      last_materialized_at_utc: null,
+      feature_rows: 0,
+      matured_labels: 0,
+      last_error: null
+    },
+    controls: {
+      identity_before_observation: true,
+      automatic_sealing: true,
+      automatic_materialization: true,
+      automatic_model_training_permitted: false,
+      prediction_to_action_permitted: false,
+      broker_routing_permitted: false,
+      orders_permitted: false
+    }
+  };
+  const checks = [
+    { control_id: "MR-OPS-KEYCHAIN-001", label: "Credentials", status: "fail" as const, critical: true, observation: "Private Keychain status is unavailable in the public preview." },
+    { control_id: "MR-OPS-IDENTITY-001", label: "Security identity", status: "fail" as const, critical: true, observation: daily.identity.reason },
+    { control_id: "MR-OPS-SCHEDULER-001", label: "Session scheduler", status: "fail" as const, critical: true, observation: "The browser preview does not run private schedulers." },
+    { control_id: "MR-OPS-STREAM-001", label: "Observed stream proof", status: "pending" as const, critical: false, observation: "No private stream evidence is available in this preview." }
+  ];
+  return {
+    schema_version: "session-operations-v1",
+    evaluated_at_utc: new Date().toISOString(),
+    timestamp_resolution: "microsecond",
+    state: "blocked",
+    preflight_persisted: false,
+    checks,
+    storage: { hot_objects: 0, warm_objects: 0, cold_objects: 0, checkpoint_history: 0, replay_packs: 0 },
+    rehearsal: { feed: "test", symbol: "FAKEPACA", timeout_seconds: 10, poll_milliseconds: 500, proves: "credential and transport path only", does_not_prove: "IEX entitlement or market-data quality" },
+    policy: { configuration_fingerprint: "sha256:preview", preflight_max_age_minutes: 60, maximum_unresolved_gaps: 0, maximum_quarantined_frames: 0 },
+    recorder,
+    live_market: live,
+    daily_ingestion: daily,
+    audit_reference: null,
+    last_preflight: null,
+    controls: { automatic_model_training_permitted: false, prediction_to_action_permitted: false, broker_routing_permitted: false, orders_permitted: false }
+  };
 }
 
 export async function refreshSecurityMaster(

@@ -285,6 +285,18 @@ reveals these three stages one at a time. This workflow cannot train or promote
 a model, convert a prediction into an action, route to a broker, or place an
 order.
 
+The private **Operations** panel provides a one-click, immutable session
+preflight for that workflow. It checks Keychain configuration without reading
+secret values into the response, identity freshness, scheduler/calendar
+coverage, bounded gap recovery, archive tiers, observed heartbeat evidence and
+the seal-to-training-data handoff. A separate safe rehearsal uses Alpaca's
+fictional `test`/`FAKEPACA` stream to exercise authentication, WebSocket and
+receipt storage; it does not prove IEX entitlement or real-market data quality.
+Each saved preflight is content addressed under `audits/session-preflight/`
+with microsecond UTC evaluation time and config/identity lineage. The public
+service cannot read or run it, and every model/action/broker/order gate remains
+false.
+
 Validation:
 
 ```sh

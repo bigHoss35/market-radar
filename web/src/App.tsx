@@ -7,6 +7,7 @@ import { MarketDashboard } from "./components/MarketDashboard";
 import { SecurityMasterPanel } from "./components/SecurityMasterPanel";
 import { LiveDataPanel } from "./components/LiveDataPanel";
 import { ModelLabPanel } from "./components/ModelLabPanel";
+import { SessionOperationsPanel } from "./components/SessionOperationsPanel";
 import presentation from "./config/presentation.json";
 import {
   compactFingerprint,
@@ -46,6 +47,7 @@ export default function App() {
   const [universeOpen, setUniverseOpen] = useState(false);
   const [liveDataOpen, setLiveDataOpen] = useState(false);
   const [modelLabOpen, setModelLabOpen] = useState(false);
+  const [operationsOpen, setOperationsOpen] = useState(false);
   const [timeline, setTimeline] = useState<EvidenceItem[]>([]);
 
   useEffect(() => {
@@ -190,6 +192,13 @@ export default function App() {
             onClick={() => setLiveDataOpen(true)}
           >
             Live data
+          </button>
+          <button
+            className="button button-quiet"
+            type="button"
+            onClick={() => setOperationsOpen(true)}
+          >
+            Operations
           </button>
           <button
             className="button button-quiet"
@@ -439,6 +448,9 @@ export default function App() {
       )}
       {modelLabOpen && (
         <ModelLabPanel mode={bundle.mode} onClose={() => setModelLabOpen(false)} />
+      )}
+      {operationsOpen && (
+        <SessionOperationsPanel mode={bundle.mode} onClose={() => setOperationsOpen(false)} />
       )}
     </div>
   );

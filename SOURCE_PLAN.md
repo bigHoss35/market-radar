@@ -51,6 +51,13 @@ original provider timestamp text remains a separate evidence field. The next
 calendar step is an authenticated, receipt-first refresh from Alpaca's read-only
 calendar endpoint with human review before activation.
 
+The loopback-private operations console now evaluates those dependencies as a
+single immutable preflight. Its safe `test`/`FAKEPACA` rehearsal can establish
+only that the stored paper credentials, helper transport and receipt-first path
+work; it cannot establish IEX entitlement, live coverage or source quality.
+Real session frames, gap/recovery outcomes and quarantine counts remain the
+required prospective evidence. The preflight has no broker or order path.
+
 The first two external security-master sources are implemented. The local admin
 UI can retrieve the SEC company/ticker/exchange association file from the fixed
 official URL. Raw bytes and receipt are stored before parsing, malformed input

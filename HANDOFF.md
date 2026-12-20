@@ -102,6 +102,17 @@ the **Live data** UI expose the three stages without exposing secrets. Automatic
 model training, prediction-to-action conversion, broker routing, and orders
 remain absent.
 
+The private **Operations** console now turns that workflow into one quiet
+session preflight. `config/v2-session-operations.conf` fixes zero unresolved-gap
+and quarantine tolerances, a bounded Alpaca `test`/`FAKEPACA` rehearsal, and
+all execution gates to false. The console distinguishes configured readiness
+from observed stream proof, shows heartbeat/recovery, hot/warm/cold counts and
+the seal-to-training-data handoff, and saves content-addressed microsecond UTC
+preflight evidence under `audits/session-preflight/`. The fictional rehearsal
+tests the Keychain/transport/receipt path only; it explicitly does not prove IEX
+entitlement or live-market data quality. The route is loopback-private and no
+credential value enters its response or audit.
+
 The private local stack is also packaged as a macOS user LaunchAgent. A release
 Rust binary serves the built React UI and API on the single loopback origin
 `127.0.0.1:4173`, starts after login, and is restarted by launchd after an
