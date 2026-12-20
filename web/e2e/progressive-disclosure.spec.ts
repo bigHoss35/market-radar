@@ -186,7 +186,7 @@ test("keeps live observation read-only and credentials progressively disclosed",
   await page.goto("/");
   await page.getByRole("button", { name: /Explore the market/ }).click();
   await page.getByRole("button", { name: "Operations" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Market data connection" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Open market data setup" }).click();
   const dialog = page.getByRole("dialog");
   await expect(
     dialog.getByRole("heading", { name: "Market data" })
@@ -203,29 +203,30 @@ test("keeps live observation read-only and credentials progressively disclosed",
   await dialog.getByRole("button", { name: "Operations" }).click();
   await expect(
     page.getByRole("dialog").getByRole("heading", {
-      name: "Session readiness"
+      name: "Prepare next session"
     })
   ).toBeVisible();
 });
 
-test("shows session readiness without overstating the safe stream rehearsal", async ({ page }) => {
+test("shows one next session action before progressively disclosed evidence", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /Explore the market/ }).click();
   await page.getByRole("button", { name: "Operations" }).click();
   const dialog = page.getByRole("dialog");
   await expect(
     dialog.getByRole("heading", {
-      name: "Session readiness"
+      name: "Prepare next session"
     })
   ).toBeVisible();
   await expect(dialog.getByText("Observation only · no orders")).toBeVisible();
-  await expect(dialog.getByText(/does not prove IEX entitlement/i)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Open market data setup" })).toBeVisible();
+  await expect(dialog.getByText("Credentials")).not.toBeVisible();
+  await expect(dialog.getByText("Observed stream proof")).not.toBeVisible();
+
+  await dialog.getByRole("button", { name: "Review checks" }).click();
+  await expect(dialog.getByText("Credentials")).toBeVisible();
   await expect(dialog.getByText("Observed stream proof")).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Test credential + stream path" })
-  ).toBeDisabled();
-  await dialog.getByRole("button", { name: "Run and save preflight" }).click();
-  await expect(dialog.getByText("A few things need attention")).toBeVisible();
+  await expect(dialog.getByText("Heartbeat and recovery")).toBeVisible();
 });
 
 test("opens the fingerprinted prediction lab without exposing an action path", async ({ page }) => {

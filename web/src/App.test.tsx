@@ -218,9 +218,9 @@ describe("human-friendly progressive disclosure", () => {
     fireEvent.click(screen.getByRole("button", { name: "Operations" }));
     const operations = within(screen.getByRole("dialog"));
     await operations.findByRole("heading", {
-      name: "Session readiness"
+      name: "Prepare next session"
     });
-    fireEvent.click(operations.getByRole("button", { name: "Market data connection" }));
+    fireEvent.click(operations.getByRole("button", { name: "Open market data setup" }));
 
     const dialog = within(screen.getByRole("dialog"));
     expect(
@@ -237,7 +237,7 @@ describe("human-friendly progressive disclosure", () => {
     expect(dialog.getByLabelText("Alpaca secret key")).toHaveAttribute("type", "password");
   });
 
-  it("reveals a calm session preflight with honest stream proof", async () => {
+  it("reveals one session action before operational evidence", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
     await screen.findByRole("heading", { name: "Market now" });
@@ -246,16 +246,18 @@ describe("human-friendly progressive disclosure", () => {
     const dialog = within(screen.getByRole("dialog"));
     expect(
       await dialog.findByRole("heading", {
-        name: "Session readiness"
+        name: "Prepare next session"
       })
     ).toBeInTheDocument();
     expect(dialog.getByText("Observation only · no orders")).toBeInTheDocument();
-    expect(dialog.getByText(/does not prove IEX entitlement/i)).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Open market data setup" })).toBeInTheDocument();
+    expect(dialog.queryByText("Credentials")).not.toBeInTheDocument();
+    expect(dialog.queryByText("Observed stream proof")).not.toBeInTheDocument();
+
+    fireEvent.click(dialog.getByRole("button", { name: "Review checks" }));
     expect(dialog.getByText("Credentials")).toBeInTheDocument();
     expect(dialog.getByText("Observed stream proof")).toBeInTheDocument();
-    expect(dialog.getByRole("button", { name: "Test credential + stream path" })).toBeDisabled();
-    fireEvent.click(dialog.getByRole("button", { name: "Run and save preflight" }));
-    expect(await dialog.findByText("A few things need attention")).toBeInTheDocument();
+    expect(dialog.getByText("Heartbeat and recovery")).toBeInTheDocument();
   });
 
   it("reveals a pooled fictional model and its evaluation one layer at a time", async () => {

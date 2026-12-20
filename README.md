@@ -302,6 +302,12 @@ with microsecond UTC evaluation time and config/identity lineage. The public
 service cannot read or run it, and every model/action/broker/order gate remains
 false.
 
+Operations opens on **Prepare next session** with one state-aware action. It
+routes to paper-market setup, the first critical blocker, the bounded fictional
+connection rehearsal, the active observer, or an immutable readiness record as
+appropriate. Detailed checks and audit evidence appear only after **Review
+checks**; opening the panel never starts the observer or transmits a credential.
+
 Validation:
 
 ```sh

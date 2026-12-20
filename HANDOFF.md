@@ -113,6 +113,14 @@ tests the Keychain/transport/receipt path only; it explicitly does not prove IEX
 entitlement or live-market data quality. The route is loopback-private and no
 credential value enters its response or audit.
 
+The Operations entry is now a state-aware **Prepare next session** flow. Its
+initial view contains one computed action only: open paper-market setup, review
+the first critical blocker, run the bounded fictional connection rehearsal,
+return to an active observer, or save current readiness. Check rows, recovery,
+storage, session handoff and preflight lineage remain hidden until **Review
+checks** is chosen. The UI never runs a connection test merely by opening the
+panel.
+
 The guided UI now has one task-centered information architecture and a distinct
 quiet visual system. A custom provenance-path mark and replayable truth-surface
 graphic replace the generic finance mark and template-style hero. One welcome
