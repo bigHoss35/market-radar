@@ -121,9 +121,13 @@ storage, session handoff and preflight lineage remain hidden until **See
 checks** is chosen. The UI never runs a connection test merely by opening the
 panel.
 
-The guided UI now has one task-centered information architecture and a distinct
-quiet visual system. A custom provenance-path mark and replayable truth-surface
-graphic replace the generic finance mark and template-style hero. One welcome
+The guided UI now has one task-centered information architecture. The owner
+selected **Slate & chalk** for the welcome page: cool whites, graphite text,
+muted blue, sans-serif type, and fine rules. The intro reads **Trading, with
+context.**, with a 52px maximum heading, a small decorative lineage trace below
+the content, and one **Open workspace** action. It has no background chart or
+overlapping artwork. Welcome styles live in `web/src/splash.css`; obsolete
+splash styles were removed from the shared stylesheet. One welcome
 action leads to a trading-first surface with only **Trading**, **Why?**, and
 **System** at the top level. System contains Companies, Collection, Saved data,
 Add test data, Models, and Settings; each task has one home. The warm neutral

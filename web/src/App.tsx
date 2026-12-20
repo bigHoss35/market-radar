@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
+import "./splash.css";
 import { levelFromQuestion, loadInitialBundle, loadMoment } from "./api";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { IntakePanel } from "./components/IntakePanel";
@@ -458,45 +459,31 @@ function Splash({
   return (
     <main id="main-content" className="splash-screen">
       <header className="splash-header">
-        <div className="brand" aria-label="Market Radar">
-          <BrandMark />
-          <span>Market Radar</span>
-        </div>
-        <span className="splash-demo-badge">Practice</span>
+        <span className="splash-wordmark">Market Radar</span>
+        <span className="splash-mode">Practice mode</span>
       </header>
 
       <div className="splash-home">
         <section className="splash-copy" aria-labelledby="splash-title">
-          <h1 id="splash-title" aria-label="A trading platform you can look inside.">
-            A trading platform<br /><em>you can look inside.</em>
+          <h1 id="splash-title">
+            Trading, <em>with context.</em>
           </h1>
-          <p className="splash-intro">Practice safely. Trace everything.</p>
+          <p className="splash-intro">Watch stocks, test ideas, and replay the day.</p>
           <div className="splash-actions">
             <button className="button splash-primary" type="button" onClick={onEnter}>
-              Open trading <span aria-hidden="true">→</span>
+              Open workspace <span aria-hidden="true">→</span>
             </button>
           </div>
-          <div className="splash-boundaries" aria-label="Safety boundaries">
-            <span>Practice only</span>
-            <span>No real trades</span>
-          </div>
         </section>
-        <div className="splash-truth-surface" aria-hidden="true">
-          <svg viewBox="0 0 640 420" role="presentation">
-            <g className="truth-grid">
-              <path d="M0 84H640M0 168H640M0 252H640M0 336H640" />
-              <path d="M128 0V420M256 0V420M384 0V420M512 0V420" />
-            </g>
-            <path className="truth-source truth-source-one" d="M18 304 C102 292 129 205 206 224 S325 302 389 248 S501 96 622 120" />
-            <path className="truth-source truth-source-two" d="M18 258 C88 264 135 150 214 174 S326 233 402 188 S515 154 622 162" />
-            <path className="truth-source truth-source-three" d="M18 330 C96 326 139 274 217 282 S342 217 408 228 S527 204 622 192" />
-            <path className="truth-projection" d="M18 286 C92 278 135 218 210 226 S331 255 399 211 S514 151 622 158" />
-            <path className="truth-playhead" d="M408 36V384" />
-            <rect className="truth-marker" x="401" y="204" width="14" height="14" />
-            <rect className="truth-marker truth-marker-muted" x="204" y="220" width="10" height="10" />
+        <div className="splash-trace" aria-hidden="true">
+          <svg viewBox="0 0 560 72" fill="none" focusable="false">
+            <path className="splash-trace-source" d="M0 12H170C225 12 225 36 280 36M0 60H170C225 60 225 36 280 36M0 36H280" />
+            <path className="splash-trace-result" d="M280 36H560" />
+            <path className="splash-trace-tick" d="M280 28V44M420 32V40" />
           </svg>
         </div>
       </div>
+      <footer className="splash-note">Practice money. No real trades.</footer>
     </main>
   );
 }

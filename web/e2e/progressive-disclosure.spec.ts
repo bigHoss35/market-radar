@@ -120,14 +120,23 @@ test("stores a reviewed fictional observation without changing sealed replay", a
   ).toBeVisible();
 });
 
-test("keeps the initial view visually calm", async ({ page }) => {
-  await page.goto("/");
-  await expect(page).toHaveScreenshot("calm-overview.png", {
-    fullPage: true,
-    animations: "disabled",
-    maxDiffPixels: 80
+for (const viewport of [
+  { name: "desktop", width: 1280, height: 720, snapshot: "calm-overview.png" },
+  { name: "wide", width: 1504, height: 781, snapshot: "splash-wide.png" },
+  { name: "mobile", width: 390, height: 844, snapshot: "splash-mobile.png" }
+]) {
+  test(`keeps the welcome readable at ${viewport.name} size`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Open workspace" })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    await expect(page).toHaveScreenshot(viewport.snapshot, {
+      fullPage: true,
+      animations: "disabled",
+      maxDiffPixels: 80
+    });
   });
-});
+}
 
 test("keeps the task menu usable in a narrow browser", async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 763 });

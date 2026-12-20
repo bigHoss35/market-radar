@@ -98,9 +98,11 @@ scripts/v2.sh serve
 scripts/web.sh dev
 ```
 
-Open `http://127.0.0.1:4173`. A custom provenance-path mark and a quiet
-truth-surface graphic introduce one action: **Open**. The warm neutral, flat
-interface avoids ornamental pills and card stacks. It opens to a watchlist and
+Open `http://127.0.0.1:4173`. The welcome page uses a slate-and-chalk palette,
+restrained sans-serif typography, a small decorative lineage trace, and one
+action: **Open workspace**. The heading explains the product: **Trading, with
+context.** Its type is capped at 52px on wide screens and adapts to narrow
+windows. The workspace opens to a watchlist and
 one selected chart; replay controls, identity context, source details, and the
 practice simulation remain absent until the user chooses the corresponding
 action. The product has only three top-level choices: **Trading**, **Why?**, and

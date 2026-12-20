@@ -53,7 +53,7 @@ describe("human-friendly progressive disclosure", () => {
     render(<App />);
 
     expect(
-      screen.getByRole("heading", { name: "A trading platform you can look inside." })
+      screen.getByRole("heading", { name: "Trading, with context." })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Open/ }));
     await screen.findByRole("heading", { name: "Trading" });
@@ -155,7 +155,7 @@ describe("human-friendly progressive disclosure", () => {
   it("has no automatically detectable accessibility violations on first view", async () => {
     const { container } = render(<App />);
     expect(
-      screen.getByRole("heading", { name: "A trading platform you can look inside." })
+      screen.getByRole("heading", { name: "Trading, with context." })
     ).toBeInTheDocument();
     const result = await axe.run(container, {
       rules: {
