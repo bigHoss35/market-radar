@@ -98,15 +98,18 @@ scripts/v2.sh serve
 scripts/web.sh dev
 ```
 
-Open `http://127.0.0.1:4173`. One welcome action leads to six stable homes:
-**Market**, **Explain**, **Data**, **Operations**, **Models**, and **Config**.
-The interface first shows a calm updating stock view with an in-place replay
-playhead, then reveals one layer at a time: company/security/listing identity,
-feed context, replay summary, evidence, source arbitration, then fingerprints
-and audit details. Data is the single doorway to entities, reviewed intake, and
-pipeline/storage inspection. Operations is the single doorway to session
-readiness and market-data connection. If the Rust API is unavailable, the UI
-uses a clearly labeled fictional browser preview.
+Open `http://127.0.0.1:4173`. A custom provenance-path mark and a quiet
+truth-surface graphic introduce one action: **Explore the market**. The warm
+neutral, flat interface avoids ornamental pills and card stacks. It opens to a
+watchlist and one selected chart; replay controls, identity context, source
+details, and the strategy simulation remain absent until the user chooses the
+corresponding action. Six stable homes remain: **Market**, **Explain**,
+**Data**, **Operations**, **Models**, and **Config**. Data is the single doorway
+to entities, reviewed intake, and pipeline/storage inspection. Operations is
+the single doorway to session readiness and market-data connection. Deep audit
+rows use disclosure only where the information is genuinely nested. If the
+Rust API is unavailable, the UI uses a clearly labeled fictional browser
+preview.
 
 For a durable local installation, `scripts/macos-service.sh install` builds a
 release binary and production web bundle, installs a per-user LaunchAgent, and

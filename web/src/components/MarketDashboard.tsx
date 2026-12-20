@@ -23,6 +23,7 @@ export function MarketDashboard({
   const [paperLab, setPaperLab] = useState<PaperLabResponse | null>(null);
   const [selectedSymbol, setSelectedSymbol] = useState("XYZF");
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [replayOpen, setReplayOpen] = useState(false);
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [followingLive, setFollowingLive] = useState(true);
@@ -153,7 +154,7 @@ export function MarketDashboard({
         <div>
           <p className="eyebrow">Observe first</p>
           <h1 id="market-title">Market now</h1>
-          <p>Watch a fictional session arrive, then move backward through exactly what was stored.</p>
+          <p>Choose a stock. Replay a moment.</p>
         </div>
         <div className="stream-status" aria-live="polite">
           <span className="live-dot" aria-hidden="true" />
@@ -184,6 +185,7 @@ export function MarketDashboard({
                 onClick={() => {
                   setSelectedSymbol(instrument.symbol);
                   setDetailsOpen(false);
+                  setReplayOpen(false);
                 }}
               >
                 <span><strong>{instrument.symbol}</strong><small>{instrument.company_name}</small></span>
@@ -210,90 +212,84 @@ export function MarketDashboard({
               </div>
             </header>
 
+            <div className="market-actions" aria-label="Market actions">
+              <button className="button button-primary" type="button" onClick={() => setReplayOpen((open) => !open)}>
+                {replayOpen ? "Close replay" : "Replay session"}
+              </button>
+              <button className="button button-quiet" type="button" onClick={() => setDetailsOpen((open) => !open)}>
+                {detailsOpen ? "Close details" : "Inspect stock"}
+              </button>
+              <button className="button button-quiet" type="button" onClick={onOpenReplay}>
+                Explain moment
+              </button>
+            </div>
+
             <Sparkline
               values={chartValues}
               activeIndex={playhead}
               positive={displayChange >= 0}
             />
 
-            <section className="semantic-moment" aria-labelledby="semantic-state-title">
-              <div>
-                <p className="eyebrow">Derived at this moment</p>
-                <h3 id="semantic-state-title">{currentPoint.semantic_state}</h3>
-                <p>{currentPoint.state_reason}</p>
-              </div>
-              <div className="state-chips" aria-label="Semantic context">
-                <span>{currentPoint.session_state}</span>
-                <span>{currentPoint.market_status === "halted" ? "Source halt" : "Regular source status"}</span>
-                <span>{transitionLabel(currentPoint.transition.status)}</span>
-                {currentPoint.conditions.map((condition) => <span key={condition}>{friendlyToken(condition)}</span>)}
-              </div>
-            </section>
+            {replayOpen && (
+              <div className="market-reveal">
+                <section className="semantic-moment" aria-labelledby="semantic-state-title">
+                  <div>
+                    <p className="eyebrow">Derived state</p>
+                    <h3 id="semantic-state-title">{currentPoint.semantic_state}</h3>
+                  </div>
+                  <div className="state-chips" aria-label="Semantic context">
+                    <span>{currentPoint.session_state}</span>
+                    <span>{transitionLabel(currentPoint.transition.status)}</span>
+                  </div>
+                </section>
 
-            <section className="replay-console" aria-labelledby="replay-title">
-              <div className="replay-heading">
-                <div>
-                  <p className="eyebrow">Stored session</p>
-                  <h3 id="replay-title">Replay the feed</h3>
+                <section className="replay-console" aria-labelledby="replay-title">
+                  <div className="replay-heading">
+                    <div>
+                      <p className="eyebrow">Stored session</p>
+                      <h3 id="replay-title">Replay</h3>
+                    </div>
+                    <span className={atLiveEdge ? "edge-badge is-live" : "edge-badge"}>
+                      {atLiveEdge ? "Live edge" : `${playhead + 1} of ${replay.points.length}`}
+                    </span>
+                  </div>
+
+                  <input
+                    className="replay-slider"
+                    type="range"
+                    min="0"
+                    max={Math.max(0, replay.points.length - 1)}
+                    step="1"
+                    value={playhead}
+                    aria-label="Replay playhead"
+                    onChange={(event) => movePlayhead(Number(event.currentTarget.value))}
+                  />
+
+                  <div className="replay-controls">
+                    <button type="button" onClick={() => movePlayhead(0)} disabled={playhead === 0} aria-label="Go to first observation">First</button>
+                    <button type="button" onClick={() => movePlayhead(playhead - 1)} disabled={playhead === 0} aria-label="Previous observation">Back</button>
+                    <button className="replay-play" type="button" onClick={togglePlayback} aria-label={playing ? "Pause replay" : "Play replay"}>
+                      {playing ? "Pause" : "Play"}
+                    </button>
+                    <button type="button" onClick={() => movePlayhead(playhead + 1)} disabled={atLiveEdge} aria-label="Next observation">Next</button>
+                    <button type="button" onClick={jumpToLiveEdge} disabled={atLiveEdge} aria-label="Jump to live edge">Live</button>
+                  </div>
+                </section>
+
+                <div className="quote-row">
+                  <div><span>Bid</span><strong>{formatQuote(currentPoint.bid_price)}</strong></div>
+                  <div><span>Ask</span><strong>{formatQuote(currentPoint.ask_price)}</strong></div>
+                  <div><span>Volume</span><strong>{currentPoint.volume?.toLocaleString() ?? "Not supplied"}</strong></div>
+                  <div><span>Source time</span><strong>{formatFriendlyTime(currentPoint.source_event_time_utc ?? currentPoint.received_at_utc)}</strong></div>
                 </div>
-                <span className={atLiveEdge ? "edge-badge is-live" : "edge-badge"}>
-                  {atLiveEdge ? "Live edge" : `Observation ${playhead + 1} of ${replay.points.length}`}
-                </span>
               </div>
-
-              <input
-                className="replay-slider"
-                type="range"
-                min="0"
-                max={Math.max(0, replay.points.length - 1)}
-                step="1"
-                value={playhead}
-                aria-label="Replay playhead"
-                onChange={(event) => movePlayhead(Number(event.currentTarget.value))}
-              />
-
-              <div className="replay-controls">
-                <button type="button" onClick={() => movePlayhead(0)} disabled={playhead === 0} aria-label="Go to first observation">First</button>
-                <button type="button" onClick={() => movePlayhead(playhead - 1)} disabled={playhead === 0} aria-label="Previous observation">Back</button>
-                <button className="replay-play" type="button" onClick={togglePlayback} aria-label={playing ? "Pause replay" : "Play replay"}>
-                  {playing ? "Pause" : "Play"}
-                </button>
-                <button type="button" onClick={() => movePlayhead(playhead + 1)} disabled={atLiveEdge} aria-label="Next observation">Next</button>
-                <button type="button" onClick={jumpToLiveEdge} disabled={atLiveEdge} aria-label="Jump to live edge">Live</button>
-              </div>
-
-              <div className="replay-facts">
-                <span><small>Source event</small>{formatUtcTime(currentPoint.source_event_time_utc ?? currentPoint.received_at_utc)}</span>
-                <span><small>Received</small>{formatUtcTime(currentPoint.received_at_utc)}</span>
-                <span><small>Stored point</small>{currentPoint.sequence}</span>
-                <span><small>Replay pack</small>{replay.storage.compression}</span>
-              </div>
-              <p className="replay-storage-note">
-                {storageSummary(replay)}
-              </p>
-            </section>
-
-            <div className="quote-row">
-              <div><span>Bid</span><strong>{formatQuote(currentPoint.bid_price)}</strong></div>
-              <div><span>Ask</span><strong>{formatQuote(currentPoint.ask_price)}</strong></div>
-              <div><span>Volume</span><strong>{currentPoint.volume?.toLocaleString() ?? "Not supplied"}</strong></div>
-              <div><span>Source time</span><strong>{formatFriendlyTime(currentPoint.source_event_time_utc ?? currentPoint.received_at_utc)}</strong></div>
-            </div>
-
-            <div className="market-actions">
-              <button className="button button-primary" type="button" onClick={() => setDetailsOpen((open) => !open)}>
-                {detailsOpen ? "Show less" : "Explore this stock"}
-              </button>
-              <button className="button button-quiet" type="button" onClick={onOpenReplay}>
-                Explain this moment
-              </button>
-            </div>
+            )}
 
             {detailsOpen && (
               <div className="stock-drilldown">
                 <section>
-                  <p className="eyebrow">What this is</p>
-                  <h3>A company, a security, and a listing</h3>
+                  <p className="eyebrow">Identity</p>
+                  <h3>Company → security → listing</h3>
                   <ol>
                     <li><span>Company</span><strong>{selected.company_name}</strong><code>{selected.issuer_id}</code></li>
                     <li><span>Security</span><strong>{selected.security_name}</strong><code>{selected.security_id}</code></li>
@@ -302,8 +298,8 @@ export function MarketDashboard({
                   </ol>
                 </section>
                 <section>
-                  <p className="eyebrow">What the feed says</p>
-                  <h3>One selected observation</h3>
+                  <p className="eyebrow">Observation</p>
+                  <h3>Source context</h3>
                   <dl>
                     <div><dt>Feed</dt><dd>{replay.source.name}</dd></div>
                     <div><dt>Coverage</dt><dd>{replay.source.coverage}</dd></div>
@@ -311,9 +307,9 @@ export function MarketDashboard({
                     <div><dt>Received</dt><dd>{formatUtcTime(currentPoint.received_at_utc)}</dd></div>
                     <div><dt>State policy</dt><dd><code>{shortFingerprint(currentPoint.state_lineage.policy_fingerprint)}</code></dd></div>
                     <div><dt>State transition</dt><dd>{transitionExplanation(currentPoint.transition)}</dd></div>
-                    <div><dt>Evidence window</dt><dd>{currentPoint.state_lineage.evidence_event_ids.length} stored price observations</dd></div>
+                    <div><dt>Evidence window</dt><dd>{currentPoint.state_lineage.evidence_event_ids.length} observations</dd></div>
                   </dl>
-                  <p className="plain-note">This is a labeled observation, not a claim that it is the complete market or objective truth.</p>
+                  <p className="plain-note">Source claim · not canonical truth.</p>
                 </section>
               </div>
             )}
@@ -321,9 +317,7 @@ export function MarketDashboard({
 
           {paperLab && <PaperLabCard lab={paperLab} />}
 
-          <p className="market-disclaimer">
-            This full-day session, every company, and every dollar are fictional—not exchange data. The portfolio is local simulation only: no recommendation, broker connection, credentials, or order routing exists.
-          </p>
+          <p className="market-disclaimer">Fictional · not exchange data · simulation only · no orders</p>
         </>
       )}
     </main>
@@ -339,50 +333,50 @@ function PaperLabCard({ lab }: { lab: PaperLabResponse }) {
       <header>
         <div>
           <p className="eyebrow">Simulation only</p>
-          <h2 id="paper-lab-title">Fictional $100,000 strategy lab</h2>
-          <p>Four transparent roles propose, veto, compare, and close the day—never route an order.</p>
+          <h2 id="paper-lab-title">Strategy lab</h2>
         </div>
-        <span className="simulation-badge">No broker</span>
+        <button className="button button-quiet" type="button" onClick={() => setOpen((value) => !value)}>
+          {open ? "Close simulation" : "Open simulation"}
+        </button>
       </header>
-      <div className="paper-summary">
-        <div><span>Ending value</span><strong>{formatMicros(lab.ending_net_liquidation_micros)}</strong></div>
-        <div><span>Fictional P&amp;L</span><strong className={profit >= 0 ? "price-up" : "price-down"}>{profit >= 0 ? "+" : ""}{formatMicros(lab.net_profit_loss_micros)}</strong></div>
-        <div><span>Accepted</span><strong>{lab.accepted_actions}</strong></div>
-        <div><span>Max drawdown</span><strong>{(lab.maximum_drawdown_basis_points / 100).toFixed(2)}%</strong></div>
-      </div>
-      <button className="button button-quiet" type="button" onClick={() => setOpen((value) => !value)}>
-        {open ? "Close day review" : "Review the day"}
-      </button>
       {open && (
-        <div className="paper-details">
-          <section>
-            <h3>How the algorithms interact</h3>
-            <ul className="algorithm-list">
-              {lab.algorithms.map((algorithm) => (
-                <li key={algorithm.id}><span>{algorithm.role}</span><strong>{friendlyToken(algorithm.id)}</strong><p>{algorithm.objective}</p></li>
-              ))}
-            </ul>
-          </section>
-          <section>
-            <h3>Latest decisions</h3>
-            {recent.length === 0 ? <p className="plain-note">No proposal crossed its configured boundary in this preview.</p> : (
-              <ol className="decision-list">
-                {recent.map((action) => (
-                  <li key={action.action_id}>
-                    <span className={action.accepted ? "decision-accepted" : "decision-rejected"}>{action.accepted ? "accepted" : "rejected"}</span>
-                    <strong>{action.side.toUpperCase()} {action.quantity} · {action.listing_id.replace("listing:FICTIONAL-", "")}</strong>
-                    <p>{action.rationale}</p>
-                    <small>{action.decision_reason}</small>
-                  </li>
+        <div className="paper-reveal">
+          <div className="paper-summary">
+            <div><span>Ending value</span><strong>{formatMicros(lab.ending_net_liquidation_micros)}</strong></div>
+            <div><span>Fictional P&amp;L</span><strong className={profit >= 0 ? "price-up" : "price-down"}>{profit >= 0 ? "+" : ""}{formatMicros(lab.net_profit_loss_micros)}</strong></div>
+            <div><span>Accepted</span><strong>{lab.accepted_actions}</strong></div>
+            <div><span>Max drawdown</span><strong>{(lab.maximum_drawdown_basis_points / 100).toFixed(2)}%</strong></div>
+          </div>
+          <div className="paper-details">
+            <section>
+              <h3>Algorithms</h3>
+              <ul className="algorithm-list">
+                {lab.algorithms.map((algorithm) => (
+                  <li key={algorithm.id}><span>{algorithm.role}</span><strong>{friendlyToken(algorithm.id)}</strong><p>{algorithm.objective}</p></li>
                 ))}
-              </ol>
-            )}
-          </section>
-          <section className="eod-review">
-            <h3>End-of-day review</h3>
-            <p>{lab.end_of_day.summary}</p>
-            <p className="plain-note">Reproduce with report <code>{shortFingerprint(lab.lineage.report_fingerprint)}</code></p>
-          </section>
+              </ul>
+            </section>
+            <section>
+              <h3>Decisions</h3>
+              {recent.length === 0 ? <p className="plain-note">No action crossed its boundary.</p> : (
+                <ol className="decision-list">
+                  {recent.map((action) => (
+                    <li key={action.action_id}>
+                      <span className={action.accepted ? "decision-accepted" : "decision-rejected"}>{action.accepted ? "accepted" : "rejected"}</span>
+                      <strong>{action.side.toUpperCase()} {action.quantity} · {action.listing_id.replace("listing:FICTIONAL-", "")}</strong>
+                      <p>{action.rationale}</p>
+                      <small>{action.decision_reason}</small>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+            <section className="eod-review">
+              <h3>End-of-day review</h3>
+              <p>{lab.end_of_day.summary}</p>
+              <p className="plain-note">Report <code>{shortFingerprint(lab.lineage.report_fingerprint)}</code></p>
+            </section>
+          </div>
         </div>
       )}
     </section>

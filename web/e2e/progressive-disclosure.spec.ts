@@ -3,33 +3,35 @@ import axe from "axe-core";
 
 test("shows an updating stock dashboard with progressive identity context", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open Market Radar/ }).click();
+  await page.getByRole("button", { name: /Explore the market/ }).click();
   await expect(page.getByRole("heading", { name: "Market now" })).toBeVisible();
   await expect(page.getByText(/Spoofed live feed|Fictional preview/)).toBeVisible();
   const playhead = page.getByRole("slider", { name: "Replay playhead" });
+  await expect(playhead).toHaveCount(0);
+  await page.getByRole("button", { name: "Replay session" }).click();
   await expect(playhead).toBeVisible();
   await page.getByRole("button", { name: "Go to first observation" }).click();
   await expect(playhead).toHaveValue("0");
   await expect(page.getByText("Initial state", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Explore this stock" }).click();
+  await page.getByRole("button", { name: "Inspect stock" }).click();
   await expect(page.getByText(/Initialized as Range-bound/)).toBeVisible();
   await page.getByRole("button", { name: "Play replay" }).click();
   await expect(playhead).not.toHaveValue("0");
   await expect(
-    page.getByRole("heading", { name: "A company, a security, and a listing" })
+    page.getByRole("heading", { name: "Company → security → listing" })
   ).toBeVisible();
   await expect(page.getByText("Local fictional session; not exchange data")).toBeVisible();
 });
 
 test("keeps the strategy lab simulation-only and reveals its roles gently", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open Market Radar/ }).click();
+  await page.getByRole("button", { name: /Explore the market/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Fictional $100,000 strategy lab" })
+    page.getByRole("heading", { name: "Strategy lab" })
   ).toBeVisible();
-  await expect(page.getByText("No broker", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open simulation" })).toBeVisible();
   await expect(page.getByText("Momentum", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Review the day" }).click();
+  await page.getByRole("button", { name: "Open simulation" }).click();
   await expect(page.getByText("Momentum", { exact: true })).toBeVisible();
   await expect(page.getByText("Volatility Avoidance", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "End-of-day review" })).toBeVisible();
@@ -37,7 +39,7 @@ test("keeps the strategy lab simulation-only and reveals its roles gently", asyn
 
 test("walks from a simple answer to a verifiable audit", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open Market Radar/ }).click();
+  await page.getByRole("button", { name: /Explore the market/ }).click();
   await page.getByRole("button", { name: "Explain", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "What did the system know?" })
@@ -58,7 +60,7 @@ test("walks from a simple answer to a verifiable audit", async ({ page }) => {
 
 test("reviews a runtime policy before activating it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open Market Radar/ }).click();
+  await page.getByRole("button", { name: /Explore the market/ }).click();
   await page.getByRole("button", { name: "Explain", exact: true }).click();
   await page.getByRole("button", { name: "Config" }).click();
   const dialog = page.getByRole("dialog");
@@ -98,7 +100,7 @@ test("reviews a runtime policy before activating it", async ({ page }) => {
 
 test("stores a reviewed fictional observation without changing sealed replay", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open Market Radar/ }).click();
+  await page.getByRole("button", { name: /Explore the market/ }).click();
   await page.getByRole("button", { name: /Data/ }).click();
   await page.getByRole("menuitem", { name: /Add an observation/ }).click();
   const dialog = page.getByRole("dialog");
@@ -129,7 +131,7 @@ test("keeps the initial view visually calm", async ({ page }) => {
 test("keeps the task menu usable in a narrow browser", async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 763 });
   await page.goto("/");
-  await page.getByRole("button", { name: /Open Market Radar/ }).click();
+  await page.getByRole("button", { name: /Explore the market/ }).click();
   await page.getByRole("button", { name: /Data/ }).click();
   const menu = page.getByRole("menu", { name: "Data tasks" });
   await expect(menu).toBeVisible();
@@ -140,7 +142,7 @@ test("keeps the task menu usable in a narrow browser", async ({ page }) => {
 
 test("reveals automated intake health and tier details progressively", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open Market Radar/ }).click();
+  await page.getByRole("button", { name: /Explore the market/ }).click();
   await page.getByRole("button", { name: /Data/ }).click();
   await page.getByRole("menuitem", { name: /Check the pipeline/ }).click();
   const dialog = page.getByRole("dialog");
@@ -152,12 +154,12 @@ test("reveals automated intake health and tier details progressively", async ({ 
 
 test("keeps the ticker universe claim-based and progressively disclosed", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open Market Radar/ }).click();
+  await page.getByRole("button", { name: /Explore the market/ }).click();
   await page.getByRole("button", { name: /Data/ }).click();
   await page.getByRole("menuitem", { name: /Find an entity/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Explore what each ticker refers to" })
+    dialog.getByRole("heading", { name: "Find an entity" })
   ).toBeVisible();
   await expect(dialog.getByText(/claims are being compared|One external source is loaded|Fictional seed universe/)).toBeVisible();
   const firstCompany = dialog.locator(".universe-entry").first();
@@ -182,15 +184,15 @@ test("keeps the ticker universe claim-based and progressively disclosed", async 
 
 test("keeps live observation read-only and credentials progressively disclosed", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open Market Radar/ }).click();
+  await page.getByRole("button", { name: /Explore the market/ }).click();
   await page.getByRole("button", { name: "Operations" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Market data connection" }).click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Connect and observe market data" })
+    dialog.getByRole("heading", { name: "Market data" })
   ).toBeVisible();
   await expect(dialog.getByText("Observation only")).toBeVisible();
-  await expect(dialog.getByText(/no broker endpoint, order route/i)).toBeVisible();
+  await expect(dialog.getByText(/No broker or order path/i)).toBeVisible();
   await expect(dialog.getByText("Automatic daily workflow")).toBeVisible();
   await expect(dialog.getByText("Identity first", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Record and seal", { exact: true })).toBeVisible();
@@ -201,19 +203,19 @@ test("keeps live observation read-only and credentials progressively disclosed",
   await dialog.getByRole("button", { name: "Operations" }).click();
   await expect(
     page.getByRole("dialog").getByRole("heading", {
-      name: "Know what is ready. See what is still unproven."
+      name: "Session readiness"
     })
   ).toBeVisible();
 });
 
 test("shows session readiness without overstating the safe stream rehearsal", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open Market Radar/ }).click();
+  await page.getByRole("button", { name: /Explore the market/ }).click();
   await page.getByRole("button", { name: "Operations" }).click();
   const dialog = page.getByRole("dialog");
   await expect(
     dialog.getByRole("heading", {
-      name: "Know what is ready. See what is still unproven."
+      name: "Session readiness"
     })
   ).toBeVisible();
   await expect(dialog.getByText("Observation only · no orders")).toBeVisible();
@@ -228,11 +230,11 @@ test("shows session readiness without overstating the safe stream rehearsal", as
 
 test("opens the fingerprinted prediction lab without exposing an action path", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open Market Radar/ }).click();
+  await page.getByRole("button", { name: /Explore the market/ }).click();
   await page.getByRole("button", { name: "Models" }).click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "See how the first model learns" })
+    dialog.getByRole("heading", { name: "Prediction lab" })
   ).toBeVisible();
   await expect(dialog.getByText("Experimental fictional challenger")).toBeVisible();
   await expect(dialog.getByText("No orders")).toBeVisible();

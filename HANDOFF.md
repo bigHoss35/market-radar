@@ -113,16 +113,22 @@ tests the Keychain/transport/receipt path only; it explicitly does not prove IEX
 entitlement or live-market data quality. The route is loopback-private and no
 credential value enters its response or audit.
 
-The guided UI now has one task-centered information architecture and one visual
-system. A single welcome action leads to **Market**, **Explain**, **Data**,
-**Operations**, **Models**, and **Config**. Data alone owns entity search,
-reviewed intake, and pipeline/storage inspection; Operations alone owns session
-readiness and the nested market-data connection. The former orbital welcome
-graphic is a direct Observe → Check → Explain path, and the slate/blue palette,
-surface hierarchy, buttons, dialogs, and narrow-screen behavior are consistent
-across the product. Regression coverage asserts unique destinations, outside
-menu dismissal, the Operations return path, accessibility, and narrow-screen
-menu visibility.
+The guided UI now has one task-centered information architecture and a distinct
+quiet visual system. A custom provenance-path mark and replayable truth-surface
+graphic replace the generic finance mark and template-style hero. One welcome
+action leads to **Market**, **Explain**, **Data**, **Operations**, **Models**,
+and **Config**. Data alone owns entity search, reviewed intake, and
+pipeline/storage inspection; Operations alone owns session readiness and the
+nested market-data connection. The warm neutral surface, square geometry, flat
+text navigation, and single indigo accent deliberately avoid ornamental pills,
+glass cards, and accordions as primary navigation. The Market page initially
+shows only the watchlist, selected instrument, and Replay / Inspect / Explain
+actions; replay metadata, identity context, and simulation results appear only
+after explicit actions. Technical disclosures remain only for genuinely nested
+audit material. Regression coverage asserts the sparse initial state, unique
+destinations, outside-menu dismissal, the Operations return path,
+accessibility, narrow-screen menu visibility, and the intentional visual
+baseline.
 
 The private local stack is also packaged as a macOS user LaunchAgent. A release
 Rust binary serves the built React UI and API on the single loopback origin

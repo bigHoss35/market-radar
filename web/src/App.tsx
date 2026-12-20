@@ -40,6 +40,7 @@ export default function App() {
   const [visited, setVisited] = useState<DisclosureLevel[]>(["overview"]);
   const [selectedTime, setSelectedTime] = useState(presentation.demo.finalTime);
   const [question, setQuestion] = useState("");
+  const [questionOpen, setQuestionOpen] = useState(false);
   const [loadingMoment, setLoadingMoment] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dataMenuOpen, setDataMenuOpen] = useState(false);
@@ -159,11 +160,7 @@ export default function App() {
     <div className="app-shell">
       <header className="site-header">
         <button className="brand brand-button" type="button" onClick={() => setEntered(false)} aria-label="Return to Market Radar welcome">
-          <span className="brand-mark" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
+          <BrandMark />
           <span>Market Radar</span>
         </button>
         <div className="header-actions">
@@ -204,15 +201,12 @@ export default function App() {
                 <div className="primary-nav-popover" role="menu" aria-label="Data tasks">
                   <button type="button" role="menuitem" onClick={() => { setDataView("entities"); setDataMenuOpen(false); }}>
                     <strong>Find an entity</strong>
-                    <span>Companies, securities, listings, and source claims</span>
                   </button>
                   <button type="button" role="menuitem" onClick={() => { setDataView("intake"); setDataMenuOpen(false); }}>
                     <strong>Add an observation</strong>
-                    <span>Review and store one fictional source claim</span>
                   </button>
                   <button type="button" role="menuitem" onClick={() => { setDataView("pipeline"); setDataMenuOpen(false); }}>
                     <strong>Check the pipeline</strong>
-                    <span>CDC progress, checkpoints, and storage tiers</span>
                   </button>
                 </div>
               )}
@@ -248,13 +242,9 @@ export default function App() {
       ) : (
       <main id="main-content">
         <section className="hero" aria-labelledby="page-title">
-          <p className="eyebrow">A traceable market-intelligence walkthrough</p>
-          <h1 id="page-title">{presentation.demo.title}</h1>
-          <p className="hero-copy">{presentation.demo.intro}</p>
-          <div className="safety-note">
-            <span aria-hidden="true">✓</span>
-            <span>No real data, recommendations, or trading actions.</span>
-          </div>
+          <p className="eyebrow">Explain</p>
+          <h1 id="page-title">Trace one moment.</h1>
+          <p className="hero-copy">Move from observation to evidence.</p>
         </section>
 
         <section className="replay-card" aria-labelledby="timeline-title">
@@ -385,49 +375,51 @@ export default function App() {
 
         <section className="question-card" aria-labelledby="question-title">
           <div>
-            <p className="eyebrow">Guided questions</p>
-            <h2 id="question-title">Ask in your own words</h2>
-            <p>We’ll take you to the clearest matching explanation.</p>
+            <span className="eyebrow">Optional</span>
+            <strong id="question-title">Ask a question</strong>
           </div>
-          <form onSubmit={submitQuestion}>
-            <label className="sr-only" htmlFor="question-input">
-              Ask about this replay
-            </label>
-            <div className="question-input-wrap">
-              <input
-                id="question-input"
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
-                placeholder="Why did the state change?"
-              />
-              <button className="button button-primary" type="submit" disabled={!question.trim()}>
-                Ask
-              </button>
-            </div>
-            <div className="suggestions" aria-label="Suggested questions">
-              {presentation.guidedQuestions.map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  onClick={() => {
-                    setQuestion(item.label);
-                    openLevel(item.level as DisclosureLevel);
-                  }}
-                >
-                  {item.label}
+          <button className="button button-quiet" type="button" onClick={() => setQuestionOpen((open) => !open)}>
+            {questionOpen ? "Close" : "Ask"}
+          </button>
+          {questionOpen && (
+            <form onSubmit={submitQuestion} aria-labelledby="question-title">
+              <label className="sr-only" htmlFor="question-input">
+                Ask about this replay
+              </label>
+              <div className="question-input-wrap">
+                <input
+                  id="question-input"
+                  value={question}
+                  onChange={(event) => setQuestion(event.target.value)}
+                  placeholder="Why did the state change?"
+                />
+                <button className="button button-primary" type="submit" disabled={!question.trim()}>
+                  Ask
                 </button>
-              ))}
-            </div>
-          </form>
+              </div>
+              <div className="suggestions" aria-label="Suggested questions">
+                {presentation.guidedQuestions.map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => {
+                      setQuestion(item.label);
+                      openLevel(item.level as DisclosureLevel);
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </form>
+          )}
         </section>
       </main>
       )}
 
       <footer className="site-footer">
-        <span>Market Radar · ontology-governed research infrastructure</span>
-        <span>
-          {bundle.mode === "live" ? "Verified local API" : "Committed preview snapshot"}
-        </span>
+        <span>Fictional · observation only</span>
+        <span>{bundle.mode === "live" ? "Local API" : "Preview"}</span>
       </footer>
 
       {settingsOpen && (
@@ -481,47 +473,63 @@ function Splash({
   return (
     <main id="main-content" className="splash-screen">
       <header className="splash-header">
-        <div className="brand brand-on-dark" aria-label="Market Radar">
-          <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
+        <div className="brand" aria-label="Market Radar">
+          <BrandMark />
           <span>Market Radar</span>
         </div>
-        <span className="splash-demo-badge">Fictional showcase</span>
+        <span className="splash-demo-badge">Fictional</span>
       </header>
 
-      <div className="splash-grid">
+      <div className="splash-home">
         <section className="splash-copy" aria-labelledby="splash-title">
-          <p className="splash-kicker"><span aria-hidden="true" /> Evidence before answers</p>
-          <h1 id="splash-title" aria-label="See what changed. Then trace why.">
-            See what changed.<br /><em>Then trace why.</em>
+          <p className="splash-kicker">Market intelligence, replayed</p>
+          <h1 id="splash-title" aria-label="See the market. Trace the why.">
+            See the market.<br /><em>Trace the why.</em>
           </h1>
-          <p className="splash-intro">
-            A calm, rewindable view of market intelligence—where every state can lead back to its source, policy, code, and receipt.
-          </p>
+          <p className="splash-intro">Rewind any moment to its evidence.</p>
           <div className="splash-actions">
             <button className="button splash-primary" type="button" onClick={onEnter}>
-              Open Market Radar <span aria-hidden="true">→</span>
+              Explore the market <span aria-hidden="true">→</span>
             </button>
           </div>
-          <div className="splash-safety">
-            <span aria-hidden="true">✓</span>
-            <p><strong>Safe by design</strong>Fictional data, no recommendations, no trading actions.</p>
+          <div className="splash-boundaries" aria-label="Safety boundaries">
+            <span>Fictional data</span>
+            <span>No orders</span>
+            <span>Fully traceable</span>
           </div>
         </section>
-
-        <div className="splash-preview" aria-label="A direct path from source evidence to an explained state">
-          <div className="splash-preview-heading">
-            <span>11:00 ET · Aster</span>
-            <strong>One direct path to an answer</strong>
-          </div>
-          <ol>
-            <li><span>01</span><div><strong>Observe</strong><small>Keep the source and receipt</small></div></li>
-            <li><span>02</span><div><strong>Check</strong><small>Validate quality and allowed transitions</small></div></li>
-            <li><span>03</span><div><strong>Explain</strong><small>Trace the state back to evidence and config</small></div></li>
-          </ol>
-          <p><span aria-hidden="true">✓</span> Rewindable and reproducible</p>
+        <div className="splash-truth-surface" aria-hidden="true">
+          <svg viewBox="0 0 640 420" role="presentation">
+            <g className="truth-grid">
+              <path d="M0 84H640M0 168H640M0 252H640M0 336H640" />
+              <path d="M128 0V420M256 0V420M384 0V420M512 0V420" />
+            </g>
+            <path className="truth-source truth-source-one" d="M18 304 C102 292 129 205 206 224 S325 302 389 248 S501 96 622 120" />
+            <path className="truth-source truth-source-two" d="M18 258 C88 264 135 150 214 174 S326 233 402 188 S515 154 622 162" />
+            <path className="truth-source truth-source-three" d="M18 330 C96 326 139 274 217 282 S342 217 408 228 S527 204 622 192" />
+            <path className="truth-projection" d="M18 286 C92 278 135 218 210 226 S331 255 399 211 S514 151 622 158" />
+            <path className="truth-playhead" d="M408 36V384" />
+            <rect className="truth-marker" x="401" y="204" width="14" height="14" />
+            <rect className="truth-marker truth-marker-muted" x="204" y="220" width="10" height="10" />
+          </svg>
         </div>
       </div>
     </main>
+  );
+}
+
+function BrandMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <path className="brand-source" d="M5 7h4c5 0 4 7 10 7h2" />
+      <path className="brand-source" d="M5 16h16" />
+      <path className="brand-source" d="M5 25h4c5 0 4-7 10-7h2" />
+      <path className="brand-projection" d="M19 16h8" />
+      <rect x="4" y="6" width="2" height="2" />
+      <rect x="4" y="15" width="2" height="2" />
+      <rect x="4" y="24" width="2" height="2" />
+      <rect className="brand-end" x="26" y="14.5" width="2.5" height="3" />
+    </svg>
   );
 }
 

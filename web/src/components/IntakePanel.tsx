@@ -147,8 +147,7 @@ export function IntakePanel({
         <header className="settings-header">
           <div>
             <p className="eyebrow">Receipt-first intake</p>
-            <h2 id="intake-title">Bring data in safely</h2>
-            <p>One fictional observation at a time. Every attempt gets an audit trail.</p>
+            <h2 id="intake-title">Add observation</h2>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Close intake">
             ×

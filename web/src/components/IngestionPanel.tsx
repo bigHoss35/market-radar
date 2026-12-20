@@ -40,8 +40,7 @@ export function IngestionPanel({
         <header className="settings-header">
           <div>
             <p className="eyebrow">Automated intake</p>
-            <h2 id="flow-title">Follow the data, one step at a time</h2>
-            <p>A friendly view of source progress, durable checkpoints, and storage.</p>
+            <h2 id="flow-title">Data pipeline</h2>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Close data flow">
             ×

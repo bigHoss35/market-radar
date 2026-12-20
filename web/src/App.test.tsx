@@ -6,7 +6,7 @@ import App from "./App";
 describe("human-friendly progressive disclosure", () => {
   it("gives every top-level job one clear home", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
     await screen.findByRole("heading", { name: "Market now" });
 
     const navigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
@@ -28,32 +28,34 @@ describe("human-friendly progressive disclosure", () => {
 
   it("opens a calm updating market view and reveals identity and feed context", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
 
     expect(await screen.findByRole("heading", { name: "Market now" })).toBeInTheDocument();
     expect(await screen.findByText("Fictional preview")).toBeInTheDocument();
-    expect(await screen.findByRole("slider", { name: "Replay playhead" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /XYZF/ })).toHaveAttribute(
+    expect(screen.queryByRole("slider", { name: "Replay playhead" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /XYZF/ })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
     expect(screen.queryByText("A company, a security, and a listing")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Explore this stock" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replay session" }));
+    expect(await screen.findByRole("slider", { name: "Replay playhead" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Inspect stock" }));
     expect(
-      screen.getByRole("heading", { name: "A company, a security, and a listing" })
+      screen.getByRole("heading", { name: "Company → security → listing" })
     ).toBeInTheDocument();
     expect(screen.getByText("Local fictional session; not exchange data")).toBeInTheDocument();
-    expect(screen.getByText(/not a claim that it is the complete market/i)).toBeInTheDocument();
+    expect(screen.getByText(/not canonical truth/i)).toBeInTheDocument();
   });
 
   it("starts with a plain answer and reveals one deeper layer at a time", async () => {
     render(<App />);
 
     expect(
-      screen.getByRole("heading", { name: "See what changed. Then trace why." })
+      screen.getByRole("heading", { name: "See the market. Trace the why." })
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
     await screen.findByRole("heading", { name: "Market now" });
     fireEvent.click(screen.getByRole("button", { name: /^Explain$/ }));
 
@@ -88,14 +90,14 @@ describe("human-friendly progressive disclosure", () => {
 
   it("supports friendly runtime setting review before activation", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
     await screen.findByRole("heading", { name: "Market now" });
     fireEvent.click(screen.getByRole("button", { name: /^Explain$/ }));
     await screen.findByRole("heading", { name: "What did the system know?" });
 
     fireEvent.click(screen.getByRole("button", { name: "Config" }));
     expect(
-      screen.getByRole("heading", { name: "Adjust the demo gently" })
+      screen.getByRole("heading", { name: "Config" })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(/Radio mention first/));
     fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
@@ -113,12 +115,12 @@ describe("human-friendly progressive disclosure", () => {
 
   it("guides a fictional observation through review and receipt-first storage", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
     await screen.findByRole("heading", { name: "Market now" });
     fireEvent.click(screen.getByRole("button", { name: /Data/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Add an observation/ }));
     expect(
-      screen.getByRole("heading", { name: "Bring data in safely" })
+      screen.getByRole("heading", { name: "Add observation" })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Radio or transcript/ }));
     expect(
@@ -142,7 +144,7 @@ describe("human-friendly progressive disclosure", () => {
   it("has no automatically detectable accessibility violations on first view", async () => {
     const { container } = render(<App />);
     expect(
-      screen.getByRole("heading", { name: "See what changed. Then trace why." })
+      screen.getByRole("heading", { name: "See the market. Trace the why." })
     ).toBeInTheDocument();
     const result = await axe.run(container, {
       rules: {
@@ -156,12 +158,12 @@ describe("human-friendly progressive disclosure", () => {
 
   it("explains automated CDC and storage without exposing everything at once", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
     await screen.findByRole("heading", { name: "Market now" });
     fireEvent.click(screen.getByRole("button", { name: /Data/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Check the pipeline/ }));
     expect(
-      await screen.findByRole("heading", { name: "Follow the data, one step at a time" })
+      await screen.findByRole("heading", { name: "Data pipeline" })
     ).toBeInTheDocument();
     expect(await screen.findByText("Every available change is safely stored")).toBeInTheDocument();
     expect(screen.getByText("Cursor 5 of 5")).toBeInTheDocument();
@@ -173,13 +175,13 @@ describe("human-friendly progressive disclosure", () => {
 
   it("explores company, security, listing, and ticker as separate identities", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
     await screen.findByRole("heading", { name: "Market now" });
     fireEvent.click(screen.getByRole("button", { name: /Data/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Find an entity/ }));
 
     expect(
-      await screen.findByRole("heading", { name: "Explore what each ticker refers to" })
+      await screen.findByRole("heading", { name: "Find an entity" })
     ).toBeInTheDocument();
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByText("Fictional seed universe")).toBeInTheDocument();
@@ -211,21 +213,21 @@ describe("human-friendly progressive disclosure", () => {
 
   it("introduces live observation without exposing trading or credentials", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
     await screen.findByRole("heading", { name: "Market now" });
     fireEvent.click(screen.getByRole("button", { name: "Operations" }));
     const operations = within(screen.getByRole("dialog"));
     await operations.findByRole("heading", {
-      name: "Know what is ready. See what is still unproven."
+      name: "Session readiness"
     });
     fireEvent.click(operations.getByRole("button", { name: "Market data connection" }));
 
     const dialog = within(screen.getByRole("dialog"));
     expect(
-      dialog.getByRole("heading", { name: "Connect and observe market data" })
+      dialog.getByRole("heading", { name: "Market data" })
     ).toBeInTheDocument();
     expect(dialog.getByText("Observation only")).toBeInTheDocument();
-    expect(dialog.getByText(/no broker endpoint, order route/i)).toBeInTheDocument();
+    expect(dialog.getByText(/No broker or order path/i)).toBeInTheDocument();
     expect(await dialog.findByText("Credentials are not configured")).toBeInTheDocument();
     expect(dialog.getByText("Daily collection is paused")).toBeInTheDocument();
     expect(dialog.getByText("Identity first")).toBeInTheDocument();
@@ -237,14 +239,14 @@ describe("human-friendly progressive disclosure", () => {
 
   it("reveals a calm session preflight with honest stream proof", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
     await screen.findByRole("heading", { name: "Market now" });
     fireEvent.click(screen.getByRole("button", { name: "Operations" }));
 
     const dialog = within(screen.getByRole("dialog"));
     expect(
       await dialog.findByRole("heading", {
-        name: "Know what is ready. See what is still unproven."
+        name: "Session readiness"
       })
     ).toBeInTheDocument();
     expect(dialog.getByText("Observation only · no orders")).toBeInTheDocument();
@@ -258,13 +260,13 @@ describe("human-friendly progressive disclosure", () => {
 
   it("reveals a pooled fictional model and its evaluation one layer at a time", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
     await screen.findByRole("heading", { name: "Market now" });
     fireEvent.click(screen.getByRole("button", { name: "Models" }));
 
     const dialog = within(screen.getByRole("dialog"));
     expect(
-      await dialog.findByRole("heading", { name: "See how the first model learns" })
+      await dialog.findByRole("heading", { name: "Prediction lab" })
     ).toBeInTheDocument();
     expect(dialog.getByText("Experimental fictional challenger")).toBeInTheDocument();
     expect(dialog.getByText("No orders")).toBeInTheDocument();

@@ -212,11 +212,7 @@ export function SettingsPanel({
         <header className="settings-header">
           <div>
             <p className="eyebrow">Runtime settings</p>
-            <h2 id="settings-title">Adjust the demo gently</h2>
-            <p>
-              Changes are checked first, explained second, and activated only
-              after you approve them.
-            </p>
+            <h2 id="settings-title">Config</h2>
           </div>
           <button className="icon-button" type="button" onClick={onClose}>
             <span aria-hidden="true">×</span>

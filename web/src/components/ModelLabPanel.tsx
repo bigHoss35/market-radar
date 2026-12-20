@@ -72,8 +72,7 @@ export function ModelLabPanel({
         <header className="settings-header">
           <div>
             <p className="eyebrow">Models</p>
-            <h2 id="model-lab-title">See how the first model learns</h2>
-            <p>A small, traceable baseline before any complex model earns consideration.</p>
+            <h2 id="model-lab-title">Prediction lab</h2>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Close models">
             ×

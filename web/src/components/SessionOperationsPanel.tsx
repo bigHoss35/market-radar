@@ -120,8 +120,7 @@ export function SessionOperationsPanel({
         <header className="settings-header">
           <div>
             <p className="eyebrow">Session operations</p>
-            <h2 id="operations-title">Know what is ready. See what is still unproven.</h2>
-            <p>One calm preflight for observation, recovery, storage, sealing, and training-data handoff.</p>
+            <h2 id="operations-title">Session readiness</h2>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Close session operations">×</button>
         </header>
@@ -152,7 +151,7 @@ export function SessionOperationsPanel({
               </button>
             </div>
             <p className="operations-rehearsal-note">
-              The rehearsal uses Alpaca’s fictional <strong>FAKEPACA</strong> test stream. It proves only the credential and transport path; it does not prove IEX entitlement, live-market coverage, or data quality.
+              FAKEPACA checks credentials and transport only. It does not prove IEX entitlement or live data.
             </p>
 
             <ul className="operations-checks" aria-label="Session preflight checks">

@@ -61,7 +61,7 @@ class WebContractTests(unittest.TestCase):
         )
         self.assertIn("macOS Keychain", live_panel)
         self.assertIn("setSecretKey(\"\")", live_panel)
-        self.assertIn("no broker endpoint, order route", live_panel)
+        self.assertIn("No broker or order path", live_panel)
         self.assertIn("Seal replay snapshot", live_panel)
         self.assertIn("Semantic market state remains deliberately unclassified", live_panel)
         operations_panel = (
@@ -80,10 +80,10 @@ class WebContractTests(unittest.TestCase):
         self.assertIn("Jump to live edge", dashboard)
         self.assertIn("not exchange data", dashboard)
         self.assertIn("Simulation only", dashboard)
-        self.assertIn("Review the day", dashboard)
+        self.assertIn("Open simulation", dashboard)
         self.assertIn("State transition", dashboard)
         self.assertIn("Candidate rejected", dashboard)
-        self.assertIn("broker connection", dashboard)
+        self.assertIn("no orders", dashboard)
         self.assertNotIn("Connected feed", dashboard)
 
     def test_runtime_editor_has_review_and_optimistic_concurrency(self):

@@ -115,8 +115,7 @@ export function SecurityMasterPanel({
         <header className="settings-header">
           <div>
             <p className="eyebrow">Security master</p>
-            <h2 id="universe-title">Explore what each ticker refers to</h2>
-            <p>Company, security, listing, and symbol stay separate—and every external row remains a claim.</p>
+            <h2 id="universe-title">Find an entity</h2>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Close universe">
             ×

@@ -217,8 +217,7 @@ export function LiveDataPanel({ mode, editable, onBack, onClose }: LiveDataPanel
           <div>
             <button className="panel-back" type="button" onClick={onBack}>← Operations</button>
             <p className="eyebrow">Market data connection</p>
-            <h2 id="live-data-title">Connect and observe market data</h2>
-            <p>Configure one read-only source, then watch every frame enter the receipt-first path.</p>
+            <h2 id="live-data-title">Market data</h2>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Close market data connection">
             ×
@@ -230,7 +229,7 @@ export function LiveDataPanel({ mode, editable, onBack, onClose }: LiveDataPanel
             <span aria-hidden="true">✓</span>
             <div>
               <strong>Observation only</strong>
-              <p>This connector has no broker endpoint, order route, recommendation, margin, shorting, or options capability.</p>
+              <p>No broker or order path.</p>
             </div>
           </section>
 
