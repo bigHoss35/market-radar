@@ -100,10 +100,14 @@ scripts/web.sh dev
 
 Open [Seeker](http://127.0.0.1:4173). Seeker is the product name; the
 repository, runtime and storage identifiers remain Market Radar for compatibility.
-The welcome explains the product in one line: **Trading, with context.**
+The welcome shows **Seeker** and one **Open workspace** action, without a tagline.
+**Change the cover** previews Book cover, Loose thread and Specimen; selecting
+one applies it immediately. These decorative compositions are configured in
+`web/src/config/covers.json` and work with every mood.
 **Change the mood** previews Graphite & ember, Sea glass or Plum & paper across
 the whole UI. These are versioned color/type presets in
-`web/src/config/appearance.json`; the browser stores only the selected style ID.
+`web/src/config/appearance.json`; the browser stores only the selected cover and
+mood IDs, independently.
 
 **Stocks** starts with company names, not a dashboard of numbers. Choose a
 company for its price chart, **Replay this day** for the playhead, then
@@ -119,7 +123,7 @@ action. If the Rust API is unavailable, the UI uses a labeled fictional preview.
 
 **Glossary** offers 30 searchable plain-English definitions, examples and
 selected Investor.gov references. Models reveals one topic at a time;
-Connection separates setup, scheduling and saved evidence. Glossary and
+Connection separates setup, scheduling and saved evidence. Glossary, cover and
 appearance selection are keyboard-contained native dialogs. Technical evidence,
 microsecond timestamps, source distinctions and configuration lineage remain
 available underneath; this presentation pass changes no trading permissions.

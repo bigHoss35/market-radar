@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "default": "book",
+  "styles": [
+    { "id": "book", "label": "Book cover", "description": "Bold type. A folded form." },
+    { "id": "thread", "label": "Loose thread", "description": "A single line to follow." },
+    { "id": "specimen", "label": "Specimen", "description": "A small object of curiosity." }
+  ]
+}

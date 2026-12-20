@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
-import "./splash.css";
+import { Splash, CoverPanel } from "./components/Splash";
+import { useCover } from "./cover";
 import { useWorkspaceNavigation } from "./navigation";
 import { Exploration } from "./components/Exploration";
 import { AppearancePanel } from "./components/AppearancePanel";
@@ -41,6 +42,8 @@ const levels = presentation.levels as Array<{
 
 export default function App() {
   const { appearance, setAppearance } = useAppearance();
+  const { cover, setCover } = useCover();
+  const [coverOpen, setCoverOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const { path, go } = useWorkspaceNavigation();
   const entered = path !== "";
@@ -126,6 +129,8 @@ export default function App() {
     return (
       <>
       <Splash
+        cover={cover.id}
+        onCover={() => setCoverOpen(true)}
         onAppearance={() => setAppearanceOpen(true)}
         onEnter={() => {
           document.documentElement.scrollTop = 0;
@@ -133,6 +138,7 @@ export default function App() {
           go("stocks");
         }}
       />
+      {coverOpen && <CoverPanel selected={cover.id} onSelect={setCover} onClose={() => setCoverOpen(false)} />}
       {appearanceOpen && <AppearancePanel selected={appearance.id} onSelect={setAppearance} onClose={() => setAppearanceOpen(false)} />}
       </>
     );
@@ -356,44 +362,6 @@ export default function App() {
       )}
       {glossaryOpen && <GlossaryPanel onClose={() => setGlossaryOpen(false)} />}
     </div>
-  );
-}
-
-function Splash({
-  onEnter,
-  onAppearance
-}: {
-  onEnter: () => void;
-  onAppearance: () => void;
-}) {
-  return (
-    <main id="main-content" className="splash-screen">
-      <header className="splash-header">
-        <span className="splash-wordmark">{brand.name}</span>
-      </header>
-
-      <div className="splash-home">
-        <section className="splash-copy" aria-labelledby="splash-title">
-          <h1 id="splash-title">
-            Trading, <em>with context.</em>
-          </h1>
-          <p className="splash-intro">Watch stocks, test ideas, and replay the day.</p>
-          <div className="splash-actions">
-            <button className="button splash-primary" type="button" onClick={onEnter}>
-              Open workspace <span aria-hidden="true">→</span>
-            </button>
-          </div>
-        </section>
-        <div className="splash-trace" aria-hidden="true">
-          <svg viewBox="0 0 560 72" fill="none" focusable="false">
-            <path className="splash-trace-source" d="M0 12H170C225 12 225 36 280 36M0 60H170C225 60 225 36 280 36M0 36H280" />
-            <path className="splash-trace-result" d="M280 36H560" />
-            <path className="splash-trace-tick" d="M280 28V44M420 32V40" />
-          </svg>
-        </div>
-      </div>
-      <footer className="splash-note"><span>Fictional data. No real trades.</span><button className="text-action" type="button" onClick={onAppearance}>Change the mood</button></footer>
-    </main>
   );
 }
 

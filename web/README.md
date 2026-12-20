@@ -4,11 +4,15 @@ Seeker is the public-facing name of this React/TypeScript/Vite client. Internal
 Market Radar identifiers remain unchanged. Brand copy is in
 `src/config/brand.json`; the HTML fallback title matches it.
 
-The calm welcome has one **Open workspace** action and **Change the mood** for
-three restrained visual presets in `src/config/appearance.json`. The selected
-ID alone persists under `market-radar.appearance`; blocked storage is harmless,
-and unknown IDs fall back to the configured default. Colors and body/heading
-fonts use shared CSS tokens. `src/splash.css` owns the welcome composition;
+The calm welcome shows Seeker and one **Open workspace** action, without a tagline.
+**Change the cover** offers Book cover, Loose thread and Specimen through
+`src/config/covers.json`. Each preview uses the actual decorative SVG study;
+selecting a cover applies it and closes the picker. **Change the mood** offers
+three visual presets in `src/config/appearance.json`. Only the selected IDs
+persist, independently, under `market-radar.cover` and `market-radar.appearance`;
+blocked storage is harmless, and unknown IDs fall back to configured defaults.
+Colors and body/heading fonts use shared CSS tokens. `src/components/Splash.tsx`
+and `src/splash.css` own the welcome compositions and picker;
 `src/exploration.css` owns progressive layouts.
 
 The header has **Stocks**, **Explore**, and the **Glossary** utility. Stocks
@@ -26,7 +30,7 @@ and **Add test data**. Allowlisted hash routes in `src/navigation.ts` support
 browser history and reload; unknown paths recover to welcome without actions.
 
 `DialogFrame` supports inline tool composition through its context. Only
-Glossary and appearance remain native dialogs with focus containment, Escape
+Glossary, cover and appearance remain native dialogs with focus containment, Escape
 and opener restoration. Glossary definitions live in
 `src/config/glossary.json`, with aliases, examples and reviewed references.
 "New to stocks?" offers an optional short introduction. Models uses
@@ -85,6 +89,8 @@ npm run test:e2e
 
 The browser suite includes desktop/mobile tool tours, overflow checks, keyboard
 focus restoration, glossary search/back navigation, deep replay/model/connection
-accessibility checks and reviewed visual baselines. Visual tours freeze the
+accessibility checks and reviewed visual baselines. All three covers are tested
+with each mood on desktop and mobile, including persisted choices, keyboard
+navigation and compact-window layouts. Visual tours freeze the
 fictional preview clock so stored timestamps are repeatable. Tests do not use
 credentials, start a real observer or send orders.

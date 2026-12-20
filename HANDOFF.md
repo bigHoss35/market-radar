@@ -128,12 +128,16 @@ not a claim of trademark or domain availability. Brand copy lives in
 `web/src/config/brand.json`.
 
 The owner wants a calm, curious beginner surface with serious data engineering
-underneath, not a finance terminal. The welcome still says **Trading, with
-context.** and has one **Open workspace** action. **Change the mood** offers
+underneath, not a finance terminal. The welcome shows **Seeker** and one
+**Open workspace** action, without a tagline. **Change the cover** previews
+three compositions: Book cover (default), Loose thread and Specimen. The
+config-driven choice in `web/src/config/covers.json` applies immediately and
+closes the picker. Artwork is decorative SVG, not market data. **Change the mood** offers
 three config-driven visual directions: Graphite & ember (default), Sea glass,
 and Plum & paper. Colors and body/heading type apply throughout the app. Only
-the selected style ID is persisted in localStorage; no data or credentials are
-stored there. Welcome composition lives in `web/src/splash.css`; progressive
+the selected cover and mood IDs are persisted independently in localStorage;
+no data or credentials are stored there. Unknown IDs fall back to defaults and
+blocked storage is harmless. Welcome composition lives in `web/src/splash.css`; progressive
 layout in `web/src/exploration.css`.
 
 The workspace has **Stocks** and **Explore**, with a separate Glossary utility.
@@ -155,8 +159,8 @@ focuses main content without changing the route.
 
 Glossary retains 30 config-driven plain-English definitions, search aliases,
 examples and reviewed reading links. Models uses one-topic exploration;
-Connection separates Setup, Daily schedule and Saved evidence. Only Glossary
-and appearance selection use native modal focus containment, Escape and opener
+Connection separates Setup, Daily schedule and Saved evidence. Only Glossary,
+cover and appearance selection use native modal focus containment, Escape and opener
 restoration. Desktop/mobile browser tours cover navigation, themes, keyboard
 access, contrast, overflow, nested tools and visual baselines. No recorder,
 broker, credential, model-training or v0.2 reference behavior changed.

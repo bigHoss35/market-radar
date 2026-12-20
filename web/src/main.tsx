@@ -9,7 +9,7 @@ if ("scrollRestoration" in window.history) {
   window.history.scrollRestoration = "manual";
 }
 
-document.title = `${brand.name} — ${brand.tagline}`;
+document.title = brand.name;
 
 // Keep the accessibility shortcut separate from hash-based workspace routing.
 document.querySelector(".skip-link")?.addEventListener("click", (event) => {

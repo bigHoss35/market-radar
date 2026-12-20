@@ -19,7 +19,7 @@ for (const width of [1280, 390]) {
     await page.clock.setFixedTime(new Date("2026-12-20T14:45:00Z"));
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
-    await expect(page).toHaveTitle("Seeker — Trading, with context.");
+    await expect(page).toHaveTitle("Seeker");
     await page.getByRole("button", { name: "Open workspace" }).click();
     await expect(page.getByRole("heading", { name: "Start with a company." })).toBeVisible();
     await checkAccessibility(page);
@@ -144,7 +144,7 @@ for (const [id, label] of [["ember", "Graphite & ember"], ["sea-glass", "Sea gla
 
 test("unknown links recover without selecting a company or performing an action", async ({ page }) => {
   await page.goto("/#explore/collection/start");
-  await expect(page.getByRole("heading", { name: "Trading, with context." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Seeker" })).toBeVisible();
   await page.getByRole("button", { name: "Open workspace" }).click();
   await expect(page.getByRole("heading", { name: "Start with a company." })).toBeVisible();
   await expect(page.getByRole("slider")).toHaveCount(0);
