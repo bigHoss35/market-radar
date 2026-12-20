@@ -1,4 +1,4 @@
-/* Quiet glass above the model graph. Cover palettes are scoped, not global themes. */
+/* Quiet glass above the model graph. One configured palette follows into the workspace. */
 .splash-screen { --focus: var(--veil-ink); position: relative; isolation: isolate; width: 100%; max-width: none; margin: 0; min-height: 100svh; display: grid; grid-template-rows: auto 1fr auto; padding-inline: clamp(1.5rem, 5vw, 5rem); color: var(--veil-ink); background: var(--veil-canvas); font-family: "Helvetica Neue", Arial, sans-serif; }
 .splash-header, .splash-note { width: min(100%, 86rem); margin-inline: auto; position: relative; z-index: 2; }
 .splash-header { min-height: 5.5rem; display: flex; align-items: center; }

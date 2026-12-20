@@ -1,0 +1,97 @@
+/* Quiet surface / revealed instrument. No decorative telemetry or moving glow.
+   Every palette uses the same semantic tokens; data and text are never blurred. */
+:root { color-scheme: var(--color-scheme); }
+::selection { color: var(--on-accent); background: var(--accent); }
+.app-shell { position: relative; isolation: isolate; display: flex; flex-direction: column; }
+.app-shell::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; inset: 0;
+  background: radial-gradient(ellipse 26rem 19rem at 90% 17rem, color-mix(in srgb, var(--machine-cool) 7%, transparent), transparent 75%),
+    radial-gradient(ellipse 14rem 12rem at 87% 28rem, color-mix(in srgb, var(--machine-warm) 5%, transparent), transparent 75%);
+}
+.app-shell > main { flex: 1; }
+.site-header { background: transparent; min-height: 5.5rem; border-bottom-color: color-mix(in srgb, var(--line) 65%, transparent); }
+.brand { font: 400 1.4rem var(--font-heading); letter-spacing: -.045em; gap: .6rem; }
+.brand-thread { width: 3px; height: 13px; margin-right: 0; background: var(--machine-cool); box-shadow: 0 0 13px color-mix(in srgb, var(--machine-cool) 45%, transparent); }
+.primary-nav > button { position: relative; border-bottom: 0; }
+.primary-nav > button::after { content: ""; position: absolute; left: .85rem; right: .85rem; bottom: 1.15rem; height: 1px; background: transparent; }
+.primary-nav > button.is-active::after { background: var(--accent); box-shadow: 0 0 9px color-mix(in srgb, var(--machine-cool) 50%, transparent); }
+.workspace-footer { width: min(900px, calc(100% - 3rem)); margin: auto auto 0; padding-block: 1rem 2rem; display: flex; justify-content: flex-end; }
+.workspace-footer .text-action { font-size: .6875rem; min-height: 44px; border: 0; }
+.company-intro { margin-block: 2.5rem 2rem; }
+.company-intro h1 { font-size: clamp(2.2rem, 4.5vw, 3.1rem); letter-spacing: -.045em; }
+.company-intro .eyebrow { display: none; }
+.company-picker { border-top: 0; }
+.company-picker button { position: relative; min-height: 6rem; padding-inline: .25rem; }
+.company-picker button:hover, .company-picker button:focus-visible { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 85%); }
+.company-name { font-family: var(--font-heading); font-size: clamp(1.3rem, 3vw, 1.7rem); }
+.company-name small { font-size: .625rem; letter-spacing: .08em; }
+.company-index { color: var(--muted); }
+.company-arrow { color: var(--muted); }
+.company-picker button:is(:hover, :focus-visible) .company-arrow { color: var(--accent); text-shadow: 0 0 18px color-mix(in srgb, var(--machine-cool) 60%, transparent); }
+.exploration-layer { position: relative; border-left: 0; padding-left: 2.5rem; }
+.exploration-layer::before { content: ""; position: absolute; top: 1rem; bottom: 5rem; left: 0; width: 1px; background: linear-gradient(var(--machine-cool), color-mix(in srgb, var(--machine-warm) 45%, transparent), transparent); box-shadow: -5px 0 24px 3px color-mix(in srgb, var(--machine-cool) 9%, transparent); }
+.exploration-layer h1 { font-size: clamp(2.4rem, 5vw, 3.5rem); max-width: 16ch; line-height: 1.15; }
+.layer-number { color: var(--muted); }
+.thread-action { color: var(--ink); border-color: var(--control-line); }
+.thread-action > span { color: var(--accent); }
+.thread-action:is(:hover, :focus-visible) { color: var(--accent); border-color: var(--accent); }
+.exploration-trail { font-size: .6875rem; }
+.exploration-trail button, .story-trail button, .layer-navigation button { min-height: 44px; }
+.embedded-panel .settings-header { border-bottom: 1px solid var(--line); padding-bottom: 1.5rem; margin-bottom: 1.5rem; }
+.settings-header h2 { font: 400 clamp(1.7rem, 4vw, 2.25rem)/1.2 var(--font-heading); letter-spacing: -.035em; }
+.embedded-panel .settings-header .eyebrow { margin-bottom: .7rem; }
+.embedded-panel .settings-actions .button-primary { background: transparent; border-color: var(--control-line); color: var(--ink); }
+.embedded-panel .settings-actions .button-primary:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.topic-menu button, .thread-branches button { min-height: 4.2rem; }
+.topic-menu button:hover, .thread-branches button:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--machine-cool) 5%, transparent), transparent); }
+.topic-menu button span, .thread-branches button span { color: var(--accent); }
+.topic-heading { font-size: 1.6rem; }
+.market-focus h1, .app-shell .hero h1 { font-family: var(--font-heading); }
+.market-focus .market-chart { background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(50% - 1px), color-mix(in srgb, var(--line) 65%, transparent) calc(50% - 1px), color-mix(in srgb, var(--line) 65%, transparent) 50%); }
+.market-chart .market-chart-active { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--machine-cool) 30%, transparent)); }
+.market-chart .market-chart-context { stroke: var(--muted); opacity: .35; }
+.market-chart .market-chart-playhead { stroke: var(--control-line); }
+.market-focus .market-chart-point { fill: var(--machine-warm); stroke: var(--canvas); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--machine-warm) 55%, transparent)); }
+.replay-console, .external-replay-console, .model-simple-answer, .model-factory-state, .model-factory-result, .review-card, .daily-ingestion, .stock-drilldown > section, .paper-details > section {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 2px;
+}
+.replay-console, .external-replay-console { border-top-color: var(--control-line); }
+.detail-list { font-variant-numeric: tabular-nums; }
+.detail-list code, .ontology-identity code { color: var(--ink); }
+.technical-details[open], .advanced-settings[open], .model-nested-details[open], .identity-why[open] {
+  border-left: 1px solid var(--control-line); padding-left: 1.2rem;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--machine-cool) 3%, transparent), transparent 55%);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { color: var(--ink); background-color: var(--surface); border-color: var(--control-line); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--accent); }
+input, select, textarea { min-height: 44px; }
+input[type="checkbox"], input[type="radio"] { min-height: auto; }
+.button-secondary, .replay-controls button { border-color: var(--control-line); }
+.button-primary, .replay-controls .replay-play { color: var(--on-accent); }
+.notice { border-radius: 2px; }
+.notice-error { border-left: 2px solid var(--negative); }
+.flow-pulse, .live-pulse { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 30%, transparent); }
+.live-status.state-running .live-pulse { animation: none; }
+.flow-dialog:not(.embedded-panel), .settings-dialog:not(.embedded-panel), .intake-dialog:not(.embedded-panel) { background: var(--surface); border-color: var(--control-line); box-shadow: 0 25px 90px #0005; }
+.app-dialog::backdrop { background: #081113a6; backdrop-filter: blur(6px); }
+.cover-mood-note { color: var(--muted); }
+.skip-link { background: var(--ink); color: var(--canvas); }
+.text-action, .icon-button { min-height: 44px; }
+.icon-button { min-width: 44px; }
+@media (max-width: 720px) {
+  .company-intro { margin-top: 1rem; }
+  .company-picker button { min-height: 6rem; }
+  .exploration-layer { padding-left: 1.5rem; }
+  .exploration-trail { gap: .5rem; }
+  .exploration-trail > span { font-size: .625rem; }
+  .app-shell::before { background: radial-gradient(ellipse 15rem 23rem at 105% 22rem, color-mix(in srgb, var(--machine-cool) 5%, transparent), transparent 80%); }
+  .site-header { background: var(--canvas); }
+  .brand { font-size: 1.25rem; }
+  .workspace-footer { padding-bottom: 1rem; }
+}
+@media (forced-colors: active) {
+  .app-shell::before, .exploration-layer::before { display: none; }
+  .primary-nav > button.is-active::after { background: Highlight; }
+  .company-picker button, .button, input, select, textarea { border-color: ButtonText; }
+}

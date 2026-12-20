@@ -129,21 +129,26 @@ not a claim of trademark or domain availability. Brand copy lives in
 
 The owner wants a calm, curious beginner surface with serious data engineering
 underneath, not a finance terminal. The welcome shows **Seeker** and one
-**Open workspace** action, without a tagline. **Change the cover** previews
+**Open workspace** action, without a tagline. **Change the mood** previews
 three misted-glass palettes: Smoke (default), Opal and Ultraviolet. The
 config-driven choice in `web/src/config/covers.json` applies immediately and
 closes the picker. Neon light sits beneath a quiet surface; mouse exploration
 or keyboard focus reveals a sharp window into an actual named-model excerpt.
 There is no perpetual animation, fake telemetry or live-data implication.
 **Look beneath** opens the same ontology map owned by **Explore → Companies →
-Explore the data model**. Cover palettes are scoped to the welcome.
-**Change the mood** offers
-three config-driven visual directions: Graphite & ember (default), Sea glass,
-and Plum & paper. These colors and body/heading type apply inside the workspace. Only
-the selected cover and mood IDs are persisted independently in localStorage;
-no data or credentials are stored there. Unknown IDs fall back to defaults and
-blocked storage is harmless. Welcome composition lives in `web/src/splash.css`; progressive
-layout in `web/src/exploration.css`.
+Explore the data model**. The same palette now follows throughout Stocks,
+replay, simulation, exploration, collection/connection, companies, storage,
+models, settings, trace, glossary and the ontology inspector. The former two
+appearance pickers are one shared mood picker, also in the workspace footer.
+Only an allowlisted ID is written to `market-radar.mood`; no data or credentials.
+Migration prefers a valid previous cover, then maps the legacy workspace mood.
+Old preference keys remain untouched; unknown IDs and blocked storage fall back
+safely. `web/src/config/covers.json` owns all palettes, semantic colors and fonts.
+Welcome composition lives in `web/src/splash.css`, progressive layout in
+`web/src/exploration.css`, and the shared quiet-surface/revealed-instrument
+treatment in `web/src/machinery.css`. Subtle static color, hairlines and serif
+headings connect the pages; text/data are never blurred. No perpetual workspace
+animation or invented machine activity. Units and warning meanings are unchanged.
 
 The ontology explorer is a read-only, true perspective-projected 3D view of
 477 named OWL classes/SKOS concepts and 623 links exported from 16 local source
@@ -177,8 +182,8 @@ focuses main content without changing the route.
 
 Glossary retains 30 config-driven plain-English definitions, search aliases,
 examples and reviewed reading links. Models uses one-topic exploration;
-Connection separates Setup, Daily schedule and Saved evidence. Only Glossary,
-cover and appearance selection use native modal focus containment, Escape and opener
+Connection separates Setup, Daily schedule and Saved evidence. Only Glossary
+and mood selection use native modal focus containment, Escape and opener
 restoration. Desktop/mobile browser tours cover navigation, themes, keyboard
 access, contrast, overflow, nested tools and visual baselines. No recorder,
 broker, credential, model-training or v0.2 reference behavior changed.

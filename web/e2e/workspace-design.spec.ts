@@ -63,7 +63,8 @@ test("glossary searches everyday aliases and returns without losing the place", 
   await dialog.getByRole("button", { name: "Bid", exact: true }).click();
   await expect(dialog.getByText(/highest displayed price a buyer/)).toBeVisible();
   await checkAccessibility(page);
-  await expect(dialog).toHaveScreenshot("glossary-definition-mobile.png", { animations: "disabled" });
+  // Chromium can rasterize the small × glyph a few pixels differently across workers.
+  await expect(dialog).toHaveScreenshot("glossary-definition-mobile.png", { animations: "disabled", maxDiffPixels: 20 });
   await dialog.getByRole("button", { name: "All words" }).click();
   await expect(dialog.getByRole("searchbox")).toHaveValue("buyer offers");
   await expect(dialog.getByRole("button", { name: "Bid", exact: true })).toBeFocused();
@@ -111,7 +112,7 @@ test("deeper inspection stays accessible without running external actions", asyn
   }
 });
 
-for (const [id, label] of [["ember", "Graphite & ember"], ["sea-glass", "Sea glass"], ["plum", "Plum & paper"]]) {
+for (const [id, label] of [["smoke", "Smoke"], ["opal", "Opal"], ["ultraviolet", "Ultraviolet"]]) {
   test(`appearance ${id} stays readable and survives navigation and reload`, async ({ page }) => {
     await page.clock.setFixedTime(new Date("2026-12-20T14:45:00Z"));
     await page.setViewportSize({ width: 390, height: 844 });
@@ -121,6 +122,9 @@ for (const [id, label] of [["ember", "Graphite & ember"], ["sea-glass", "Sea gla
     const dialog = page.getByRole("dialog", { name: "Change the mood" });
     await dialog.getByRole("button", { name: new RegExp(label) }).click();
     await expect(page.locator("html")).toHaveAttribute("data-appearance", id!);
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await opener.click();
     await expect(dialog.getByRole("button", { pressed: true })).toHaveCount(1);
     await checkAccessibility(page);
     await page.keyboard.press("Tab");
@@ -128,7 +132,6 @@ for (const [id, label] of [["ember", "Graphite & ember"], ["sea-glass", "Sea gla
     await page.keyboard.press("Escape");
     await expect(opener).toBeFocused();
     await checkAccessibility(page);
-    await expect(page).toHaveScreenshot(`mood-${id}-mobile.png`, { fullPage: true, animations: "disabled" });
     await page.getByRole("button", { name: "Open workspace" }).click();
     await expect(page.getByRole("heading", { name: "Start with a company." })).toBeVisible();
     await checkAccessibility(page);
@@ -136,11 +139,74 @@ for (const [id, label] of [["ember", "Graphite & ember"], ["sea-glass", "Sea gla
     await expect(page.locator("html")).toHaveAttribute("data-appearance", id!);
     await chooseCompany(page);
     await checkAccessibility(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page).toHaveScreenshot(`mood-${id}-mobile.png`, { fullPage: true, animations: "disabled" });
     await openTool(page, "Models");
     await expect(page.getByText("Fictional model", { exact: true })).toBeVisible();
     await checkAccessibility(page);
+    for (const tool of ["Companies", "Collection", "Saved data", "Add test data", "Settings"]) {
+      await openTool(page, tool);
+      await expect(page.locator(".embedded-panel")).toBeVisible();
+      if (tool === "Companies") await expect(page.getByText("Practice companies")).toBeVisible();
+      if (tool === "Collection") await expect(page.getByRole("button", { name: "Connect Alpaca" })).toBeVisible();
+      if (tool === "Saved data") await expect(page.getByText("Every available change is safely stored")).toBeVisible();
+      await checkAccessibility(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    }
   });
 }
+
+test("the surface stays minimal while deeper instruments share the same mood", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-20T14:45:00Z"));
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const mutations: string[] = [];
+  page.on("request", (request) => { if (!["GET", "HEAD"].includes(request.method())) mutations.push(request.url()); });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect(page.getByRole("img")).toHaveCount(0);
+  await expect(page.getByRole("slider")).toHaveCount(0);
+  await chooseCompany(page);
+  await page.getByRole("button", { name: "Replay this day" }).click();
+  await page.getByRole("button", { name: "Go to first observation" }).click();
+  await page.getByRole("button", { name: "Next observation" }).click();
+  await page.getByRole("button", { name: "Change the mood" }).click();
+  await page.getByRole("button", { name: /Opal Pale mist/ }).click();
+  await expect(page).toHaveURL(/#stocks\/XYZF\/replay$/);
+  await expect(page.getByRole("slider", { name: "Replay playhead" })).toHaveValue("1");
+  await page.getByRole("button", { name: "Change the mood" }).click();
+  await page.getByRole("button", { name: /Smoke Smoked glass/ }).click();
+  await expect(page.getByRole("slider", { name: "Replay playhead" })).toHaveValue("1");
+  await checkAccessibility(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page).toHaveScreenshot("instrument-replay.png", { fullPage: true, animations: "disabled" });
+  await page.getByRole("button", { name: "Read this moment" }).click();
+  await checkAccessibility(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page).toHaveScreenshot("instrument-evidence.png", { fullPage: true, animations: "disabled" });
+  await page.getByRole("button", { name: "← Replay", exact: true }).click();
+  await page.getByRole("button", { name: "← Aster Industries", exact: true }).click();
+  await page.getByRole("button", { name: "Explore a simulation" }).click();
+  await checkAccessibility(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page).toHaveScreenshot("instrument-simulation.png", { fullPage: true, animations: "disabled" });
+  await page.getByRole("button", { name: "Explore", exact: true }).click();
+  await checkAccessibility(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page).toHaveScreenshot("exploration-threshold.png", { fullPage: true, animations: "disabled" });
+  await openTool(page, "Models");
+  await page.getByRole("button", { name: "Trace a prediction", exact: true }).click();
+  await checkAccessibility(page);
+  await expect(page.locator(".embedded-panel")).toHaveScreenshot("instrument-model-lineage.png", { animations: "disabled" });
+  await openTool(page, "Trace a result");
+  for (const action of ["Show me why", "How were sources combined?", "Verify the audit trail"]) {
+    await page.getByRole("button", { name: action }).click();
+  }
+  await page.getByText("Show technical fingerprints", { exact: true }).click();
+  await checkAccessibility(page);
+  await expect(page.locator(".story-panel")).toHaveScreenshot("instrument-audit.png", { animations: "disabled" });
+  expect(mutations).toEqual([]);
+});
 
 test("unknown links recover without selecting a company or performing an action", async ({ page }) => {
   await page.goto("/#explore/collection/start");

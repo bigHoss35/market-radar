@@ -1,19 +1,37 @@
 {
-  "version": "2.0.0",
+  "version": "3.0.0",
   "default": "smoke",
   "revealRadiusPx": 175,
   "styles": [
     {
       "id": "smoke", "label": "Smoke", "description": "Smoked glass. Mint & ember.",
-      "tokens": { "veil-canvas": "#182426", "veil-ink": "#edf3ef", "veil-muted": "#b4c3be", "veil-line": "#3b4c4d", "machine-cool": "#8dffe0", "machine-warm": "#ff9169", "machine-glass": "#cae5df" }
+      "tokens": {
+        "veil-canvas": "#182426", "veil-ink": "#edf3ef", "veil-muted": "#b4c3be", "veil-line": "#3b4c4d", "machine-cool": "#8dffe0", "machine-warm": "#ff9169", "machine-glass": "#cae5df",
+        "color-scheme": "dark", "ink": "#edf3ef", "muted": "#b4c3be", "canvas": "#182426", "surface": "#1d2c2e", "surface-soft": "#253739", "line": "#3b4c4d", "control-line": "#718784",
+        "accent": "#8dffe0", "accent-hover": "#c5ffed", "accent-soft": "#233e39", "on-accent": "#182426", "focus": "#8dffe0",
+        "positive": "#99dfbe", "positive-soft": "#253c33", "negative": "#ffb3ac", "negative-soft": "#422e30", "amber": "#eec98b", "amber-pale": "#3d372c",
+        "font-body": "\"Helvetica Neue\", Arial, sans-serif", "font-heading": "Georgia, \"Times New Roman\", serif"
+      }
     },
     {
       "id": "opal", "label": "Opal", "description": "Pale mist. Apricot light.",
-      "tokens": { "veil-canvas": "#e8eeea", "veil-ink": "#253a35", "veil-muted": "#4c625b", "veil-line": "#c5d1cb", "machine-cool": "#22867a", "machine-warm": "#ed713c", "machine-glass": "#ffffff" }
+      "tokens": {
+        "veil-canvas": "#e8eeea", "veil-ink": "#253a35", "veil-muted": "#4c625b", "veil-line": "#c5d1cb", "machine-cool": "#22867a", "machine-warm": "#ed713c", "machine-glass": "#ffffff",
+        "color-scheme": "light", "ink": "#253a35", "muted": "#4c625b", "canvas": "#e8eeea", "surface": "#f3f6f3", "surface-soft": "#dde7e0", "line": "#c5d1cb", "control-line": "#73857d",
+        "accent": "#246b60", "accent-hover": "#194e46", "accent-soft": "#d5e6de", "on-accent": "#ffffff", "focus": "#246b60",
+        "positive": "#326044", "positive-soft": "#dbe9dd", "negative": "#973e3f", "negative-soft": "#f4e3df", "amber": "#75551d", "amber-pale": "#f0e6cd",
+        "font-body": "\"Helvetica Neue\", Arial, sans-serif", "font-heading": "Georgia, \"Times New Roman\", serif"
+      }
     },
     {
       "id": "ultraviolet", "label": "Ultraviolet", "description": "Violet glass. Acid light.",
-      "tokens": { "veil-canvas": "#262332", "veil-ink": "#f1edf8", "veil-muted": "#c3bbcf", "veil-line": "#51485e", "machine-cool": "#c6a4ff", "machine-warm": "#e3ff9d", "machine-glass": "#ded1ef" }
+      "tokens": {
+        "veil-canvas": "#262332", "veil-ink": "#f1edf8", "veil-muted": "#c3bbcf", "veil-line": "#51485e", "machine-cool": "#c6a4ff", "machine-warm": "#e3ff9d", "machine-glass": "#ded1ef",
+        "color-scheme": "dark", "ink": "#f1edf8", "muted": "#c3bbcf", "canvas": "#262332", "surface": "#2d293b", "surface-soft": "#383248", "line": "#51485e", "control-line": "#93839f",
+        "accent": "#c6a4ff", "accent-hover": "#e2d0ff", "accent-soft": "#443554", "on-accent": "#262332", "focus": "#e3ff9d",
+        "positive": "#a9dfbb", "positive-soft": "#2c3f37", "negative": "#ffb3b9", "negative-soft": "#49303d", "amber": "#e9d29b", "amber-pale": "#423d32",
+        "font-body": "\"Helvetica Neue\", Arial, sans-serif", "font-heading": "Georgia, \"Times New Roman\", serif"
+      }
     }
   ]
 }

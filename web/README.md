@@ -5,15 +5,19 @@ Market Radar identifiers remain unchanged. Brand copy is in
 `src/config/brand.json`; the HTML fallback title matches it.
 
 The calm welcome shows Seeker and one **Open workspace** action, without a tagline.
-**Change the cover** offers Smoke, Opal and Ultraviolet through
-`src/config/covers.json`. Scoped palettes put neon beneath a calm, misted
+**Change the mood** offers Smoke, Opal and Ultraviolet through
+`src/config/covers.json`. Shared palettes put neon beneath a calm, misted
 surface. Mouse movement (frame-bounded, no permanent loop) or keyboard focus
 reveals a sharp window; reduced motion disables pointer tracking and fades.
-Selecting a cover applies it and closes the picker. **Change the mood** offers
-three visual presets in `src/config/appearance.json`. Only the selected IDs
-persist, independently, under `market-radar.cover` and `market-radar.appearance`;
-blocked storage is harmless, and unknown IDs fall back to configured defaults.
-Workspace colors and body/heading fonts use shared CSS tokens. `src/components/Splash.tsx`
+Selecting a mood applies it throughout the app and closes the picker. The same
+picker is available in the workspace footer; it preserves route and inspection
+state. Only its allowlisted ID persists under `market-radar.mood`. Migration
+prefers a valid previous `market-radar.cover`, then maps legacy workspace moods:
+ember → smoke, sea-glass → opal, plum → ultraviolet. Old keys are left untouched.
+Blocked storage is harmless, and unknown IDs fall back to configured defaults.
+All surfaces, semantic status colors, controls and fonts use shared CSS tokens;
+`src/machinery.css` adds static, restrained illumination to revealed instruments,
+never blur to text/data or decorative live activity. `src/components/Splash.tsx`
 and `src/splash.css` own the welcome compositions and picker;
 `src/exploration.css` owns progressive layouts.
 
@@ -49,7 +53,7 @@ and **Add test data**. Allowlisted hash routes in `src/navigation.ts` support
 browser history and reload; unknown paths recover to welcome without actions.
 
 `DialogFrame` supports inline tool composition through its context. Only
-Glossary, cover and appearance remain native dialogs with focus containment, Escape
+Glossary and mood selection remain native dialogs with focus containment, Escape
 and opener restoration. Glossary definitions live in
 `src/config/glossary.json`, with aliases, examples and reviewed references.
 "New to stocks?" offers an optional short introduction. Models uses
@@ -108,8 +112,9 @@ npm run test:e2e
 
 The browser suite includes desktop/mobile tool tours, overflow checks, keyboard
 focus restoration, glossary search/back navigation, deep replay/model/connection
-accessibility checks and reviewed visual baselines. All three covers are tested
-with each mood on desktop and mobile, including persisted choices, keyboard
-navigation and compact-window layouts. Visual tours freeze the
+accessibility checks and reviewed visual baselines. All three moods are tested
+through the workspace tools, including persisted/migrated choices, keyboard
+navigation and compact-window layouts. Unit tests check complete palette token
+sets, text/status contrast and control-boundary contrast. Visual tours freeze the
 fictional preview clock so stored timestamps are repeatable. Tests do not use
 credentials, start a real observer or send orders.

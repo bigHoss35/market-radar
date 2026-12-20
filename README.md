@@ -101,13 +101,14 @@ scripts/web.sh dev
 Open [Seeker](http://127.0.0.1:4173). Seeker is the product name; the
 repository, runtime and storage identifiers remain Market Radar for compatibility.
 The welcome shows **Seeker** and one **Open workspace** action, without a tagline.
-**Change the cover** previews Smoke, Opal and Ultraviolet: quiet glass with
-restrained neon beneath it. Selecting one applies it immediately. Palettes and
-reveal radius are configured in `web/src/config/covers.json`.
-**Change the mood** previews Graphite & ember, Sea glass or Plum & paper across
-the workspace. These are versioned color/type presets in
-`web/src/config/appearance.json`; the browser stores only the selected cover and
-mood IDs, independently.
+**Change the mood** previews Smoke, Opal and Ultraviolet: quiet glass with
+restrained neon beneath it. One choice follows through the welcome, stocks,
+replay, exploration, tools and glossary. Selecting one applies it immediately.
+Palettes, semantic colors, fonts and reveal radius are configured in
+`web/src/config/covers.json`. The browser stores only the selected mood ID;
+previous cover choices migrate without losing the approved welcome palette.
+The workspace remains sparse, with sharp data and a restrained glow around
+revealed instruments. There is no decorative moving telemetry.
 
 **Look beneath** opens a rotatable 3D ontology map, also available from
 **Explore → Companies → Explore the data model**. Start with one concept,
@@ -132,8 +133,8 @@ action. If the Rust API is unavailable, the UI uses a labeled fictional preview.
 
 **Glossary** offers 30 searchable plain-English definitions, examples and
 selected Investor.gov references. Models reveals one topic at a time;
-Connection separates setup, scheduling and saved evidence. Glossary, cover and
-appearance selection are keyboard-contained native dialogs. Technical evidence,
+Connection separates setup, scheduling and saved evidence. Glossary and
+mood selection are keyboard-contained native dialogs. Technical evidence,
 microsecond timestamps, source distinctions and configuration lineage remain
 available underneath; this presentation pass changes no trading permissions.
 

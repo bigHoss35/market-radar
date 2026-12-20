@@ -1,9 +1,7 @@
 import { FormEvent, lazy, Suspense, useEffect, useState } from "react";
-import { Splash, CoverPanel } from "./components/Splash";
-import { useCover } from "./cover";
+import { Splash, MoodPanel } from "./components/Splash";
 import { useWorkspaceNavigation } from "./navigation";
 import { Exploration } from "./components/Exploration";
-import { AppearancePanel } from "./components/AppearancePanel";
 import { useAppearance } from "./appearance";
 import brand from "./config/brand.json";
 import { levelFromQuestion, loadInitialBundle, loadMoment } from "./api";
@@ -44,8 +42,6 @@ const OntologyGraph = lazy(() => import("./components/OntologyGraph").then((modu
 
 export default function App() {
   const { appearance, setAppearance } = useAppearance();
-  const { cover, setCover } = useCover();
-  const [coverOpen, setCoverOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const { path, go } = useWorkspaceNavigation();
   const entered = path !== "";
@@ -131,9 +127,8 @@ export default function App() {
     return (
       <>
       <Splash
-        cover={cover.id}
+        cover={appearance.id}
         onExplore={() => go("explore/companies/map")}
-        onCover={() => setCoverOpen(true)}
         onAppearance={() => setAppearanceOpen(true)}
         onEnter={() => {
           document.documentElement.scrollTop = 0;
@@ -141,8 +136,7 @@ export default function App() {
           go("stocks");
         }}
       />
-      {coverOpen && <CoverPanel selected={cover.id} onSelect={setCover} onClose={() => setCoverOpen(false)} />}
-      {appearanceOpen && <AppearancePanel selected={appearance.id} onSelect={setAppearance} onClose={() => setAppearanceOpen(false)} />}
+      {appearanceOpen && <MoodPanel selected={appearance.id} onSelect={setAppearance} onClose={() => setAppearanceOpen(false)} />}
       </>
     );
   }
@@ -364,7 +358,9 @@ export default function App() {
           {path === "explore/settings/open" && <SettingsPanel config={bundle.runtimeConfig} mode={bundle.mode} onClose={() => go("explore/settings")} onActivated={applyRuntimeConfig} />}
         </Exploration>
       )}
+      <footer className="workspace-footer"><button className="text-action" type="button" onClick={() => setAppearanceOpen(true)}>Change the mood</button></footer>
       {glossaryOpen && <GlossaryPanel onClose={() => setGlossaryOpen(false)} />}
+      {appearanceOpen && <MoodPanel selected={appearance.id} onSelect={setAppearance} onClose={() => setAppearanceOpen(false)} />}
     </div>
   );
 }

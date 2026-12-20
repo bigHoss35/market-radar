@@ -4,6 +4,7 @@ import App from "./App";
 import brand from "./config/brand.json";
 import "./styles.css";
 import "./exploration.css";
+import "./machinery.css";
 
 if ("scrollRestoration" in window.history) {
   window.history.scrollRestoration = "manual";

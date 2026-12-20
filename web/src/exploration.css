@@ -57,15 +57,6 @@
 .trace-workspace .hero { padding-top: 0; }
 .trace-workspace .hero h1 { margin-bottom: .75rem; }
 .trace-workspace .hero > .text-action { margin-top: .5rem; }
-.appearance-dialog { max-width: 34rem; }
-.appearance-choices { display: grid; margin: 1.5rem 0; border-top: 1px solid var(--line); }
-.appearance-choices button { display: grid; grid-template-columns: 3rem 1fr 1rem; align-items: center; gap: 1rem; width: 100%; text-align: left; background: transparent; color: var(--ink); border: 0; border-bottom: 1px solid var(--line); padding: 1.1rem .25rem; }
-.appearance-choices button:hover { background: var(--surface-soft); }
-.appearance-choices button[aria-pressed="true"] { background: var(--accent-soft); }
-.appearance-choices strong { display: block; font-size: .9375rem; font-weight: 500; }
-.appearance-choices small { display: block; font-size: .75rem; color: var(--muted); line-height: 1.5; margin-top: .25rem; }
-.appearance-swatch { display: grid; place-items: center; width: 3rem; height: 3.5rem; border-left: 2px solid; font-size: 1.25rem; }
-.appearance-selected { color: var(--accent); }
 
 @media (max-width: 720px) {
   .market-dashboard, .exploration, .trace-workspace { padding-top: 1.5rem; }

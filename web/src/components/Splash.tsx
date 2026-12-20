@@ -1,13 +1,13 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
 import brand from "../config/brand.json";
 import covers from "../config/covers.json";
-import { resolveCover } from "../cover";
+import { resolveAppearance } from "../appearance";
 import { OntologySculpture } from "./OntologySculpture";
 import { DialogFrame } from "./DialogFrame";
 import "../splash.css";
 
 function coverTokens(id: string): CSSProperties {
-  return Object.fromEntries(Object.entries(resolveCover(id).tokens).map(([key, value]) => [`--${key}`, value]));
+  return Object.fromEntries(Object.entries(resolveAppearance(id).tokens).map(([key, value]) => [`--${key}`, value]));
 }
 
 function HiddenMachine({ onExplore }: { onExplore: () => void }) {
@@ -55,11 +55,10 @@ function HiddenMachine({ onExplore }: { onExplore: () => void }) {
   );
 }
 
-export function Splash({ cover, onEnter, onAppearance, onCover, onExplore }: {
+export function Splash({ cover, onEnter, onAppearance, onExplore }: {
   cover: string;
   onEnter: () => void;
   onAppearance: () => void;
-  onCover: () => void;
   onExplore: () => void;
 }) {
   return (
@@ -75,7 +74,6 @@ export function Splash({ cover, onEnter, onAppearance, onCover, onExplore }: {
       <footer className="splash-note">
         <span>Fictional data. No real trades.</span>
         <div className="splash-customize">
-          <button className="text-action" type="button" onClick={onCover}>Change the cover</button>
           <button className="text-action" type="button" onClick={onAppearance}>Change the mood</button>
         </div>
       </footer>
@@ -83,7 +81,7 @@ export function Splash({ cover, onEnter, onAppearance, onCover, onExplore }: {
   );
 }
 
-export function CoverPanel({ selected, onSelect, onClose }: {
+export function MoodPanel({ selected, onSelect, onClose }: {
   selected: string;
   onSelect: (id: string) => void;
   onClose: () => void;
@@ -91,10 +89,10 @@ export function CoverPanel({ selected, onSelect, onClose }: {
   return (
     <DialogFrame className="flow-dialog cover-dialog" labelledBy="cover-title" onClose={onClose}>
       <header className="settings-header">
-        <h2 id="cover-title">Choose a cover</h2>
-        <button className="icon-button" type="button" aria-label="Close cover choices" onClick={onClose}>×</button>
+        <h2 id="cover-title">Change the mood</h2>
+        <button className="icon-button" type="button" aria-label="Close mood choices" onClick={onClose}>×</button>
       </header>
-      <div className="cover-choices" role="group" aria-label="Splash designs">
+      <div className="cover-choices" role="group" aria-label="Visual styles">
         {covers.styles.map((style) => (
           <button type="button" key={style.id} aria-pressed={selected === style.id} onClick={() => { onSelect(style.id); onClose(); }}>
             <span className="cover-thumbnail" data-cover={style.id} style={coverTokens(style.id)} aria-hidden="true"><span>{brand.name}</span><OntologySculpture /></span>
@@ -103,7 +101,7 @@ export function CoverPanel({ selected, onSelect, onClose }: {
           </button>
         ))}
       </div>
-      <p className="cover-mood-note">Workspace colors stay as you chose them.</p>
+      <p className="cover-mood-note">One mood, throughout Seeker.</p>
     </DialogFrame>
   );
 }

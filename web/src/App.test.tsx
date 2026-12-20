@@ -300,16 +300,15 @@ describe("human-friendly progressive disclosure", () => {
   it("persists appearance without changing the data or route", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Change the mood" }));
-    fireEvent.click(screen.getByRole("button", { name: /Plum & paper/ }));
-    expect(document.documentElement.dataset.appearance).toBe("plum");
-    expect(window.localStorage.getItem("market-radar.appearance")).toBe("plum");
+    fireEvent.click(screen.getByRole("button", { name: /Ultraviolet/ }));
+    expect(document.documentElement.dataset.appearance).toBe("ultraviolet");
+    expect(window.localStorage.getItem("market-radar.mood")).toBe("ultraviolet");
     expect(document.documentElement.style.getPropertyValue("--font-heading")).toContain("Georgia");
     expect(window.location.hash).toBe("");
-    fireEvent.click(screen.getByRole("button", { name: "Keep this mood" }));
     fireEvent.click(screen.getByRole("button", { name: /^Open/ }));
     expect(await screen.findByRole("heading", { name: "Start with a company." })).toBeInTheDocument();
-    expect(document.documentElement.dataset.appearance).toBe("plum");
-    expect(resolveAppearance("obsolete").id).toBe("ember");
+    expect(document.documentElement.dataset.appearance).toBe("ultraviolet");
+    expect(resolveAppearance("obsolete").id).toBe("smoke");
   });
 
   it("allowlists navigation without interpreting unknown routes as actions", () => {

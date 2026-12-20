@@ -1,26 +1,32 @@
-/* Graphite & ember: one palette for the workspace and its inspection tools. */
+/* Smoke is the no-script fallback. Runtime palettes live in config/covers.json. */
 :root {
   color: var(--ink);
   background: var(--canvas);
   font-family: var(--font-body, "Helvetica Neue", Arial, sans-serif);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --ink: #293c41;
-  --muted: #596669;
-  --canvas: #f6f4ef;
-  --line: #dedfd8;
-  --surface: #ffffff;
-  --surface-soft: #ebece5;
-  --accent: #ae422f;
-  --accent-hover: #903827;
-  --accent-soft: #f3e4dc;
-  --focus: #ae422f;
-  --positive: #3b6957;
-  --positive-soft: #e9f0ec;
-  --negative: #97564d;
-  --negative-soft: #f7eeec;
-  --amber: #806334;
-  --amber-pale: #f5f0e5;
+  --ink: #edf3ef;
+  --muted: #b4c3be;
+  --canvas: #182426;
+  --line: #3b4c4d;
+  --control-line: #718784;
+  --surface: #1d2c2e;
+  --surface-soft: #253739;
+  --accent: #8dffe0;
+  --accent-hover: #c5ffed;
+  --accent-soft: #233e39;
+  --on-accent: #182426;
+  --focus: #8dffe0;
+  --positive: #99dfbe;
+  --positive-soft: #253c33;
+  --negative: #ffb3ac;
+  --negative-soft: #422e30;
+  --amber: #eec98b;
+  --amber-pale: #3d372c;
+  --machine-cool: #8dffe0;
+  --machine-warm: #ff9169;
+  --color-scheme: dark;
+  --font-heading: Georgia, "Times New Roman", serif;
   --shadow: none;
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
 }
@@ -49,7 +55,7 @@ select { cursor: pointer; }
   border-radius: 3px;
   padding: 0.75rem 1rem;
   background: var(--ink);
-  color: white;
+  color: var(--on-accent);
 }
 
 .skip-link:focus { transform: translateY(0); }
@@ -241,7 +247,7 @@ main { width: min(1120px, calc(100% - 2rem)); margin-inline: auto; }
 .timeline-dot {
   width: 1.15rem;
   height: 1.15rem;
-  border: 3px solid white;
+  border: 3px solid var(--canvas);
   border-radius: 50%;
   background: var(--line);
   box-shadow: none;
@@ -279,7 +285,7 @@ main { width: min(1120px, calc(100% - 2rem)); margin-inline: auto; }
 
 .button:disabled { cursor: not-allowed; opacity: 0.48; }
 
-.button-primary { color: white; }
+.button-primary { color: var(--on-accent); }
 
 .button-primary:not(:disabled):hover { background: var(--accent); }
 
@@ -313,7 +319,7 @@ main { width: min(1120px, calc(100% - 2rem)); margin-inline: auto; }
 
 .story-nav button span { display: grid; place-items: center; }
 
-.story-nav button.is-active { background: white; color: var(--ink); }
+.story-nav button.is-active { background: var(--surface); color: var(--ink); }
 
 .story-nav button.is-active span { border-color: var(--accent); background: transparent; color: var(--accent); }
 
@@ -498,7 +504,7 @@ code { font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.82rem; }
   place-items: center;
   border-radius: 3px;
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
   font-size: 1.35rem;
   font-weight: 500;
 }
@@ -533,7 +539,7 @@ textarea {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 3px;
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   padding: 0.75rem 0.9rem;
 }
@@ -595,7 +601,7 @@ textarea {
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 3px;
-  background: white;
+  background: var(--surface);
   box-shadow: none;
   padding: clamp(1.25rem, 4vw, 2rem);
 }
@@ -606,7 +612,7 @@ textarea {
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 3px;
-  background: white;
+  background: var(--surface);
   box-shadow: none;
   padding: clamp(1.25rem, 4vw, 2rem);
 }
@@ -1015,7 +1021,7 @@ select {
 
 .tier-list { display: grid; gap: 0.55rem; }
 
-.tier-card { border: 1px solid var(--line); border-radius: 3px; background: white; }
+.tier-card { border: 1px solid var(--line); border-radius: 3px; background: var(--surface); }
 
 .tier-card summary {
   display: grid;
@@ -1088,7 +1094,7 @@ select {
   height: 2.25rem;
   place-items: center;
   border-radius: 3px;
-  color: white;
+  color: var(--on-accent);
   background: var(--accent);
   font-weight: 500;
 }
@@ -1117,7 +1123,7 @@ select {
   background: var(--surface-soft);
 }
 
-.model-lab-summary > div { padding: 0.85rem 0.9rem; background: white; }
+.model-lab-summary > div { padding: 0.85rem 0.9rem; background: var(--surface); }
 
 .model-lab-summary span, .model-lab-summary strong { display: block; }
 
@@ -1145,7 +1151,7 @@ select {
 
 .model-disclosures { display: grid; gap: 0.55rem; }
 
-.model-disclosures > details { border: 1px solid var(--line); border-radius: 3px; background: white; }
+.model-disclosures > details { border: 1px solid var(--line); border-radius: 3px; background: var(--surface); }
 
 .model-disclosures summary {
   display: grid;
@@ -1285,7 +1291,7 @@ select {
   flex: 0 0 auto;
   place-items: center;
   border-radius: 3px;
-  color: white;
+  color: var(--on-accent);
   background: var(--accent);
   font-weight: 500;
 }
@@ -1344,7 +1350,7 @@ select {
   flex: 0 0 auto;
   place-items: center;
   border-radius: 3px;
-  color: var(--surface);
+  color: var(--on-accent);
   background: var(--accent);
   font-weight: 500;
 }
@@ -1532,7 +1538,7 @@ select {
   overflow: auto;
 }
 
-.universe-entry { border: 1px solid var(--line); border-radius: 3px; background: white; }
+.universe-entry { border: 1px solid var(--line); border-radius: 3px; background: var(--surface); }
 
 .universe-entry summary {
   display: grid;
@@ -1870,7 +1876,7 @@ select {
   border-radius: 3px;
   padding: 0.75rem 0.9rem;
   color: var(--ink);
-  background: white;
+  background: var(--surface);
 }
 
 .live-setup small { color: var(--muted); }
@@ -1928,7 +1934,7 @@ select {
   font-weight: 500;
 }
 
-.daily-ingestion-steps li.is-complete > span { color: white; background: var(--accent); }
+.daily-ingestion-steps li.is-complete > span { color: var(--on-accent); background: var(--accent); }
 
 .daily-ingestion-steps strong,
 .daily-ingestion-steps small { display: block; }
@@ -1976,7 +1982,7 @@ select {
   overflow: auto;
 }
 
-.live-observation { border: 1px solid var(--line); border-radius: 3px; background: white; }
+.live-observation { border: 1px solid var(--line); border-radius: 3px; background: var(--surface); }
 
 .live-observation summary {
   display: grid;
@@ -2041,7 +2047,7 @@ select {
   font-weight: 500;
 }
 
-.workspace-switch button[aria-pressed="true"] { color: white; background: var(--ink); }
+.workspace-switch button[aria-pressed="true"] { color: var(--on-accent); background: var(--ink); }
 
 .market-dashboard { min-height: calc(100vh - 10rem); }
 
@@ -2074,7 +2080,7 @@ select {
   padding: 5rem 2rem;
   color: var(--muted);
   text-align: center;
-  background: white;
+  background: var(--surface);
 }
 
 .watch-strip { grid-template-columns: repeat(4, 1fr); margin-bottom: 0.75rem; }
@@ -2225,7 +2231,7 @@ select {
   border: 1px solid var(--line);
   border-radius: 3px;
   padding: 0.5rem 0.75rem;
-  background: white;
+  background: var(--surface);
   font-size: 0.75rem;
   font-weight: 500;
 }
@@ -2264,7 +2270,7 @@ select {
   border: 1px solid var(--line);
   border-radius: 3px;
   padding: 0.5rem 0.75rem;
-  background: white;
+  background: var(--surface);
   color: var(--ink);
   font-weight: 500;
 }
@@ -2412,7 +2418,7 @@ select {
   overflow: hidden;
 }
 
-.paper-summary > div { padding: 0.9rem 1rem; background: white; }
+.paper-summary > div { padding: 0.9rem 1rem; background: var(--surface); }
 
 .paper-summary span, .paper-summary strong { display: block; }
 
@@ -2435,7 +2441,7 @@ select {
   padding-top: 1rem;
 }
 
-.paper-details > section { border-radius: 3px; padding: 1.1rem; background: white; }
+.paper-details > section { border-radius: 3px; padding: 1.1rem; background: var(--surface); }
 
 .paper-details h3 { margin: 0 0 0.8rem; color: var(--ink); font-size: 1rem; }
 
@@ -2801,7 +2807,7 @@ a:focus-visible,
 
 .replay-controls button { border-color: var(--line); color: var(--ink); }
 
-.replay-controls .replay-play { color: var(--surface); background: var(--accent); border-color: var(--accent); }
+.replay-controls .replay-play { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 
 .replay-slider { accent-color: var(--accent); }
 
