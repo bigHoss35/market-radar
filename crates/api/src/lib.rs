@@ -1,5 +1,6 @@
 //! End-to-end v2 vertical-slice orchestration and read-only HTTP routing.
 
+mod daily_ingestion;
 mod intraday;
 mod market_recorder;
 
@@ -44,6 +45,7 @@ use market_radar_simulation::{
     simulate_parallel,
 };
 
+use crate::daily_ingestion::DailyIngestionCoordinator;
 use crate::intraday::{
     IntradayPoint, SemanticStatePolicy, StrategyLabConfig, fingerprints_with_market_tape,
     project_intraday_points, run_strategy_lab_configured,
@@ -908,6 +910,7 @@ pub struct ApiState {
     manifest_json: String,
     ml_lab_report_json: String,
     ml_data_factory: MlDataFactory,
+    daily_ingestion: DailyIngestionCoordinator,
     archive: LocalArchive,
     config_registry: ConfigRegistry,
     projection_cache: Arc<RwLock<ProjectionCache>>,
@@ -1587,6 +1590,11 @@ impl ApiState {
             }
         };
         let security_master_ingestion = SecurityMasterIngestion::new(archive.clone());
+        let daily_ingestion = DailyIngestionCoordinator::load(
+            repo_root,
+            archive.clone(),
+            &security_master_runtime.snapshots,
+        )?;
         let cdc = CdcSupervisor::new(
             cdc_config,
             archive.clone(),
@@ -1625,6 +1633,7 @@ impl ApiState {
             archive.clone(),
             live_market.clone(),
             local_credential_vault.clone(),
+            daily_ingestion.clone(),
         )?;
         Ok(Self {
             events,
@@ -1632,6 +1641,7 @@ impl ApiState {
             manifest_json: fs::read_to_string(archive.find_unique("day-manifest.json")?)?,
             ml_lab_report_json,
             ml_data_factory,
+            daily_ingestion,
             archive,
             config_registry,
             projection_cache: Arc::new(RwLock::new(ProjectionCache::default())),
@@ -1679,8 +1689,87 @@ impl ApiState {
     pub fn start_automated_ingestion(&self) -> Result<(), DomainError> {
         if self.config_edits_enabled {
             self.cdc.start()?;
-            self.market_recorder.start()?;
             self.start_alpaca_asset_scheduler();
+            self.market_recorder.start()?;
+            self.start_daily_materialization_scheduler()?;
+        }
+        Ok(())
+    }
+
+    fn start_daily_materialization_scheduler(&self) -> Result<(), DomainError> {
+        if !self.daily_ingestion.start_scheduler() {
+            return Ok(());
+        }
+        let coordinator = self.daily_ingestion.clone();
+        let factory = self.ml_data_factory.clone();
+        let security_master = Arc::clone(&self.security_master);
+        let identity_policy = self.identity_resolution_policy.clone();
+        if let Err(error) = std::thread::Builder::new()
+            .name("market-radar-daily-materializer".to_owned())
+            .spawn(move || {
+                loop {
+                    let pending = coordinator.pending_session();
+                    let mut retry_delay = None;
+                    match pending {
+                        Ok(Some(session)) if session.replay_fingerprint.is_none() => {
+                            if let Err(error) = coordinator.record_materialization(
+                                &session,
+                                None,
+                                0,
+                                0,
+                                "no-observations",
+                            ) {
+                                coordinator.record_materialization_failure(&error.0);
+                                retry_delay = Some(coordinator.retry_seconds());
+                            }
+                        }
+                        Ok(Some(session)) => {
+                            let snapshots = security_master
+                                .read()
+                                .map(|runtime| runtime.snapshots.clone())
+                                .map_err(|_| {
+                                    DomainError(
+                                        "security-master runtime lock is poisoned".to_owned(),
+                                    )
+                                });
+                            let result = snapshots.and_then(|snapshots| {
+                                factory.materialize(&snapshots, &identity_policy)
+                            });
+                            match result {
+                                Ok(result) => {
+                                    if let Err(error) = coordinator.record_materialization(
+                                        &session,
+                                        Some(&result.materialization_id),
+                                        result.inspection.counts.feature_rows,
+                                        result.inspection.counts.matured_labels,
+                                        "materialized",
+                                    ) {
+                                        coordinator.record_materialization_failure(&error.0);
+                                        retry_delay = Some(coordinator.retry_seconds());
+                                    }
+                                }
+                                Err(error) => {
+                                    coordinator.record_materialization_failure(&error.0);
+                                    retry_delay = Some(coordinator.retry_seconds());
+                                }
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(error) => {
+                            coordinator.record_materialization_failure(&error.0);
+                            retry_delay = Some(coordinator.retry_seconds());
+                        }
+                    }
+                    std::thread::sleep(Duration::from_secs(
+                        retry_delay.unwrap_or_else(|| u64::from(coordinator.poll_seconds())),
+                    ));
+                }
+            })
+        {
+            self.daily_ingestion.reset_scheduler();
+            return Err(DomainError(format!(
+                "daily materialization scheduler could not start: {error}"
+            )));
         }
         Ok(())
     }
@@ -1698,6 +1787,7 @@ impl ApiState {
         let vault = self.local_credential_vault.clone();
         let ingestion = self.security_master_ingestion.clone();
         let runtime = Arc::clone(&self.security_master);
+        let daily_ingestion = self.daily_ingestion.clone();
         std::thread::spawn(move || {
             loop {
                 let configured = vault.is_configured().unwrap_or(false);
@@ -1726,6 +1816,7 @@ impl ApiState {
                             &bytes,
                             received_at_utc.clone(),
                         )?;
+                        daily_ingestion.observe_identity_snapshot(&outcome.snapshot)?;
                         Ok((outcome.snapshot, received_at_utc))
                     });
                 let succeeded = result.is_ok();
@@ -1739,6 +1830,7 @@ impl ApiState {
                         }
                         Err(error) => {
                             state.alpaca_refresh_state = "retry-scheduled";
+                            daily_ingestion.record_identity_refresh_failure(&error.0);
                             state.last_alpaca_error = Some(error.0);
                         }
                     }
@@ -1790,6 +1882,9 @@ impl ApiState {
         }
         if path == "/v1/live-market/recorder" {
             return self.route_market_recorder(method, body);
+        }
+        if path == "/v1/daily-ingestion" {
+            return self.route_daily_ingestion(method);
         }
         if path == "/v1/live-market/credentials" {
             return self.route_live_market_credentials(method, body);
@@ -1994,6 +2089,12 @@ impl ApiState {
             Ok(value) => value,
             Err(error) => return HttpResponse::error(422, &error.0),
         };
+        if let Err(error) = self
+            .daily_ingestion
+            .observe_identity_snapshot(&outcome.snapshot)
+        {
+            return HttpResponse::error(500, &error.0);
+        }
         match self.security_master.write() {
             Ok(mut runtime) => {
                 runtime.push_external(outcome.snapshot);
@@ -2133,6 +2234,26 @@ impl ApiState {
             .health_json(configured, self.config_edits_enabled)
         {
             Ok(response) => HttpResponse::json(200, &response),
+            Err(error) => HttpResponse::error(500, &error.0),
+        }
+    }
+
+    fn route_daily_ingestion(&self, method: &str) -> HttpResponse {
+        if method != "GET" {
+            return HttpResponse::error(405, "GET is required for daily ingestion health");
+        }
+        if !self.config_edits_enabled {
+            return HttpResponse::error(
+                403,
+                "daily ingestion health is available only on the private local service",
+            );
+        }
+        let symbols = match self.market_recorder.symbols() {
+            Ok(value) => value,
+            Err(error) => return HttpResponse::error(500, &error.0),
+        };
+        match self.daily_ingestion.health_json(&symbols, true) {
+            Ok(body) => HttpResponse::json(200, &body),
             Err(error) => HttpResponse::error(500, &error.0),
         }
     }

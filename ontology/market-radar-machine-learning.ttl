@@ -14,8 +14,8 @@
     dcterms:title "Market Radar machine-learning research ontology"@en ;
     dcterms:description "Point-in-time feature and label products, chronological evaluation, bounded autotuning, model scope, cards, predictions, and promotion isolation. Model output is no recommendation and has no action authority."@en ;
     dcterms:issued "2026-12-19"^^xsd:date ;
-    owl:versionInfo "0.2.0-conceptual" ;
-    owl:versionIRI <https://example.org/market-radar/machine-learning/0.2.0> ;
+    owl:versionInfo "0.3.0-conceptual" ;
+    owl:versionIRI <https://example.org/market-radar/machine-learning/0.3.0> ;
     owl:imports
         <https://example.org/market-radar/core>,
         <https://example.org/market-radar/data-products>,
@@ -217,6 +217,64 @@ ml:automaticModelTrainingPermitted a owl:DatatypeProperty, owl:FunctionalPropert
     rdfs:domain ml:ExternalTrainingDataMaterialization ;
     rdfs:range xsd:boolean ;
     rdfs:label "automatic model training permitted"@en .
+
+#################################################################
+# Identity-first daily ingestion coordination
+#################################################################
+
+ml:DailyIngestionCoordinator a owl:Class ;
+    rdfs:subClassOf mr:ComputationActivity, mr:FingerprintedArtifact ;
+    rdfs:label "identity-first daily ingestion coordinator"@en ;
+    skos:definition "A fail-closed activity that admits observation only after committed identity evidence, seals a session, and then materializes a private data product without starting model training."@en .
+
+ml:IdentityReadinessAssessment a owl:Class ;
+    rdfs:subClassOf mr:EvaluationReport, mr:FingerprintedArtifact ;
+    rdfs:label "identity readiness assessment"@en .
+
+ml:usedIdentityReadinessAssessment a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:DailyIngestionCoordinator ;
+    rdfs:range ml:IdentityReadinessAssessment ;
+    rdfs:label "used identity readiness assessment"@en .
+
+ml:identitySnapshotEvidence a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:IdentityReadinessAssessment ;
+    rdfs:range mr:ArchivedArtifact ;
+    rdfs:label "identity snapshot evidence"@en .
+
+ml:coordinatedMaterialization a owl:ObjectProperty ;
+    rdfs:domain ml:DailyIngestionCoordinator ;
+    rdfs:range ml:ExternalTrainingDataMaterialization ;
+    rdfs:label "coordinated materialization"@en .
+
+ml:identityReadyAt a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:IdentityReadinessAssessment ;
+    rdfs:range xsd:dateTimeStamp ;
+    rdfs:label "identity ready at"@en .
+
+ml:identityMissingSymbolCount a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:IdentityReadinessAssessment ;
+    rdfs:range xsd:nonNegativeInteger ;
+    rdfs:label "identity missing symbol count"@en .
+
+ml:identityBeforeObservationRequired a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:DailyIngestionCoordinator ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "identity before observation required"@en .
+
+ml:automaticSessionSealingRequired a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:DailyIngestionCoordinator ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "automatic session sealing required"@en .
+
+ml:automaticMaterializationAfterSeal a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:DailyIngestionCoordinator ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "automatic materialization after seal"@en .
+
+ml:coordinatorAutomaticModelTrainingPermitted a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain ml:DailyIngestionCoordinator ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "coordinator automatic model training permitted"@en .
 
 #################################################################
 # Model scope and security-specific gates

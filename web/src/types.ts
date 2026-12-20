@@ -549,6 +549,27 @@ export interface MarketSessionWindow {
   early_close: boolean;
 }
 
+export interface IdentityReadiness {
+  state:
+    | "ready"
+    | "waiting-for-identity"
+    | "stale-identity"
+    | "missing-symbol-identity"
+    | "future-identity-snapshot"
+    | "disabled";
+  ready: boolean;
+  reason: string;
+  provider_id: "alpaca-paper-assets";
+  snapshot_id: string | null;
+  snapshot_received_at_utc: string | null;
+  receipt_id: string | null;
+  raw_artifact_id: string | null;
+  missing_symbols: string[];
+  age_seconds: number | null;
+  maximum_age_hours: number;
+  last_refresh_error: string | null;
+}
+
 export interface MarketSessionRecorderHealth {
   schema_version: "market-session-recorder-v1";
   enabled: boolean;
@@ -559,6 +580,7 @@ export interface MarketSessionRecorderHealth {
     | "disabled"
     | "closed-day"
     | "waiting-for-open"
+    | "waiting-for-identity"
     | "starting"
     | "recording"
     | "observer-in-use"
@@ -587,7 +609,49 @@ export interface MarketSessionRecorderHealth {
   last_summary_at_utc: string | null;
   last_replay_fingerprint: string | null;
   last_error: string | null;
+  identity_readiness: IdentityReadiness;
   orders_permitted: false;
+}
+
+export interface DailyIngestionCoordinatorHealth {
+  schema_version: "daily-ingestion-coordinator-v1";
+  enabled: boolean;
+  editable: boolean;
+  scheduler_running: boolean;
+  state:
+    | IdentityReadiness["state"]
+    | "ready-for-session"
+    | "materializing"
+    | "materialization-retry";
+  evaluated_at_utc: string;
+  timestamp_resolution: "microsecond";
+  configuration_fingerprint: string;
+  identity: IdentityReadiness;
+  session: {
+    last_session_date: string | null;
+    last_summary_fingerprint: string | null;
+    last_replay_fingerprint: string | null;
+    materialization_state:
+      | "waiting-for-session"
+      | "awaiting-materialization"
+      | "materialized"
+      | "no-observations"
+      | "retry-scheduled";
+    last_materialization_id: string | null;
+    last_materialized_at_utc: string | null;
+    feature_rows: number;
+    matured_labels: number;
+    last_error: string | null;
+  };
+  controls: {
+    identity_before_observation: true;
+    automatic_sealing: true;
+    automatic_materialization: true;
+    automatic_model_training_permitted: false;
+    prediction_to_action_permitted: false;
+    broker_routing_permitted: false;
+    orders_permitted: false;
+  };
 }
 
 export interface ExternalReplayPublication {

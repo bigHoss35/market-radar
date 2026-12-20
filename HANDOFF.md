@@ -90,6 +90,18 @@ pause/resume control and progressive schedule/audit details. Domain and server
 timestamps now normalize to fixed-width microsecond UTC while raw provider
 timestamp text is preserved. No order path was added.
 
+Daily coordination is now explicit and restart-safe. The strict
+`config/v2-daily-ingestion.conf` policy blocks automatic observation until the
+durable Alpaca paper asset history contains a fresh, complete identity snapshot
+for every watchlist symbol. The recorder checkpoints the exact snapshot ID and
+microsecond receipt time for the session. Only after the end-of-day replay and
+summary are sealed does the coordinator invoke the external ML data factory.
+The handoff, materialization result, counts, immutable audit, and bounded retry
+state survive restarts. The private `/v1/daily-ingestion` health projection and
+the **Live data** UI expose the three stages without exposing secrets. Automatic
+model training, prediction-to-action conversion, broker routing, and orders
+remain absent.
+
 The private local stack is also packaged as a macOS user LaunchAgent. A release
 Rust binary serves the built React UI and API on the single loopback origin
 `127.0.0.1:4173`, starts after login, and is restarted by launchd after an
@@ -127,10 +139,11 @@ button; it cannot start model training or route an order.
 
 Preserve version 0.2 as a working reference and continue version 2 side by side.
 The initial ontology, guided interface, full fictional market session, semantic
-intraday state projection and local strategy lab are now implemented. Keep the
-next work focused on exercising entitlement-aware recovery with the owner's
-account, prospective recovery testing, receipt-first calendar refresh,
-authenticated GitOps config promotion, an
+intraday state projection, local strategy lab, identity-first daily recording,
+and post-seal training-data materialization are now implemented. Keep the next
+work focused on prospective operation across enough real paper-market sessions,
+exercising entitlement-aware recovery with the owner's account, receipt-first
+calendar refresh, authenticated GitOps config promotion, an
 S3-compatible `ObjectStore` adapter, remaining
 manifest/event/projection store interfaces, real-data point-in-time dataset
 evaluation over sufficiently deep materializations, drift monitoring and model

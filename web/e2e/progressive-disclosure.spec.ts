@@ -172,6 +172,11 @@ test("keeps live observation read-only and credentials progressively disclosed",
   ).toBeVisible();
   await expect(dialog.getByText("Observation only")).toBeVisible();
   await expect(dialog.getByText(/no broker endpoint, order route/i)).toBeVisible();
+  await expect(dialog.getByText("Automatic daily workflow")).toBeVisible();
+  await expect(dialog.getByText("Identity first", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Record and seal", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Build training data", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("See lineage and safeguards")).toBeVisible();
   await expect(dialog.getByText("Credentials are not configured")).toBeVisible();
   await expect(dialog.getByLabel("Alpaca secret key")).toHaveAttribute("type", "password");
 });

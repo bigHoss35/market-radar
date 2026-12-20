@@ -51,6 +51,14 @@ not start training, promote a model, recommend an action, or route an order.
 The Prediction Lab exposes readiness and exclusions behind its fifth drill-down
 and provides the only launch step needed by the owner.
 
+The private daily ingestion coordinator automates only the governed handoff
+into this factory. Before recording, it requires a fresh Alpaca paper asset
+snapshot that covers the full watchlist and stores the exact identity snapshot
+lineage with the session. After the session replay and summary are sealed, it
+materializes the point-in-time products and records an immutable result audit.
+Checkpointed handoff and bounded retries survive service restarts. This does
+not train a model, promote a challenger, create an action, or place an order.
+
 ## Model scope
 
 The initial scope is pooled: one model can learn shared behavior while security

@@ -192,6 +192,10 @@ describe("human-friendly progressive disclosure", () => {
     expect(dialog.getByText("Observation only")).toBeInTheDocument();
     expect(dialog.getByText(/no broker endpoint, order route/i)).toBeInTheDocument();
     expect(await dialog.findByText("Credentials are not configured")).toBeInTheDocument();
+    expect(dialog.getByText("Daily collection is paused")).toBeInTheDocument();
+    expect(dialog.getByText("Identity first")).toBeInTheDocument();
+    expect(dialog.getByText("Record and seal")).toBeInTheDocument();
+    expect(dialog.getByText("Build training data")).toBeInTheDocument();
     expect(dialog.getByLabelText("Alpaca API key ID")).toHaveValue("");
     expect(dialog.getByLabelText("Alpaca secret key")).toHaveAttribute("type", "password");
   });

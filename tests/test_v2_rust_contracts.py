@@ -111,6 +111,31 @@ class RustWorkspaceContractTests(unittest.TestCase):
         self.assertIn("observation_subject_rewritten", connectors)
         self.assertIn("resolve_symbol_across_snapshots", connectors)
 
+    def test_daily_ingestion_is_identity_first_and_cannot_execute(self):
+        config = (ROOT / "config" / "v2-daily-ingestion.conf").read_text(
+            encoding="utf-8"
+        )
+        for boundary in (
+            "identity_provider=alpaca-paper-assets",
+            "require_identity_before_recording=true",
+            "require_all_symbols=true",
+            "automatic_materialization_after_seal=true",
+            "automatic_model_training_permitted=false",
+            "prediction_to_action_permitted=false",
+            "broker_routing_permitted=false",
+            "orders_permitted=false",
+        ):
+            self.assertIn(boundary, config)
+        coordinator = (
+            ROOT / "crates" / "api" / "src" / "daily_ingestion.rs"
+        ).read_text(encoding="utf-8")
+        recorder = (
+            ROOT / "crates" / "api" / "src" / "market_recorder.rs"
+        ).read_text(encoding="utf-8")
+        self.assertIn("identity_readiness", coordinator)
+        self.assertIn("identity_snapshot_id", recorder)
+        self.assertIn("notify_session_completion", recorder)
+
     def test_fusion_policy_is_field_specific_and_auditable(self):
         policy = (ROOT / "config" / "v2-fusion-policy.conf").read_text(encoding="utf-8")
         self.assertIn("field.issuer_status=FilingObservation>BroadcastObservation", policy)

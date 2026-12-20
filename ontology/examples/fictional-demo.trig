@@ -2442,4 +2442,35 @@ ex:machine-learning {
         ml:automaticModelTrainingPermitted false ;
         mr:fingerprint "sha256:7575757575757575757575757575757575757575757575757575757575757575" ;
         mr:isFictional true .
+
+    # Fictional governance analogue for the identity-first daily workflow. It
+    # contains no provider data and cannot train a model or route an action.
+    ex:FictionalIdentitySnapshotArtifact
+        a mr:ArchivedArtifact ;
+        mr:storageUri "https://archives.example.invalid/identity/fictional-snapshot.mrsecurity"^^xsd:anyURI ;
+        mr:mediaType "application/vnd.market-radar.security-master-v2" ;
+        mr:byteLength 3072 ;
+        mr:fingerprint "sha256:7777777777777777777777777777777777777777777777777777777777777777" ;
+        mr:isFictional true .
+
+    ex:FictionalIdentityReadinessAssessment
+        a ml:IdentityReadinessAssessment ;
+        ml:identitySnapshotEvidence ex:FictionalIdentitySnapshotArtifact ;
+        ml:identityReadyAt "2026-12-16T14:20:00Z"^^xsd:dateTimeStamp ;
+        ml:identityMissingSymbolCount "0"^^xsd:nonNegativeInteger ;
+        mr:fingerprint "sha256:7878787878787878787878787878787878787878787878787878787878787878" ;
+        mr:isFictional true .
+
+    ex:FictionalDailyIngestionCoordinator
+        a ml:DailyIngestionCoordinator ;
+        ml:usedIdentityReadinessAssessment ex:FictionalIdentityReadinessAssessment ;
+        ml:coordinatedMaterialization ex:FictionalExternalMaterialization ;
+        ml:identityBeforeObservationRequired true ;
+        ml:automaticSessionSealingRequired true ;
+        ml:automaticMaterializationAfterSeal true ;
+        ml:coordinatorAutomaticModelTrainingPermitted false ;
+        prov:used ex:FictionalIdentitySnapshotArtifact, ex:FictionalSealedReplayArtifact ;
+        prov:generated ex:FictionalExternalMaterialization ;
+        mr:fingerprint "sha256:7979797979797979797979797979797979797979797979797979797979797979" ;
+        mr:isFictional true .
 }

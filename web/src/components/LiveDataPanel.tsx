@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import {
   forgetAlpacaMarketCredentials,
+  loadDailyIngestionCoordinator,
   loadExternalMarketReplay,
   loadLiveMarket,
   loadMarketSessionRecorder,
@@ -12,6 +13,7 @@ import {
 } from "../api";
 import { compactFingerprint, formatUtcTime } from "../format";
 import type {
+  DailyIngestionCoordinatorHealth,
   DemoBundle,
   ExternalMarketReplay,
   LiveMarketHealth,
@@ -30,6 +32,7 @@ type Feed = "iex" | "sip" | "delayed_sip" | "test";
 export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
   const [health, setHealth] = useState<LiveMarketHealth | null>(null);
   const [recorder, setRecorder] = useState<MarketSessionRecorderHealth | null>(null);
+  const [coordinator, setCoordinator] = useState<DailyIngestionCoordinatorHealth | null>(null);
   const [keyId, setKeyId] = useState("");
   const [secretKey, setSecretKey] = useState("");
   const [feed, setFeed] = useState<Feed>("iex");
@@ -46,13 +49,15 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
     let controller = new AbortController();
     async function refresh() {
       try {
-        const [next, nextRecorder] = await Promise.all([
+        const [next, nextRecorder, nextCoordinator] = await Promise.all([
           loadLiveMarket(mode, controller.signal),
-          loadMarketSessionRecorder(mode, controller.signal)
+          loadMarketSessionRecorder(mode, controller.signal),
+          loadDailyIngestionCoordinator(mode, controller.signal)
         ]);
         if (active) {
           setHealth(next);
           setRecorder(nextRecorder);
+          setCoordinator(nextCoordinator);
           setError("");
         }
       } catch (caught) {
@@ -246,6 +251,52 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
                   </button>
                 )}
               </section>
+
+              {coordinator && recorder && (
+                <section className="live-setup daily-ingestion" aria-labelledby="daily-ingestion-title">
+                  <div className="section-heading-row">
+                    <div>
+                      <p className="step-label">Automatic daily workflow</p>
+                      <h3 id="daily-ingestion-title">{coordinatorLabel(coordinator)}</h3>
+                    </div>
+                    <span>{coordinator.enabled ? "Guarded" : "Paused"}</span>
+                  </div>
+                  <p>{coordinatorCopy(coordinator)}</p>
+                  <ol className="daily-ingestion-steps">
+                    <li className={coordinator.identity.ready ? "is-complete" : "is-waiting"}>
+                      <span>1</span>
+                      <div><strong>Identity first</strong><small>{identityStepCopy(coordinator)}</small></div>
+                    </li>
+                    <li className={recorder.state === "session-complete" ? "is-complete" : "is-waiting"}>
+                      <span>2</span>
+                      <div><strong>Record and seal</strong><small>{recorderStepCopy(recorder)}</small></div>
+                    </li>
+                    <li className={coordinator.session.materialization_state === "materialized" ? "is-complete" : "is-waiting"}>
+                      <span>3</span>
+                      <div><strong>Build training data</strong><small>{materializationStepCopy(coordinator)}</small></div>
+                    </li>
+                  </ol>
+                  {(coordinator.identity.last_refresh_error || coordinator.session.last_error) && (
+                    <p className="notice notice-error" role="alert">
+                      {coordinator.session.last_error ?? coordinator.identity.last_refresh_error}
+                    </p>
+                  )}
+                  <details className="technical-details flow-details">
+                    <summary>See lineage and safeguards</summary>
+                    <dl className="detail-list">
+                      <div><dt>Identity snapshot</dt><dd><code>{coordinator.identity.snapshot_id ? compactFingerprint(coordinator.identity.snapshot_id) : "Waiting"}</code></dd></div>
+                      <div><dt>Snapshot received</dt><dd>{coordinator.identity.snapshot_received_at_utc ? formatUtcTime(coordinator.identity.snapshot_received_at_utc) : "Not received"}</dd></div>
+                      <div><dt>Missing symbols</dt><dd>{coordinator.identity.missing_symbols.join(", ") || "None"}</dd></div>
+                      <div><dt>Last session</dt><dd>{coordinator.session.last_session_date ?? "Not sealed yet"}</dd></div>
+                      <div><dt>Data product</dt><dd><code>{coordinator.session.last_materialization_id ? compactFingerprint(coordinator.session.last_materialization_id) : "Not built yet"}</code></dd></div>
+                      <div><dt>Feature rows</dt><dd>{coordinator.session.feature_rows.toLocaleString()}</dd></div>
+                      <div><dt>Mature labels</dt><dd>{coordinator.session.matured_labels.toLocaleString()}</dd></div>
+                      <div><dt>Coordinator policy</dt><dd><code>{compactFingerprint(coordinator.configuration_fingerprint)}</code></dd></div>
+                    </dl>
+                    <p className="plain-note">A committed, fresh identity snapshot must cover every watchlist symbol before the observer can start. Session replay is sealed before private feature and label partitions are built. Training, promotion, broker routing, and orders remain unavailable.</p>
+                  </details>
+                </section>
+              )}
 
               {recorder && (
                 <section className="live-setup session-recorder" aria-labelledby="session-recorder-title">
@@ -629,6 +680,7 @@ function recorderLabel(recorder: MarketSessionRecorderHealth): string {
     disabled: "Automatic recording is paused",
     "closed-day": "The market is closed today",
     "waiting-for-open": "Waiting for the opening bell",
+    "waiting-for-identity": "Waiting for identity evidence",
     starting: "Starting the session recorder",
     recording: "Recording this market session",
     "observer-in-use": "A manual observation is active",
@@ -640,6 +692,51 @@ function recorderLabel(recorder: MarketSessionRecorderHealth): string {
     degraded: "Recorder needs review"
   };
   return labels[recorder.state];
+}
+
+function coordinatorLabel(coordinator: DailyIngestionCoordinatorHealth): string {
+  if (!coordinator.enabled) return "Daily collection is paused";
+  if (!coordinator.identity.ready) return "Identity must be ready before observation";
+  if (coordinator.state === "materializing") return "Building the sealed data product";
+  if (coordinator.state === "materialization-retry") return "Data product needs review";
+  return "Ready for the next market session";
+}
+
+function coordinatorCopy(coordinator: DailyIngestionCoordinatorHealth): string {
+  if (!coordinator.identity.ready) return coordinator.identity.reason;
+  if (coordinator.session.materialization_state === "materialized") {
+    return "The latest sealed session has been converted into separate, compressed feature and mature-label partitions.";
+  }
+  return "The service will record only after identity is committed, then seal and materialize the session automatically.";
+}
+
+function identityStepCopy(coordinator: DailyIngestionCoordinatorHealth): string {
+  if (coordinator.identity.ready) {
+    return `Fresh snapshot covers the watchlist · ${coordinator.identity.maximum_age_hours} hour maximum age`;
+  }
+  if (coordinator.identity.missing_symbols.length > 0) {
+    return `Waiting for ${coordinator.identity.missing_symbols.join(", ")}`;
+  }
+  return coordinator.identity.reason;
+}
+
+function recorderStepCopy(recorder: MarketSessionRecorderHealth): string {
+  if (recorder.state === "recording") return "Receipt-first observation is active";
+  if (recorder.state === "session-complete") return "Replay and session audit are sealed";
+  if (recorder.state === "waiting-for-identity") return "Blocked safely until identity is ready";
+  if (recorder.next_window) return `Next: ${formatSessionTime(recorder.next_window.opens_at_utc)}`;
+  return recorderLabel(recorder);
+}
+
+function materializationStepCopy(coordinator: DailyIngestionCoordinatorHealth): string {
+  const state = coordinator.session.materialization_state;
+  if (state === "materialized") {
+    return `${coordinator.session.feature_rows.toLocaleString()} features · ${coordinator.session.matured_labels.toLocaleString()} mature labels`;
+  }
+  if (state === "awaiting-materialization") return "Sealed replay is queued";
+  if (state === "retry-scheduled") return "A bounded retry is scheduled";
+  if (state === "no-observations") return "The last session had no accepted observations";
+  return "Waiting for the first sealed session";
 }
 
 function recorderCopy(recorder: MarketSessionRecorderHealth): string {

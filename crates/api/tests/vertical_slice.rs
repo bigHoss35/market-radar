@@ -640,6 +640,7 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
         403
     );
     assert_eq!(public.route("GET", "/v1/ml-data-factory").status, 403);
+    assert_eq!(public.route("GET", "/v1/daily-ingestion").status, 403);
     assert_eq!(
         public
             .route_with_body("POST", "/v1/ml-data-factory/materialize", "")
@@ -748,6 +749,24 @@ fn security_master_starts_fictional_then_loads_durable_provider_claims() {
     assert!(factory_status.body.contains("\"replay_packs\":1"));
     assert!(factory_status.body.contains("\"incomplete_points\":1"));
     assert!(factory_status.body.contains("\"orders_permitted\":false"));
+    let daily_ingestion = reloaded.route("GET", "/v1/daily-ingestion");
+    assert_eq!(daily_ingestion.status, 200, "{}", daily_ingestion.body);
+    assert!(
+        daily_ingestion
+            .body
+            .contains("\"schema_version\":\"daily-ingestion-coordinator-v1\"")
+    );
+    assert!(
+        daily_ingestion
+            .body
+            .contains("\"identity_before_observation\":true")
+    );
+    assert!(
+        daily_ingestion
+            .body
+            .contains("\"automatic_model_training_permitted\":false")
+    );
+    assert!(daily_ingestion.body.contains("\"orders_permitted\":false"));
     let materialization = reloaded.route_with_body("POST", "/v1/ml-data-factory/materialize", "");
     assert_eq!(materialization.status, 201, "{}", materialization.body);
     assert!(

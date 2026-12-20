@@ -27,7 +27,8 @@ trade. The current operational model contains paper execution only.
 - `market-radar-machine-learning.ttl` — point-in-time feature/label rows,
   chronological splits, pooled and gated model scopes, bounded walk-forward
   autotuning, sealed external replay materialization, separately partitioned
-  matured labels, model cards, and prediction-to-action isolation.
+  matured labels, identity-first daily coordination, model cards, and
+  prediction-to-action isolation.
 - `market-radar-paper-simulation.ttl` — broker-isolated fake-cash accounts,
   automatic strategy proposals, risk decisions, modeled fills, portfolios, and
   end-of-day evaluations.
@@ -119,6 +120,11 @@ ontology release.
 25. Autotuning explores only a bounded reviewed search space, cannot inspect the
     sealed holdout, and can register only an experimental challenger. It cannot
     promote a model or turn a prediction into an action.
+26. Automatic daily observation requires a fresh identity snapshot covering the
+    full watchlist. The session preserves that exact snapshot lineage, and
+    training-data materialization begins only after replay and audit sealing.
+    Coordination cannot start model training, action conversion, broker
+    routing, or orders.
 
 ## Why OWL and SHACL are separate
 

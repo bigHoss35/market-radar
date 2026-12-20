@@ -15,6 +15,10 @@ use market_radar_domain::{
 };
 use market_radar_secrets::MacOsKeychainVault;
 
+use crate::daily_ingestion::{
+    DailyIngestionCoordinator, IdentityReadinessReport, SessionCompletion,
+};
+
 const ACTIVE_CONFIG_INDEX: &str = "runtime/live-market/recorder/active.mrindex";
 const ACTIVE_SESSION_INDEX: &str = "runtime/live-market/recorder/active-session.mrindex";
 
@@ -33,6 +37,8 @@ struct RecorderHealth {
     last_summary_fingerprint: Option<String>,
     last_summary_at_utc: Option<Timestamp>,
     last_replay_fingerprint: Option<String>,
+    identity_snapshot_id: Option<String>,
+    identity_snapshot_received_at_utc: Option<Timestamp>,
 }
 
 impl Default for RecorderHealth {
@@ -51,6 +57,8 @@ impl Default for RecorderHealth {
             last_summary_fingerprint: None,
             last_summary_at_utc: None,
             last_replay_fingerprint: None,
+            identity_snapshot_id: None,
+            identity_snapshot_received_at_utc: None,
         }
     }
 }
@@ -63,6 +71,7 @@ pub struct MarketSessionRecorder {
     config: Arc<RwLock<MarketSessionRecorderConfig>>,
     health: Arc<Mutex<RecorderHealth>>,
     started: Arc<AtomicBool>,
+    daily_ingestion: DailyIngestionCoordinator,
 }
 
 impl MarketSessionRecorder {
@@ -71,14 +80,22 @@ impl MarketSessionRecorder {
         archive: LocalArchive,
         live_market: LiveMarketSupervisor,
         vault: MacOsKeychainVault,
+        daily_ingestion: DailyIngestionCoordinator,
     ) -> Result<Self, DomainError> {
         let baseline = fs::read_to_string(repo_root.join("config/v2-market-recorder.conf"))?;
         let baseline = MarketSessionRecorderConfig::parse(&baseline)?;
         let config = load_active_config(&archive)?.unwrap_or(baseline);
         persist_config(&archive, &config)?;
-        let owned_session_date = load_active_session(&archive, &config)?;
+        let active_session = load_active_session(&archive, &config)?;
         let health = RecorderHealth {
-            owned_session_date,
+            owned_session_date: active_session
+                .as_ref()
+                .map(|checkpoint| checkpoint.session_date.clone()),
+            identity_snapshot_id: active_session
+                .as_ref()
+                .and_then(|checkpoint| checkpoint.identity_snapshot_id.clone()),
+            identity_snapshot_received_at_utc: active_session
+                .and_then(|checkpoint| checkpoint.identity_snapshot_received_at_utc),
             ..RecorderHealth::default()
         };
         Ok(Self {
@@ -88,6 +105,7 @@ impl MarketSessionRecorder {
             config: Arc::new(RwLock::new(config)),
             health: Arc::new(Mutex::new(health)),
             started: Arc::new(AtomicBool::new(false)),
+            daily_ingestion,
         })
     }
 
@@ -108,6 +126,15 @@ impl MarketSessionRecorder {
                 DomainError(format!("market session recorder could not start: {error}"))
             })?;
         Ok(())
+    }
+
+    pub fn symbols(&self) -> Result<Vec<String>, DomainError> {
+        Ok(self
+            .config
+            .read()
+            .map_err(|_| DomainError("market recorder config lock is poisoned".to_owned()))?
+            .symbols
+            .clone())
     }
 
     pub fn update_config(&self, text: &str) -> Result<(), DomainError> {
@@ -158,6 +185,13 @@ impl MarketSessionRecorder {
             .map(|symbol| format!("\"{}\"", json_escape(symbol)))
             .collect::<Vec<_>>()
             .join(",");
+        let evaluated_at = health
+            .evaluated_at_utc
+            .clone()
+            .unwrap_or(Timestamp::now_utc()?);
+        let identity = self
+            .daily_ingestion
+            .identity_readiness(&config.symbols, &evaluated_at)?;
         Ok(format!(
             concat!(
                 "{{\"schema_version\":\"market-session-recorder-v1\",",
@@ -172,6 +206,7 @@ impl MarketSessionRecorder {
                 "\"owned_session_date\":{},\"last_action_at_utc\":{},",
                 "\"last_summary_fingerprint\":{},\"last_summary_at_utc\":{},",
                 "\"last_replay_fingerprint\":{},\"last_error\":{},",
+                "\"identity_readiness\":{},",
                 "\"orders_permitted\":false}}\n"
             ),
             config.enabled,
@@ -196,6 +231,7 @@ impl MarketSessionRecorder {
             optional_timestamp(health.last_summary_at_utc.as_ref()),
             optional_string(health.last_replay_fingerprint.as_deref()),
             optional_string(health.last_error.as_deref()),
+            self.daily_ingestion.identity_json(&identity),
         ))
     }
 
@@ -345,10 +381,22 @@ impl MarketSessionRecorder {
             health.attempted_session_date = Some(window.session_date.clone());
             health.ticks_since_attempt = 0;
         }
+        let identity = self
+            .daily_ingestion
+            .identity_readiness(&config.symbols, now)?;
+        if !identity.ready {
+            let mut health = self
+                .health
+                .lock()
+                .map_err(|_| DomainError("market recorder health lock is poisoned".to_owned()))?;
+            health.state = "waiting-for-identity";
+            health.last_error = Some(identity.reason);
+            return Ok(());
+        }
         let credentials = self.vault.load().map_err(|_| {
             DomainError("Alpaca credentials are unavailable in macOS Keychain".to_owned())
         })?;
-        persist_active_session(&self.archive, config, window)?;
+        persist_active_session(&self.archive, config, window, Some(&identity))?;
         if let Err(error) = self
             .live_market
             .start(config.live_market_config()?, credentials)
@@ -362,6 +410,8 @@ impl MarketSessionRecorder {
             .map_err(|_| DomainError("market recorder health lock is poisoned".to_owned()))?;
         health.state = "starting";
         health.owned_session_date = Some(window.session_date.clone());
+        health.identity_snapshot_id = identity.snapshot_id;
+        health.identity_snapshot_received_at_utc = identity.snapshot_received_at_utc;
         health.last_action_at_utc = Some(now.clone());
         health.last_error = None;
         Ok(())
@@ -425,13 +475,25 @@ impl MarketSessionRecorder {
             Err(error) => return Err(error),
         };
         let summary_at = Timestamp::now_utc()?;
+        let (identity_snapshot_id, identity_snapshot_received_at_utc) = {
+            let health = self
+                .health
+                .lock()
+                .map_err(|_| DomainError("market recorder health lock is poisoned".to_owned()))?;
+            (
+                health.identity_snapshot_id.clone(),
+                health.identity_snapshot_received_at_utc.clone(),
+            )
+        };
         let summary = format!(
             concat!(
                 "{{\"schema_version\":\"market-session-summary-v1\",",
                 "\"session_date\":\"{}\",\"generated_at_utc\":\"{}\",",
                 "\"timestamp_resolution\":\"microsecond\",\"status\":\"{}\",",
                 "\"configuration_fingerprint\":\"{}\",",
-                "\"session_window\":{},\"quality\":{},\"observer_health\":{},",
+                "\"session_window\":{},\"identity_snapshot_id\":{},",
+                "\"identity_snapshot_received_at_utc\":{},",
+                "\"quality\":{},\"observer_health\":{},",
                 "\"external_replay\":{},\"orders_permitted\":false}}\n"
             ),
             window.session_date,
@@ -439,6 +501,8 @@ impl MarketSessionRecorder {
             completion_status,
             config.fingerprint,
             window.to_json(),
+            optional_string(identity_snapshot_id.as_deref()),
+            optional_timestamp(identity_snapshot_received_at_utc.as_ref()),
             quality.trim(),
             observer_health.trim(),
             replay_json,
@@ -455,6 +519,14 @@ impl MarketSessionRecorder {
             Path::new("audits/market-sessions/latest.mrindex"),
             format!("{}\n", path.to_string_lossy()).as_bytes(),
         )?;
+        self.daily_ingestion
+            .notify_session_completion(SessionCompletion {
+                session_date: window.session_date.clone(),
+                summary_fingerprint: summary_fingerprint.clone(),
+                replay_fingerprint: replay_fingerprint.clone(),
+                identity_snapshot_id: identity_snapshot_id.clone(),
+                identity_snapshot_received_at_utc: identity_snapshot_received_at_utc.clone(),
+            })?;
         clear_active_session(&self.archive)?;
         let mut health = self
             .health
@@ -467,6 +539,8 @@ impl MarketSessionRecorder {
         health.last_summary_fingerprint = Some(summary_fingerprint);
         health.last_summary_at_utc = Some(summary_at);
         health.last_replay_fingerprint = replay_fingerprint;
+        health.identity_snapshot_id = None;
+        health.identity_snapshot_received_at_utc = None;
         health.last_error = None;
         Ok(())
     }
@@ -526,15 +600,24 @@ fn persist_active_session(
     archive: &LocalArchive,
     config: &MarketSessionRecorderConfig,
     window: &MarketSessionWindow,
+    identity: Option<&IdentityReadinessReport>,
 ) -> Result<(), DomainError> {
     archive.replace_index(
         Path::new(ACTIVE_SESSION_INDEX),
         format!(
             concat!(
-                "MARKET-RADAR-ACTIVE-SESSION/1\n",
-                "session_date={}\nconfiguration_fingerprint={}\n"
+                "MARKET-RADAR-ACTIVE-SESSION/2\n",
+                "session_date={}\nconfiguration_fingerprint={}\n",
+                "identity_snapshot_id={}\nidentity_snapshot_received_at_utc={}\n"
             ),
-            window.session_date, config.fingerprint
+            window.session_date,
+            config.fingerprint,
+            identity
+                .and_then(|report| report.snapshot_id.as_deref())
+                .unwrap_or("none"),
+            identity
+                .and_then(|report| report.snapshot_received_at_utc.as_ref())
+                .map_or("none", Timestamp::as_str),
         )
         .as_bytes(),
     )
@@ -547,7 +630,7 @@ fn clear_active_session(archive: &LocalArchive) -> Result<(), DomainError> {
 fn load_active_session(
     archive: &LocalArchive,
     config: &MarketSessionRecorderConfig,
-) -> Result<Option<String>, DomainError> {
+) -> Result<Option<ActiveSessionCheckpoint>, DomainError> {
     let Some(bytes) = archive.get_object(Path::new(ACTIVE_SESSION_INDEX))? else {
         return Ok(None);
     };
@@ -557,7 +640,11 @@ fn load_active_session(
         return Ok(None);
     }
     let mut lines = text.lines();
-    if lines.next() != Some("MARKET-RADAR-ACTIVE-SESSION/1") {
+    let version = lines.next();
+    if !matches!(
+        version,
+        Some("MARKET-RADAR-ACTIVE-SESSION/1" | "MARKET-RADAR-ACTIVE-SESSION/2")
+    ) {
         return Err(DomainError(
             "market recorder session checkpoint header is invalid".to_owned(),
         ));
@@ -574,6 +661,32 @@ fn load_active_session(
         .ok_or_else(|| {
             DomainError("market recorder session checkpoint fingerprint is missing".to_owned())
         })?;
+    let (identity_snapshot_id, identity_snapshot_received_at_utc) = if version
+        == Some("MARKET-RADAR-ACTIVE-SESSION/2")
+    {
+        let snapshot_id = lines
+            .next()
+            .and_then(|line| line.strip_prefix("identity_snapshot_id="))
+            .ok_or_else(|| {
+                DomainError("market recorder identity snapshot checkpoint is missing".to_owned())
+            })?;
+        let received_at = lines
+            .next()
+            .and_then(|line| line.strip_prefix("identity_snapshot_received_at_utc="))
+            .ok_or_else(|| {
+                DomainError("market recorder identity receipt checkpoint is missing".to_owned())
+            })?;
+        (
+            (snapshot_id != "none").then(|| snapshot_id.to_owned()),
+            if received_at == "none" {
+                None
+            } else {
+                Some(Timestamp::parse(received_at)?)
+            },
+        )
+    } else {
+        (None, None)
+    };
     if lines.next().is_some()
         || fingerprint != config.fingerprint
         || config.window_for_date(session_date)?.is_none()
@@ -582,7 +695,18 @@ fn load_active_session(
             "market recorder session checkpoint does not match the active policy".to_owned(),
         ));
     }
-    Ok(Some(session_date.to_owned()))
+    Ok(Some(ActiveSessionCheckpoint {
+        session_date: session_date.to_owned(),
+        identity_snapshot_id,
+        identity_snapshot_received_at_utc,
+    }))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ActiveSessionCheckpoint {
+    session_date: String,
+    identity_snapshot_id: Option<String>,
+    identity_snapshot_received_at_utc: Option<Timestamp>,
 }
 
 fn next_window(
@@ -642,10 +766,12 @@ mod tests {
         .unwrap();
         let window = config.window_for_date("2026-12-18").unwrap().unwrap();
         assert!(load_active_session(&archive, &config).unwrap().is_none());
-        persist_active_session(&archive, &config, &window).unwrap();
+        persist_active_session(&archive, &config, &window, None).unwrap();
         assert_eq!(
-            load_active_session(&archive, &config).unwrap().as_deref(),
-            Some("2026-12-18")
+            load_active_session(&archive, &config)
+                .unwrap()
+                .map(|checkpoint| checkpoint.session_date),
+            Some("2026-12-18".to_owned())
         );
         clear_active_session(&archive).unwrap();
         assert!(load_active_session(&archive, &config).unwrap().is_none());

@@ -115,5 +115,10 @@ Official references:
    feature and later-maturing label partitions separately. The next ML step is
    prospective evaluation across enough real sessions, including corporate
    actions, costs, liquidity, delays, and no-trade baselines—not order routing.
+   **Daily coordination implemented:** automatic collection requires a fresh,
+   complete asset-identity snapshot for the entire watchlist, checkpoints that
+   exact snapshot into the session, seals replay and audit evidence first, and
+   only then materializes training data. Durable handoff and bounded retry state
+   survive restarts; no model training or action path is triggered.
 8. Enable paper automation only after explicit prospective rules, holdout evaluation, and review. Compare results to no-trade and benchmark baselines.
 9. Social signal: monitor authorized sources, cashtag bursts versus baseline, unique posters, verified issuer posts, repeated promotion, suspicious duplication. Treat rumors as unverified claims; never trade solely because a post trended.

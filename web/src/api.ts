@@ -8,6 +8,7 @@ import type {
   ConfigAuditEntry,
   ConfigKind,
   ConfigValidationResponse,
+  DailyIngestionCoordinatorHealth,
   DemoBundle,
   DisclosureLevel,
   ExternalMarketReplay,
@@ -634,8 +635,66 @@ function previewMarketSessionRecorder(): MarketSessionRecorderHealth {
     last_summary_at_utc: null,
     last_replay_fingerprint: null,
     last_error: null,
+    identity_readiness: previewIdentityReadiness(),
     orders_permitted: false
   };
+}
+
+function previewIdentityReadiness(): DailyIngestionCoordinatorHealth["identity"] {
+  return {
+    state: "waiting-for-identity",
+    ready: false,
+    reason: "The browser preview has no private committed Alpaca identity snapshot.",
+    provider_id: "alpaca-paper-assets",
+    snapshot_id: null,
+    snapshot_received_at_utc: null,
+    receipt_id: null,
+    raw_artifact_id: null,
+    missing_symbols: ["SPY", "AAPL", "MSFT"],
+    age_seconds: null,
+    maximum_age_hours: 24,
+    last_refresh_error: null
+  };
+}
+
+export async function loadDailyIngestionCoordinator(
+  mode: DemoBundle["mode"],
+  signal?: AbortSignal
+): Promise<DailyIngestionCoordinatorHealth> {
+  if (forceDemo || mode === "snapshot") {
+    return {
+      schema_version: "daily-ingestion-coordinator-v1",
+      enabled: false,
+      editable: false,
+      scheduler_running: false,
+      state: "waiting-for-identity",
+      evaluated_at_utc: new Date().toISOString(),
+      timestamp_resolution: "microsecond",
+      configuration_fingerprint: "sha256:preview",
+      identity: previewIdentityReadiness(),
+      session: {
+        last_session_date: null,
+        last_summary_fingerprint: null,
+        last_replay_fingerprint: null,
+        materialization_state: "waiting-for-session",
+        last_materialization_id: null,
+        last_materialized_at_utc: null,
+        feature_rows: 0,
+        matured_labels: 0,
+        last_error: null
+      },
+      controls: {
+        identity_before_observation: true,
+        automatic_sealing: true,
+        automatic_materialization: true,
+        automatic_model_training_permitted: false,
+        prediction_to_action_permitted: false,
+        broker_routing_permitted: false,
+        orders_permitted: false
+      }
+    };
+  }
+  return fetchJson<DailyIngestionCoordinatorHealth>("/v1/daily-ingestion", { signal });
 }
 
 export async function refreshSecurityMaster(

@@ -1,0 +1,22 @@
+PREFIX ml: <https://example.org/market-radar/machine-learning#>
+PREFIX mr: <https://example.org/market-radar/core#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+
+SELECT ?coordinator ?identityAssessment ?identitySnapshot ?readyAt
+       ?missingSymbols ?materialization ?configFingerprint
+WHERE {
+  ?coordinator a ml:DailyIngestionCoordinator ;
+      ml:usedIdentityReadinessAssessment ?identityAssessment ;
+      ml:coordinatedMaterialization ?materialization ;
+      ml:identityBeforeObservationRequired true ;
+      ml:automaticSessionSealingRequired true ;
+      ml:automaticMaterializationAfterSeal true ;
+      ml:coordinatorAutomaticModelTrainingPermitted false ;
+      mr:fingerprint ?configFingerprint .
+  ?identityAssessment ml:identitySnapshotEvidence ?identitySnapshot ;
+      ml:identityReadyAt ?readyAt ;
+      ml:identityMissingSymbolCount ?missingSymbols .
+  ?materialization a ml:ExternalTrainingDataMaterialization ;
+      ml:automaticModelTrainingPermitted false .
+}
+ORDER BY ?readyAt

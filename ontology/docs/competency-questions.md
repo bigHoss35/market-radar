@@ -255,6 +255,12 @@ prediction, profit estimate, or recommendation.
   those labels stored separately, and which rows remain pending?
 - **CQ-ML-015:** Which symbols were excluded because identity was unresolved,
   ambiguous, or not yet known at the observation's knowledge-time cutoff?
+- **CQ-ML-016:** Which committed identity snapshot covered every configured
+  symbol before a market observer was allowed to start?
+- **CQ-ML-017:** Which session summary, sealed replay, and identity snapshot
+  triggered each automatic private materialization?
+- **CQ-ML-018:** Did the daily coordinator preserve false values for automatic
+  model training, prediction-to-action, broker routing, and orders?
 
 ## Truth-surface projections and data products
 
@@ -452,6 +458,7 @@ questions against `ontology/examples/fictional-demo.trig`:
 | `prediction-lineage.rq` | CQ-ML-004 through CQ-ML-009 |
 | `ml-model-governance.rq` | CQ-ML-010 through CQ-ML-012 |
 | `external-training-data-governance.rq` | CQ-ML-013 through CQ-ML-015 |
+| `daily-ingestion-coordination.rq` | CQ-ML-016 through CQ-ML-018 |
 | `simulation-reproducibility.rq` | CQ-TIME-001, CQ-TIME-005, CQ-ST-008 |
 | `change-capture-lineage.rq` | CQ-CDC-001 through CQ-CDC-005 |
 | `security-master-identity.rq` | CQ-ID-001 through CQ-ID-003, CQ-ID-008 |

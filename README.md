@@ -273,6 +273,18 @@ separately by maturity date. Every product carries input, dataset, config,
 identity-policy, content and storage fingerprints. The artifacts remain ignored
 private-local data. Building them does not train, promote or execute anything.
 
+The automatic daily workflow is now identity-first. The strict
+`config/v2-daily-ingestion.conf` coordinator requires a fresh, complete Alpaca
+paper asset snapshot for every configured symbol before the session recorder
+can observe data. Each active session checkpoints the exact snapshot ID and
+microsecond receipt time it used. At close, the recorder seals the replay and
+audit summary before the coordinator creates the point-in-time training-data
+product. Session handoff, completion, exclusions, fingerprints and bounded
+retry state survive restarts under the private archive. The **Live data** panel
+reveals these three stages one at a time. This workflow cannot train or promote
+a model, convert a prediction into an action, route to a broker, or place an
+order.
+
 Validation:
 
 ```sh
