@@ -49,7 +49,7 @@ with fictional fallback data.
 
 The real-data foundation is now operational. `crates/connectors` contains
 provider-neutral security-master and market-message adapter boundaries. The local
-admin UI's **Data → Find an entity** task can refresh the reviewed SEC
+admin UI's **System → Companies** task can refresh the reviewed SEC
 `company_tickers_exchange.json` destination, using a transient operator contact
 for the SEC User-Agent, then archive raw bytes and receipt before parsing. The
 result is an immutable, fingerprinted snapshot of unverified issuer/name,
@@ -67,7 +67,7 @@ exposes agreements, conflicts, selected values, all source evidence, policy and
 receipt lineage. It does not rewrite observations or declare the projection
 true. The Alpaca market-data adapter decodes and validates
 official trade, quote and trading-status frames with separate original
-provider, normalized provider and receipt times. The private **Operations → Market data connection** flow
+provider, normalized provider and receipt times. The private **System → Collection → Connection** flow
 stores an atomic credential pair in macOS Keychain, launches a fixed-host
 standard-library WebSocket helper over private pipes, supervises a bounded
 watchlist, writes raw bytes and receipts before parsing, quarantines invalid
@@ -98,11 +98,11 @@ microsecond receipt time for the session. Only after the end-of-day replay and
 summary are sealed does the coordinator invoke the external ML data factory.
 The handoff, materialization result, counts, immutable audit, and bounded retry
 state survive restarts. The private `/v1/daily-ingestion` health projection and
-the **Operations** UI exposes the three stages without exposing secrets. Automatic
+the **System → Collection** UI exposes the three stages without exposing secrets. Automatic
 model training, prediction-to-action conversion, broker routing, and orders
 remain absent.
 
-The private **Operations** console now turns that workflow into one quiet
+The private **Collection** console now turns that workflow into one quiet
 session preflight. `config/v2-session-operations.conf` fixes zero unresolved-gap
 and quarantine tolerances, a bounded Alpaca `test`/`FAKEPACA` rehearsal, and
 all execution gates to false. The console distinguishes configured readiness
@@ -113,28 +113,28 @@ tests the Keychain/transport/receipt path only; it explicitly does not prove IEX
 entitlement or live-market data quality. The route is loopback-private and no
 credential value enters its response or audit.
 
-The Operations entry is now a state-aware **Prepare next session** flow. Its
-initial view contains one computed action only: open paper-market setup, review
+The Collection entry is now a state-aware **Get ready** flow. Its initial view
+contains one computed action only: open the paper-data connection, review
 the first critical blocker, run the bounded fictional connection rehearsal,
 return to an active observer, or save current readiness. Check rows, recovery,
-storage, session handoff and preflight lineage remain hidden until **Review
+storage, session handoff and preflight lineage remain hidden until **See
 checks** is chosen. The UI never runs a connection test merely by opening the
 panel.
 
 The guided UI now has one task-centered information architecture and a distinct
 quiet visual system. A custom provenance-path mark and replayable truth-surface
 graphic replace the generic finance mark and template-style hero. One welcome
-action leads to **Market**, **Explain**, **Data**, **Operations**, **Models**,
-and **Config**. Data alone owns entity search, reviewed intake, and
-pipeline/storage inspection; Operations alone owns session readiness and the
-nested market-data connection. The warm neutral surface, square geometry, flat
+action leads to a trading-first surface with only **Trading**, **Why?**, and
+**System** at the top level. System contains Companies, Collection, Saved data,
+Add test data, Models, and Settings; each task has one home. The warm neutral
+surface, square geometry, flat
 text navigation, and single indigo accent deliberately avoid ornamental pills,
 glass cards, and accordions as primary navigation. The Market page initially
-shows only the watchlist, selected instrument, and Replay / Inspect / Explain
-actions; replay metadata, identity context, and simulation results appear only
+shows only the watchlist, selected instrument, and Replay / Company / Why?
+actions; replay metadata, identity context, and practice results appear only
 after explicit actions. Technical disclosures remain only for genuinely nested
 audit material. Regression coverage asserts the sparse initial state, unique
-destinations, outside-menu dismissal, the Operations return path,
+destinations, outside-menu dismissal, the Collection return path,
 accessibility, narrow-screen menu visibility, and the intentional visual
 baseline.
 

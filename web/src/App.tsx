@@ -43,12 +43,12 @@ export default function App() {
   const [questionOpen, setQuestionOpen] = useState(false);
   const [loadingMoment, setLoadingMoment] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [dataMenuOpen, setDataMenuOpen] = useState(false);
+  const [systemMenuOpen, setSystemMenuOpen] = useState(false);
   const [dataView, setDataView] = useState<"entities" | "intake" | "pipeline" | null>(null);
   const [operationsView, setOperationsView] = useState<"status" | "connection" | null>(null);
   const [modelLabOpen, setModelLabOpen] = useState(false);
   const [timeline, setTimeline] = useState<EvidenceItem[]>([]);
-  const dataMenuRef = useRef<HTMLDivElement>(null);
+  const systemMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!entered) {
@@ -63,13 +63,13 @@ export default function App() {
   }, [entered]);
 
   useEffect(() => {
-    if (!dataMenuOpen) return undefined;
+    if (!systemMenuOpen) return undefined;
     function closeMenu(event: KeyboardEvent) {
-      if (event.key === "Escape") setDataMenuOpen(false);
+      if (event.key === "Escape") setSystemMenuOpen(false);
     }
     function closeMenuOnOutsidePress(event: PointerEvent) {
-      if (event.target instanceof Node && !dataMenuRef.current?.contains(event.target)) {
-        setDataMenuOpen(false);
+      if (event.target instanceof Node && !systemMenuRef.current?.contains(event.target)) {
+        setSystemMenuOpen(false);
       }
     }
     document.addEventListener("keydown", closeMenu);
@@ -78,7 +78,7 @@ export default function App() {
       document.removeEventListener("keydown", closeMenu);
       document.removeEventListener("pointerdown", closeMenuOnOutsidePress);
     };
-  }, [dataMenuOpen]);
+  }, [systemMenuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -171,7 +171,7 @@ export default function App() {
               aria-current={workspace === "market" ? "page" : undefined}
               onClick={() => setWorkspace("market")}
             >
-              Market
+              Trading
             </button>
             <button
               type="button"
@@ -179,61 +179,49 @@ export default function App() {
               aria-current={workspace === "explain" ? "page" : undefined}
               onClick={() => setWorkspace("explain")}
             >
-              Explain
+              Why?
             </button>
             <div
-              ref={dataMenuRef}
+              ref={systemMenuRef}
               className="primary-nav-menu"
               onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) setDataMenuOpen(false);
+                if (!event.currentTarget.contains(event.relatedTarget)) setSystemMenuOpen(false);
               }}
             >
               <button
                 type="button"
-                className={dataView !== null ? "is-active" : ""}
-                aria-expanded={dataMenuOpen}
+                className={dataView !== null || operationsView !== null || modelLabOpen || settingsOpen ? "is-active" : ""}
+                aria-expanded={systemMenuOpen}
                 aria-haspopup="menu"
-                onClick={() => setDataMenuOpen((open) => !open)}
+                onClick={() => setSystemMenuOpen((open) => !open)}
               >
-                Data <span aria-hidden="true">⌄</span>
+                System <span aria-hidden="true">⌄</span>
               </button>
-              {dataMenuOpen && (
-                <div className="primary-nav-popover" role="menu" aria-label="Data tasks">
-                  <button type="button" role="menuitem" onClick={() => { setDataView("entities"); setDataMenuOpen(false); }}>
-                    <strong>Find an entity</strong>
+              {systemMenuOpen && (
+                <div className="primary-nav-popover" role="menu" aria-label="System tools">
+                  <button type="button" role="menuitem" onClick={() => { setDataView("entities"); setSystemMenuOpen(false); }}>
+                    <strong>Companies</strong>
                   </button>
-                  <button type="button" role="menuitem" onClick={() => { setDataView("intake"); setDataMenuOpen(false); }}>
-                    <strong>Add an observation</strong>
+                  <button type="button" role="menuitem" onClick={() => { setOperationsView("status"); setSystemMenuOpen(false); }}>
+                    <strong>Collection</strong>
                   </button>
-                  <button type="button" role="menuitem" onClick={() => { setDataView("pipeline"); setDataMenuOpen(false); }}>
-                    <strong>Check the pipeline</strong>
+                  <button type="button" role="menuitem" onClick={() => { setDataView("pipeline"); setSystemMenuOpen(false); }}>
+                    <strong>Saved data</strong>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setDataView("intake"); setSystemMenuOpen(false); }}>
+                    <strong>Add test data</strong>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setModelLabOpen(true); setSystemMenuOpen(false); }}>
+                    <strong>Models</strong>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setSettingsOpen(true); setSystemMenuOpen(false); }}>
+                    <strong>Settings</strong>
                   </button>
                 </div>
               )}
             </div>
-            <button
-              type="button"
-              className={operationsView !== null ? "is-active" : ""}
-              onClick={() => setOperationsView("status")}
-            >
-              Operations
-            </button>
-            <button
-              type="button"
-              className={modelLabOpen ? "is-active" : ""}
-              onClick={() => setModelLabOpen(true)}
-            >
-              Models
-            </button>
-            <button
-              type="button"
-              className={settingsOpen ? "is-active" : ""}
-              onClick={() => setSettingsOpen(true)}
-            >
-              Config
-            </button>
           </nav>
-          <span className="fictional-badge">Fictional</span>
+          <span className="fictional-badge">Practice</span>
         </div>
       </header>
 
@@ -242,15 +230,12 @@ export default function App() {
       ) : (
       <main id="main-content">
         <section className="hero" aria-labelledby="page-title">
-          <p className="eyebrow">Explain</p>
-          <h1 id="page-title">Trace one moment.</h1>
-          <p className="hero-copy">Move from observation to evidence.</p>
+          <h1 id="page-title">Why?</h1>
         </section>
 
         <section className="replay-card" aria-labelledby="timeline-title">
           <div className="replay-heading">
             <div>
-              <p className="eyebrow">Morning replay</p>
               <h2 id="timeline-title">{presentation.demo.displayName}</h2>
             </div>
             <div className="time-readout" aria-live="polite">
@@ -295,7 +280,7 @@ export default function App() {
             >
               Previous moment
             </button>
-            <span>{loadingMoment ? "Replaying…" : "Knowledge-time view"}</span>
+            <span>{loadingMoment ? "Loading…" : "Saved view"}</span>
             <button
               className="button button-quiet"
               type="button"
@@ -418,7 +403,7 @@ export default function App() {
       )}
 
       <footer className="site-footer">
-        <span>Fictional · observation only</span>
+        <span>Practice only</span>
         <span>{bundle.mode === "live" ? "Local API" : "Preview"}</span>
       </footer>
 
@@ -477,25 +462,23 @@ function Splash({
           <BrandMark />
           <span>Market Radar</span>
         </div>
-        <span className="splash-demo-badge">Fictional</span>
+        <span className="splash-demo-badge">Practice</span>
       </header>
 
       <div className="splash-home">
         <section className="splash-copy" aria-labelledby="splash-title">
-          <p className="splash-kicker">Market intelligence, replayed</p>
-          <h1 id="splash-title" aria-label="See the market. Trace the why.">
-            See the market.<br /><em>Trace the why.</em>
+          <h1 id="splash-title" aria-label="A trading platform you can look inside.">
+            A trading platform<br /><em>you can look inside.</em>
           </h1>
-          <p className="splash-intro">Rewind any moment to its evidence.</p>
+          <p className="splash-intro">Practice safely. Trace everything.</p>
           <div className="splash-actions">
             <button className="button splash-primary" type="button" onClick={onEnter}>
-              Explore the market <span aria-hidden="true">→</span>
+              Open trading <span aria-hidden="true">→</span>
             </button>
           </div>
           <div className="splash-boundaries" aria-label="Safety boundaries">
-            <span>Fictional data</span>
-            <span>No orders</span>
-            <span>Fully traceable</span>
+            <span>Practice only</span>
+            <span>No real trades</span>
           </div>
         </section>
         <div className="splash-truth-surface" aria-hidden="true">

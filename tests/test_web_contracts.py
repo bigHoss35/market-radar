@@ -61,29 +61,27 @@ class WebContractTests(unittest.TestCase):
         )
         self.assertIn("macOS Keychain", live_panel)
         self.assertIn("setSecretKey(\"\")", live_panel)
-        self.assertIn("No broker or order path", live_panel)
+        self.assertIn("No trades", live_panel)
         self.assertIn("Seal replay snapshot", live_panel)
         self.assertIn("Semantic market state remains deliberately unclassified", live_panel)
         operations_panel = (
             WEB / "src" / "components" / "SessionOperationsPanel.tsx"
         ).read_text(encoding="utf-8")
         self.assertIn("FAKEPACA", operations_panel)
-        self.assertIn("does not prove IEX entitlement", operations_panel)
-        self.assertIn("Observation only · no orders", operations_panel)
+        self.assertIn("Run safe test", operations_panel)
+        self.assertIn("Alpaca test data only. No trades.", operations_panel)
+        self.assertIn("No trades", operations_panel)
 
     def test_spoofed_market_view_is_labeled_and_replayable(self):
         dashboard = (WEB / "src" / "components" / "MarketDashboard.tsx").read_text(
             encoding="utf-8"
         )
-        self.assertIn("Spoofed live feed", dashboard)
         self.assertIn("Replay playhead", dashboard)
         self.assertIn("Jump to live edge", dashboard)
-        self.assertIn("not exchange data", dashboard)
-        self.assertIn("Simulation only", dashboard)
-        self.assertIn("Open simulation", dashboard)
-        self.assertIn("State transition", dashboard)
-        self.assertIn("Candidate rejected", dashboard)
-        self.assertIn("no orders", dashboard)
+        self.assertIn("Practice data · no real trades", dashboard)
+        self.assertIn("One source. Not a verified fact.", dashboard)
+        self.assertIn("Practice money", dashboard)
+        self.assertIn("Pattern", dashboard)
         self.assertNotIn("Connected feed", dashboard)
 
     def test_runtime_editor_has_review_and_optimistic_concurrency(self):

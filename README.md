@@ -24,7 +24,7 @@ strictly loopback-only, and reads Alpaca market-data credentials from Keychain
 only when the recorder needs them. The LaunchAgent and its logs contain no
 credentials. It does not add an order or broker-execution path.
 
-The **Data → Find an entity** explorer operationalizes the security-master ontology. It
+The **System → Companies** explorer operationalizes the security-master ontology. It
 keeps legal entity, security, listing and time-bounded symbol assignment as
 separate identities. A local editable service can fetch the SEC's public
 company/ticker/exchange association file from one fixed destination after the
@@ -99,15 +99,14 @@ scripts/web.sh dev
 ```
 
 Open `http://127.0.0.1:4173`. A custom provenance-path mark and a quiet
-truth-surface graphic introduce one action: **Explore the market**. The warm
-neutral, flat interface avoids ornamental pills and card stacks. It opens to a
-watchlist and one selected chart; replay controls, identity context, source
-details, and the strategy simulation remain absent until the user chooses the
-corresponding action. Six stable homes remain: **Market**, **Explain**,
-**Data**, **Operations**, **Models**, and **Config**. Data is the single doorway
-to entities, reviewed intake, and pipeline/storage inspection. Operations is
-the single doorway to session readiness and market-data connection. Deep audit
-rows use disclosure only where the information is genuinely nested. If the
+truth-surface graphic introduce one action: **Open**. The warm neutral, flat
+interface avoids ornamental pills and card stacks. It opens to a watchlist and
+one selected chart; replay controls, identity context, source details, and the
+practice simulation remain absent until the user chooses the corresponding
+action. The product has only three top-level choices: **Trading**, **Why?**, and
+**System**. System is the single doorway to Companies, Collection, Saved data,
+Add test data, Models, and Settings. Deep audit rows use disclosure only where
+the information is genuinely nested. If the
 Rust API is unavailable, the UI uses a clearly labeled fictional browser
 preview.
 
@@ -120,7 +119,7 @@ Use `scripts/macos-service.sh status` to inspect it and
 deleting archives, audits, configuration history, Keychain credentials or any
 other local data.
 
-The **Data → Add an observation** flow exercises the actual receipt-first Rust intake path
+The **System → Add test data** flow exercises the actual receipt-first Rust intake path
 without terminal work. It currently accepts only clearly labeled fictional
 observations from non-resolving sources. The server timestamps the receipt,
 stores raw bytes before parsing, runs bounded data-quality and semantic checks,
@@ -285,12 +284,12 @@ can observe data. Each active session checkpoints the exact snapshot ID and
 microsecond receipt time it used. At close, the recorder seals the replay and
 audit summary before the coordinator creates the point-in-time training-data
 product. Session handoff, completion, exclusions, fingerprints and bounded
-retry state survive restarts under the private archive. **Operations → Market data connection**
+retry state survive restarts under the private archive. **System → Collection → Connection**
 reveals these three stages one at a time. This workflow cannot train or promote
 a model, convert a prediction into an action, route to a broker, or place an
 order.
 
-The private **Operations** panel provides a one-click, immutable session
+The private **Collection** panel provides a one-click, immutable session
 preflight for that workflow. It checks Keychain configuration without reading
 secret values into the response, identity freshness, scheduler/calendar
 coverage, bounded gap recovery, archive tiers, observed heartbeat evidence and
@@ -302,10 +301,10 @@ with microsecond UTC evaluation time and config/identity lineage. The public
 service cannot read or run it, and every model/action/broker/order gate remains
 false.
 
-Operations opens on **Prepare next session** with one state-aware action. It
+Collection opens on **Get ready** with one state-aware action. It
 routes to paper-market setup, the first critical blocker, the bounded fictional
 connection rehearsal, the active observer, or an immutable readiness record as
-appropriate. Detailed checks and audit evidence appear only after **Review
+appropriate. Detailed checks and audit evidence appear only after **See
 checks**; opening the panel never starts the observer or transmits a credential.
 
 Validation:

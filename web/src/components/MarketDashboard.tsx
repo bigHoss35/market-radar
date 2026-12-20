@@ -152,15 +152,13 @@ export function MarketDashboard({
     <main id="main-content" className="market-dashboard">
       <section className="market-intro" aria-labelledby="market-title">
         <div>
-          <p className="eyebrow">Observe first</p>
-          <h1 id="market-title">Market now</h1>
-          <p>Choose a stock. Replay a moment.</p>
+          <h1 id="market-title">Trading</h1>
         </div>
         <div className="stream-status" aria-live="polite">
           <span className="live-dot" aria-hidden="true" />
           <div>
             <strong>{feedModeLabel(snapshot?.mode)}</strong>
-            <small>{snapshot ? `Stored update ${snapshot.sequence}` : "Preparing the feed…"}</small>
+            <small>{snapshot ? `#${snapshot.sequence}` : "Loading…"}</small>
           </div>
         </div>
       </section>
@@ -202,25 +200,24 @@ export function MarketDashboard({
               <div>
                 <p className="market-symbol">{selected.symbol} <span>{selected.venue}</span></p>
                 <h2 id="selected-stock-title">{selected.company_name}</h2>
-                <p>{selected.security_name}</p>
               </div>
               <div className="market-price" aria-live="polite">
                 <strong>${displayPrice.toFixed(2)}</strong>
                 <span className={displayChange >= 0 ? "price-up" : "price-down"}>
-                  {displayChange >= 0 ? "+" : ""}{displayChange.toFixed(2)}% in this replay
+                  {displayChange >= 0 ? "+" : ""}{displayChange.toFixed(2)}%
                 </span>
               </div>
             </header>
 
             <div className="market-actions" aria-label="Market actions">
               <button className="button button-primary" type="button" onClick={() => setReplayOpen((open) => !open)}>
-                {replayOpen ? "Close replay" : "Replay session"}
+                {replayOpen ? "Close" : "Replay"}
               </button>
               <button className="button button-quiet" type="button" onClick={() => setDetailsOpen((open) => !open)}>
-                {detailsOpen ? "Close details" : "Inspect stock"}
+                {detailsOpen ? "Close" : "Company"}
               </button>
               <button className="button button-quiet" type="button" onClick={onOpenReplay}>
-                Explain moment
+                Why?
               </button>
             </div>
 
@@ -234,7 +231,7 @@ export function MarketDashboard({
               <div className="market-reveal">
                 <section className="semantic-moment" aria-labelledby="semantic-state-title">
                   <div>
-                    <p className="eyebrow">Derived state</p>
+                    <p className="eyebrow">Pattern</p>
                     <h3 id="semantic-state-title">{currentPoint.semantic_state}</h3>
                   </div>
                   <div className="state-chips" aria-label="Semantic context">
@@ -246,11 +243,10 @@ export function MarketDashboard({
                 <section className="replay-console" aria-labelledby="replay-title">
                   <div className="replay-heading">
                     <div>
-                      <p className="eyebrow">Stored session</p>
                       <h3 id="replay-title">Replay</h3>
                     </div>
                     <span className={atLiveEdge ? "edge-badge is-live" : "edge-badge"}>
-                      {atLiveEdge ? "Live edge" : `${playhead + 1} of ${replay.points.length}`}
+                      {atLiveEdge ? "Latest" : `${playhead + 1} / ${replay.points.length}`}
                     </span>
                   </div>
 
@@ -289,27 +285,27 @@ export function MarketDashboard({
               <div className="stock-drilldown">
                 <section>
                   <p className="eyebrow">Identity</p>
-                  <h3>Company → security → listing</h3>
+                  <h3>What this symbol means</h3>
                   <ol>
                     <li><span>Company</span><strong>{selected.company_name}</strong><code>{selected.issuer_id}</code></li>
-                    <li><span>Security</span><strong>{selected.security_name}</strong><code>{selected.security_id}</code></li>
-                    <li><span>Listing</span><strong>{selected.symbol} on {selected.venue}</strong><code>{selected.listing_id}</code></li>
-                    <li><span>Taxonomy</span><strong>{selected.sector} · {selected.industry}</strong><code>config-defined</code></li>
+                    <li><span>Share</span><strong>{selected.security_name}</strong><code>{selected.security_id}</code></li>
+                    <li><span>Symbol</span><strong>{selected.symbol} on {selected.venue}</strong><code>{selected.listing_id}</code></li>
+                    <li><span>Category</span><strong>{selected.sector} · {selected.industry}</strong><code>set by rules</code></li>
                   </ol>
                 </section>
                 <section>
-                  <p className="eyebrow">Observation</p>
-                  <h3>Source context</h3>
+                  <p className="eyebrow">Source</p>
+                  <h3>Where this came from</h3>
                   <dl>
-                    <div><dt>Feed</dt><dd>{replay.source.name}</dd></div>
-                    <div><dt>Coverage</dt><dd>{replay.source.coverage}</dd></div>
-                    <div><dt>Source event</dt><dd>{formatUtcTime(currentPoint.source_event_time_utc ?? currentPoint.received_at_utc)}</dd></div>
-                    <div><dt>Received</dt><dd>{formatUtcTime(currentPoint.received_at_utc)}</dd></div>
-                    <div><dt>State policy</dt><dd><code>{shortFingerprint(currentPoint.state_lineage.policy_fingerprint)}</code></dd></div>
-                    <div><dt>State transition</dt><dd>{transitionExplanation(currentPoint.transition)}</dd></div>
-                    <div><dt>Evidence window</dt><dd>{currentPoint.state_lineage.evidence_event_ids.length} observations</dd></div>
+                    <div><dt>Source</dt><dd>{replay.source.name}</dd></div>
+                    <div><dt>Covers</dt><dd>{replay.source.coverage}</dd></div>
+                    <div><dt>Market time</dt><dd>{formatUtcTime(currentPoint.source_event_time_utc ?? currentPoint.received_at_utc)}</dd></div>
+                    <div><dt>Saved at</dt><dd>{formatUtcTime(currentPoint.received_at_utc)}</dd></div>
+                    <div><dt>Rules</dt><dd><code>{shortFingerprint(currentPoint.state_lineage.policy_fingerprint)}</code></dd></div>
+                    <div><dt>Pattern</dt><dd>{transitionExplanation(currentPoint.transition)}</dd></div>
+                    <div><dt>Based on</dt><dd>{currentPoint.state_lineage.evidence_event_ids.length} updates</dd></div>
                   </dl>
-                  <p className="plain-note">Source claim · not canonical truth.</p>
+                  <p className="plain-note">One source. Not a verified fact.</p>
                 </section>
               </div>
             )}
@@ -317,7 +313,7 @@ export function MarketDashboard({
 
           {paperLab && <PaperLabCard lab={paperLab} />}
 
-          <p className="market-disclaimer">Fictional · not exchange data · simulation only · no orders</p>
+          <p className="market-disclaimer">Practice data · no real trades</p>
         </>
       )}
     </main>
@@ -332,32 +328,32 @@ function PaperLabCard({ lab }: { lab: PaperLabResponse }) {
     <section className="paper-lab" aria-labelledby="paper-lab-title">
       <header>
         <div>
-          <p className="eyebrow">Simulation only</p>
-          <h2 id="paper-lab-title">Strategy lab</h2>
+          <p className="eyebrow">Practice money</p>
+          <h2 id="paper-lab-title">Practice</h2>
         </div>
         <button className="button button-quiet" type="button" onClick={() => setOpen((value) => !value)}>
-          {open ? "Close simulation" : "Open simulation"}
+          {open ? "Close" : "Open"}
         </button>
       </header>
       {open && (
         <div className="paper-reveal">
           <div className="paper-summary">
-            <div><span>Ending value</span><strong>{formatMicros(lab.ending_net_liquidation_micros)}</strong></div>
-            <div><span>Fictional P&amp;L</span><strong className={profit >= 0 ? "price-up" : "price-down"}>{profit >= 0 ? "+" : ""}{formatMicros(lab.net_profit_loss_micros)}</strong></div>
-            <div><span>Accepted</span><strong>{lab.accepted_actions}</strong></div>
-            <div><span>Max drawdown</span><strong>{(lab.maximum_drawdown_basis_points / 100).toFixed(2)}%</strong></div>
+            <div><span>Value</span><strong>{formatMicros(lab.ending_net_liquidation_micros)}</strong></div>
+            <div><span>Change</span><strong className={profit >= 0 ? "price-up" : "price-down"}>{profit >= 0 ? "+" : ""}{formatMicros(lab.net_profit_loss_micros)}</strong></div>
+            <div><span>Actions</span><strong>{lab.accepted_actions}</strong></div>
+            <div><span>Largest dip</span><strong>{(lab.maximum_drawdown_basis_points / 100).toFixed(2)}%</strong></div>
           </div>
           <div className="paper-details">
             <section>
-              <h3>Algorithms</h3>
+              <h3>Rules</h3>
               <ul className="algorithm-list">
                 {lab.algorithms.map((algorithm) => (
-                  <li key={algorithm.id}><span>{algorithm.role}</span><strong>{friendlyToken(algorithm.id)}</strong><p>{algorithm.objective}</p></li>
+                  <li key={algorithm.id}><span>{algorithm.role}</span><strong>{friendlyAlgorithm(algorithm.id)}</strong><p>{algorithm.objective}</p></li>
                 ))}
               </ul>
             </section>
             <section>
-              <h3>Decisions</h3>
+              <h3>What it did</h3>
               {recent.length === 0 ? <p className="plain-note">No action crossed its boundary.</p> : (
                 <ol className="decision-list">
                   {recent.map((action) => (
@@ -372,7 +368,7 @@ function PaperLabCard({ lab }: { lab: PaperLabResponse }) {
               )}
             </section>
             <section className="eod-review">
-              <h3>End-of-day review</h3>
+              <h3>Day summary</h3>
               <p>{lab.end_of_day.summary}</p>
               <p className="plain-note">Report <code>{shortFingerprint(lab.lineage.report_fingerprint)}</code></p>
             </section>
@@ -384,16 +380,16 @@ function PaperLabCard({ lab }: { lab: PaperLabResponse }) {
 }
 
 function feedModeLabel(mode?: MarketDashboardSnapshot["mode"]): string {
-  if (mode === "spoofed-live") return "Spoofed live feed";
-  if (mode === "archive-replay") return "Stored replay";
-  return mode === "fictional-preview" ? "Fictional preview" : "Preparing feed";
+  if (mode === "spoofed-live") return "Demo";
+  if (mode === "archive-replay") return "Saved";
+  return mode === "fictional-preview" ? "Preview" : "Loading";
 }
 
 function transitionLabel(status: MarketReplayPoint["transition"]["status"]): string {
-  if (status === "initial") return "Initial state";
-  if (status === "self") return "State continued";
-  if (status === "valid") return "Transition accepted";
-  return "Candidate rejected";
+  if (status === "initial") return "Started";
+  if (status === "self") return "Same";
+  if (status === "valid") return "Changed";
+  return "Blocked";
 }
 
 function transitionExplanation(transition: MarketReplayPoint["transition"]): string {
@@ -413,8 +409,14 @@ function formatMicros(value: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value / 1_000_000);
 }
 
-function friendlyToken(value: string): string {
-  return value.replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+function friendlyAlgorithm(value: string): string {
+  const labels: Record<string, string> = {
+    momentum: "Follow the move",
+    "mean-reversion": "Return toward normal",
+    "volatility-avoidance": "Avoid wild swings",
+    "do-nothing": "Do nothing"
+  };
+  return labels[value] ?? value.replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function shortFingerprint(value: string): string {

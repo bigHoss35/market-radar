@@ -215,9 +215,8 @@ export function LiveDataPanel({ mode, editable, onBack, onClose }: LiveDataPanel
       >
         <header className="settings-header">
           <div>
-            <button className="panel-back" type="button" onClick={onBack}>← Operations</button>
-            <p className="eyebrow">Market data connection</p>
-            <h2 id="live-data-title">Market data</h2>
+            <button className="panel-back" type="button" onClick={onBack}>← Get ready</button>
+            <h2 id="live-data-title">Connection</h2>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Close market data connection">
             ×
@@ -228,8 +227,7 @@ export function LiveDataPanel({ mode, editable, onBack, onClose }: LiveDataPanel
           <section className="live-safety-note">
             <span aria-hidden="true">✓</span>
             <div>
-              <strong>Observation only</strong>
-              <p>No broker or order path.</p>
+              <strong>No trades</strong>
             </div>
           </section>
 

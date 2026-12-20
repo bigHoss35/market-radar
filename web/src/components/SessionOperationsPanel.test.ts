@@ -31,7 +31,7 @@ describe("session preparation action", () => {
     });
 
     expect(sessionPreparationAction(status, "live").kind).toBe("setup");
-    expect(sessionPreparationAction(status, "live").label).toBe("Open market data setup");
+    expect(sessionPreparationAction(status, "live").label).toBe("Connect Alpaca");
   });
 
   it("reveals the first critical blocker after credentials", () => {
@@ -51,8 +51,8 @@ describe("session preparation action", () => {
 
     expect(sessionPreparationAction(status, "live")).toMatchObject({
       kind: "review",
-      title: "Security identity needs attention",
-      label: "Review what needs attention"
+      label: "See what to fix",
+      note: "Stock list needs attention."
     });
   });
 
@@ -63,8 +63,8 @@ describe("session preparation action", () => {
     );
 
     expect(action.kind).toBe("rehearsal");
-    expect(action.label).toBe("Test connection safely");
-    expect(action.note).toContain("does not prove IEX entitlement");
+    expect(action.label).toBe("Run safe test");
+    expect(action.note).toBe("Alpaca test data only. No trades.");
   });
 
   it("routes an active observer to its existing session", () => {
@@ -73,13 +73,13 @@ describe("session preparation action", () => {
     });
 
     expect(sessionPreparationAction(status, "live").kind).toBe("active-session");
-    expect(sessionPreparationAction(status, "live").label).toBe("View current session");
+    expect(sessionPreparationAction(status, "live").label).toBe("Open");
   });
 
   it("saves a new readiness record only after all boundaries pass", () => {
     const action = sessionPreparationAction(makeStatus(), "live");
 
-    expect(action).toMatchObject({ kind: "save", label: "Save readiness" });
-    expect(action.note).toContain("microsecond-timestamped");
+    expect(action).toMatchObject({ kind: "save", label: "Save check" });
+    expect(action.note).toBe("Keeps a dated record.");
   });
 });
