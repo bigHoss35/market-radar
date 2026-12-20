@@ -24,7 +24,7 @@ strictly loopback-only, and reads Alpaca market-data credentials from Keychain
 only when the recorder needs them. The LaunchAgent and its logs contain no
 credentials. It does not add an order or broker-execution path.
 
-The **Universe** explorer operationalizes the security-master ontology. It
+The **Data → Find an entity** explorer operationalizes the security-master ontology. It
 keeps legal entity, security, listing and time-bounded symbol assignment as
 separate identities. A local editable service can fetch the SEC's public
 company/ticker/exchange association file from one fixed destination after the
@@ -53,7 +53,7 @@ every non-selected value remain visible with claim, receipt, snapshot, and
 policy lineage. The resolver is exact, knowledge-time safe, and deliberately
 fail-closed: one identity cluster is `resolved-provisional`, multiple clusters
 are `ambiguous`, no match is `unresolved`, and only future snapshots yields
-`not-known-at-cutoff`. The Universe UI reveals the result one layer at a time;
+`not-known-at-cutoff`. The entity explorer reveals the result one layer at a time;
 it never rewrites an observation or promotes the projection to objective truth.
 The reviewed behavior is configured in `config/v2-identity-resolution.conf`.
 
@@ -98,13 +98,15 @@ scripts/v2.sh serve
 scripts/web.sh dev
 ```
 
-Open `http://127.0.0.1:4173`. A styled welcome page introduces the system before
-the interface first shows a calm updating stock view with an in-place replay
+Open `http://127.0.0.1:4173`. One welcome action leads to six stable homes:
+**Market**, **Explain**, **Data**, **Operations**, **Models**, and **Config**.
+The interface first shows a calm updating stock view with an in-place replay
 playhead, then reveals one layer at a time: company/security/listing identity,
 feed context, replay summary, evidence, source arbitration, then fingerprints
-and audit details. **Data flow** shows automated
-source progress and explains storage tiers progressively. If the Rust API is
-unavailable, the UI uses a clearly labeled fictional browser preview.
+and audit details. Data is the single doorway to entities, reviewed intake, and
+pipeline/storage inspection. Operations is the single doorway to session
+readiness and market-data connection. If the Rust API is unavailable, the UI
+uses a clearly labeled fictional browser preview.
 
 For a durable local installation, `scripts/macos-service.sh install` builds a
 release binary and production web bundle, installs a per-user LaunchAgent, and
@@ -115,7 +117,7 @@ Use `scripts/macos-service.sh status` to inspect it and
 deleting archives, audits, configuration history, Keychain credentials or any
 other local data.
 
-The **Bring in data** flow exercises the actual receipt-first Rust intake path
+The **Data → Add an observation** flow exercises the actual receipt-first Rust intake path
 without terminal work. It currently accepts only clearly labeled fictional
 observations from non-resolving sources. The server timestamps the receipt,
 stores raw bytes before parsing, runs bounded data-quality and semantic checks,
@@ -251,7 +253,7 @@ input, code, configuration, model, report and prediction lineage are
 fingerprinted in immutable artifacts under
 `ml/baselines/fictional-intraday-v1/`.
 
-The UI's **Prediction lab** explains the pooled-model choice, anti-leakage
+The UI's **Models** workspace explains the pooled-model choice, anti-leakage
 controls, bounded autotuning, baseline comparison and one traceable prediction
 through progressive drill-down. Every result is labeled fictional and
 experimental. Security-specific models are disabled until a reviewed gate has
@@ -280,7 +282,7 @@ can observe data. Each active session checkpoints the exact snapshot ID and
 microsecond receipt time it used. At close, the recorder seals the replay and
 audit summary before the coordinator creates the point-in-time training-data
 product. Session handoff, completion, exclusions, fingerprints and bounded
-retry state survive restarts under the private archive. The **Live data** panel
+retry state survive restarts under the private archive. **Operations → Market data connection**
 reveals these three stages one at a time. This workflow cannot train or promote
 a model, convert a prediction into an action, route to a broker, or place an
 order.

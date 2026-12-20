@@ -4,9 +4,31 @@ import { describe, expect, it } from "vitest";
 import App from "./App";
 
 describe("human-friendly progressive disclosure", () => {
+  it("gives every top-level job one clear home", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    await screen.findByRole("heading", { name: "Market now" });
+
+    const navigation = within(screen.getByRole("navigation", { name: "Main navigation" }));
+    for (const destination of ["Market", "Explain", "Data", "Operations", "Models", "Config"]) {
+      expect(navigation.getByRole("button", { name: new RegExp(`^${destination}`) })).toBeInTheDocument();
+    }
+    expect(navigation.queryByRole("button", { name: "Live data" })).not.toBeInTheDocument();
+    expect(navigation.queryByRole("button", { name: "Universe" })).not.toBeInTheDocument();
+    expect(navigation.queryByRole("button", { name: "Bring in data" })).not.toBeInTheDocument();
+
+    fireEvent.click(navigation.getByRole("button", { name: /Data/ }));
+    const menu = within(screen.getByRole("menu", { name: "Data tasks" }));
+    expect(menu.getByRole("menuitem", { name: /Find an entity/ })).toBeInTheDocument();
+    expect(menu.getByRole("menuitem", { name: /Add an observation/ })).toBeInTheDocument();
+    expect(menu.getByRole("menuitem", { name: /Check the pipeline/ })).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("menu", { name: "Data tasks" })).not.toBeInTheDocument();
+  });
+
   it("opens a calm updating market view and reveals identity and feed context", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
 
     expect(await screen.findByRole("heading", { name: "Market now" })).toBeInTheDocument();
     expect(await screen.findByText("Fictional preview")).toBeInTheDocument();
@@ -31,7 +53,9 @@ describe("human-friendly progressive disclosure", () => {
     expect(
       screen.getByRole("heading", { name: "See what changed. Then trace why." })
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Enter the replay/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    await screen.findByRole("heading", { name: "Market now" });
+    fireEvent.click(screen.getByRole("button", { name: /^Explain$/ }));
 
     expect(
       await screen.findByRole("heading", { name: "What did the system know?" })
@@ -64,10 +88,12 @@ describe("human-friendly progressive disclosure", () => {
 
   it("supports friendly runtime setting review before activation", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Enter the replay/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    await screen.findByRole("heading", { name: "Market now" });
+    fireEvent.click(screen.getByRole("button", { name: /^Explain$/ }));
     await screen.findByRole("heading", { name: "What did the system know?" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Config" }));
     expect(
       screen.getByRole("heading", { name: "Adjust the demo gently" })
     ).toBeInTheDocument();
@@ -87,10 +113,10 @@ describe("human-friendly progressive disclosure", () => {
 
   it("guides a fictional observation through review and receipt-first storage", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Enter the replay/ }));
-    await screen.findByRole("heading", { name: "What did the system know?" });
-
-    fireEvent.click(screen.getByRole("button", { name: "Bring in data" }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    await screen.findByRole("heading", { name: "Market now" });
+    fireEvent.click(screen.getByRole("button", { name: /Data/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Add an observation/ }));
     expect(
       screen.getByRole("heading", { name: "Bring data in safely" })
     ).toBeInTheDocument();
@@ -130,7 +156,10 @@ describe("human-friendly progressive disclosure", () => {
 
   it("explains automated CDC and storage without exposing everything at once", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "See how data arrives" }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
+    await screen.findByRole("heading", { name: "Market now" });
+    fireEvent.click(screen.getByRole("button", { name: /Data/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Check the pipeline/ }));
     expect(
       await screen.findByRole("heading", { name: "Follow the data, one step at a time" })
     ).toBeInTheDocument();
@@ -144,9 +173,10 @@ describe("human-friendly progressive disclosure", () => {
 
   it("explores company, security, listing, and ticker as separate identities", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
     await screen.findByRole("heading", { name: "Market now" });
-    fireEvent.click(screen.getByRole("button", { name: "Universe" }));
+    fireEvent.click(screen.getByRole("button", { name: /Data/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Find an entity/ }));
 
     expect(
       await screen.findByRole("heading", { name: "Explore what each ticker refers to" })
@@ -181,13 +211,18 @@ describe("human-friendly progressive disclosure", () => {
 
   it("introduces live observation without exposing trading or credentials", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
     await screen.findByRole("heading", { name: "Market now" });
-    fireEvent.click(screen.getByRole("button", { name: "Live data" }));
+    fireEvent.click(screen.getByRole("button", { name: "Operations" }));
+    const operations = within(screen.getByRole("dialog"));
+    await operations.findByRole("heading", {
+      name: "Know what is ready. See what is still unproven."
+    });
+    fireEvent.click(operations.getByRole("button", { name: "Market data connection" }));
 
     const dialog = within(screen.getByRole("dialog"));
     expect(
-      dialog.getByRole("heading", { name: "Watch actual market messages arrive" })
+      dialog.getByRole("heading", { name: "Connect and observe market data" })
     ).toBeInTheDocument();
     expect(dialog.getByText("Observation only")).toBeInTheDocument();
     expect(dialog.getByText(/no broker endpoint, order route/i)).toBeInTheDocument();
@@ -202,7 +237,7 @@ describe("human-friendly progressive disclosure", () => {
 
   it("reveals a calm session preflight with honest stream proof", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
     await screen.findByRole("heading", { name: "Market now" });
     fireEvent.click(screen.getByRole("button", { name: "Operations" }));
 
@@ -223,9 +258,9 @@ describe("human-friendly progressive disclosure", () => {
 
   it("reveals a pooled fictional model and its evaluation one layer at a time", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: /Explore the market/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Market Radar/ }));
     await screen.findByRole("heading", { name: "Market now" });
-    fireEvent.click(screen.getByRole("button", { name: "Prediction lab" }));
+    fireEvent.click(screen.getByRole("button", { name: "Models" }));
 
     const dialog = within(screen.getByRole("dialog"));
     expect(

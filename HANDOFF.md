@@ -49,7 +49,7 @@ with fictional fallback data.
 
 The real-data foundation is now operational. `crates/connectors` contains
 provider-neutral security-master and market-message adapter boundaries. The local
-admin UI's **Universe** panel can refresh the reviewed SEC
+admin UI's **Data → Find an entity** task can refresh the reviewed SEC
 `company_tickers_exchange.json` destination, using a transient operator contact
 for the SEC User-Agent, then archive raw bytes and receipt before parsing. The
 result is an immutable, fingerprinted snapshot of unverified issuer/name,
@@ -62,12 +62,12 @@ cannot refresh either source. A fingerprinted multi-source resolver maps an
 immutable provider symbol to zero or one provisional Company → Security →
 Listing → Symbol Assignment path. It chooses only snapshots known at the
 cutoff, clusters by exact symbol and normalized venue, and arbitrates name,
-type, venue, symbol, status, and tradability independently. The Universe UI
+type, venue, symbol, status, and tradability independently. The entity explorer
 exposes agreements, conflicts, selected values, all source evidence, policy and
 receipt lineage. It does not rewrite observations or declare the projection
 true. The Alpaca market-data adapter decodes and validates
 official trade, quote and trading-status frames with separate original
-provider, normalized provider and receipt times. The private **Live data** flow
+provider, normalized provider and receipt times. The private **Operations → Market data connection** flow
 stores an atomic credential pair in macOS Keychain, launches a fixed-host
 standard-library WebSocket helper over private pipes, supervises a bounded
 watchlist, writes raw bytes and receipts before parsing, quarantines invalid
@@ -98,7 +98,7 @@ microsecond receipt time for the session. Only after the end-of-day replay and
 summary are sealed does the coordinator invoke the external ML data factory.
 The handoff, materialization result, counts, immutable audit, and bounded retry
 state survive restarts. The private `/v1/daily-ingestion` health projection and
-the **Live data** UI expose the three stages without exposing secrets. Automatic
+the **Operations** UI exposes the three stages without exposing secrets. Automatic
 model training, prediction-to-action conversion, broker routing, and orders
 remain absent.
 
@@ -112,6 +112,17 @@ preflight evidence under `audits/session-preflight/`. The fictional rehearsal
 tests the Keychain/transport/receipt path only; it explicitly does not prove IEX
 entitlement or live-market data quality. The route is loopback-private and no
 credential value enters its response or audit.
+
+The guided UI now has one task-centered information architecture and one visual
+system. A single welcome action leads to **Market**, **Explain**, **Data**,
+**Operations**, **Models**, and **Config**. Data alone owns entity search,
+reviewed intake, and pipeline/storage inspection; Operations alone owns session
+readiness and the nested market-data connection. The former orbital welcome
+graphic is a direct Observe → Check → Explain path, and the slate/blue palette,
+surface hierarchy, buttons, dialogs, and narrow-screen behavior are consistent
+across the product. Regression coverage asserts unique destinations, outside
+menu dismissal, the Operations return path, accessibility, and narrow-screen
+menu visibility.
 
 The private local stack is also packaged as a macOS user LaunchAgent. A release
 Rust binary serves the built React UI and API on the single loopback origin
@@ -132,7 +143,7 @@ configuration, input and model fingerprints. The OWL/SHACL model now covers
 feature and label definitions, training examples, split membership, model
 scope, autotuning runs, model cards and experimental predictions. The Rust API
 serves the committed report read-only at `/v1/ml-lab`; the UI exposes it through
-a progressive **Prediction lab**. It is fictional, has no automatic promotion,
+a progressive **Models** workspace. It is fictional, has no automatic promotion,
 recommendation or prediction-to-action path, and cannot route orders.
 
 A private external training-data factory now bridges sealed Alpaca market-data

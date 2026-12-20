@@ -285,7 +285,7 @@ export function MarketDashboard({
                 {detailsOpen ? "Show less" : "Explore this stock"}
               </button>
               <button className="button button-quiet" type="button" onClick={onOpenReplay}>
-                Trace why
+                Explain this moment
               </button>
             </div>
 

@@ -1,8 +1,12 @@
 # Market Radar web
 
 This React/TypeScript/Vite client is the human-friendly presentation layer for
-the fictional Rust vertical slice. A showcase welcome page leads into a minimal
-updating four-stock dashboard. The dashboard can follow the spoofed full-day
+the fictional Rust vertical slice. A single welcome action leads into six
+task-centered destinations: **Market**, **Explain**, **Data**, **Operations**,
+**Models**, and **Config**. Data is the only doorway to entity identity, manual
+intake, and pipeline/storage inspection; Operations is the only doorway to
+session readiness and market-data connection. The minimal four-stock dashboard
+can follow the spoofed full-day
 feed's live edge or play, pause, step, and scrub the exact stored replay.
 Selecting a stock reveals its company, security, listing, sector/industry,
 quote, volume, session segment, semantic state, boundary explanation, evidence
@@ -11,8 +15,8 @@ simulation-only strategy card starts with four calm summary numbers and reveals
 algorithm roles, risk decisions, rationales and end-of-day lineage on request.
 The guided
 replay then provides progressive disclosure: summary, evidence, source
-arbitration, and audit internals. The Data flow view explains CDC progress and
-hot/warm/cold storage one layer at a time. Presentation labels,
+arbitration, and audit internals. The Data menu's pipeline task explains CDC
+progress and hot/warm/cold storage one layer at a time. Presentation labels,
 ordering, questions, state language, and field language live in
 `src/config/presentation.json`, which is a web projection of the ontology UI
 metadata. SHACL and the Rust runtime remain the validation authority.

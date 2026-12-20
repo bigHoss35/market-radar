@@ -24,12 +24,13 @@ import type {
 interface LiveDataPanelProps {
   mode: DemoBundle["mode"];
   editable: boolean;
+  onBack: () => void;
   onClose: () => void;
 }
 
 type Feed = "iex" | "sip" | "delayed_sip" | "test";
 
-export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
+export function LiveDataPanel({ mode, editable, onBack, onClose }: LiveDataPanelProps) {
   const [health, setHealth] = useState<LiveMarketHealth | null>(null);
   const [recorder, setRecorder] = useState<MarketSessionRecorderHealth | null>(null);
   const [coordinator, setCoordinator] = useState<DailyIngestionCoordinatorHealth | null>(null);
@@ -214,11 +215,12 @@ export function LiveDataPanel({ mode, editable, onClose }: LiveDataPanelProps) {
       >
         <header className="settings-header">
           <div>
-            <p className="eyebrow">Read-only observation</p>
-            <h2 id="live-data-title">Watch actual market messages arrive</h2>
-            <p>Every frame is receipted before it is checked, projected, or shown.</p>
+            <button className="panel-back" type="button" onClick={onBack}>← Operations</button>
+            <p className="eyebrow">Market data connection</p>
+            <h2 id="live-data-title">Connect and observe market data</h2>
+            <p>Configure one read-only source, then watch every frame enter the receipt-first path.</p>
           </div>
-          <button className="icon-button" type="button" onClick={onClose} aria-label="Close live data">
+          <button className="icon-button" type="button" onClick={onClose} aria-label="Close market data connection">
             ×
           </button>
         </header>

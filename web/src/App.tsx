@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { levelFromQuestion, loadInitialBundle, loadMoment } from "./api";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { IntakePanel } from "./components/IntakePanel";
@@ -34,7 +34,7 @@ const levels = presentation.levels as Array<{
 
 export default function App() {
   const [entered, setEntered] = useState(false);
-  const [workspace, setWorkspace] = useState<"market" | "replay">("market");
+  const [workspace, setWorkspace] = useState<"market" | "explain">("market");
   const [bundle, setBundle] = useState<DemoBundle | null>(null);
   const [level, setLevel] = useState<DisclosureLevel>("overview");
   const [visited, setVisited] = useState<DisclosureLevel[]>(["overview"]);
@@ -42,13 +42,12 @@ export default function App() {
   const [question, setQuestion] = useState("");
   const [loadingMoment, setLoadingMoment] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [intakeOpen, setIntakeOpen] = useState(false);
-  const [flowOpen, setFlowOpen] = useState(false);
-  const [universeOpen, setUniverseOpen] = useState(false);
-  const [liveDataOpen, setLiveDataOpen] = useState(false);
+  const [dataMenuOpen, setDataMenuOpen] = useState(false);
+  const [dataView, setDataView] = useState<"entities" | "intake" | "pipeline" | null>(null);
+  const [operationsView, setOperationsView] = useState<"status" | "connection" | null>(null);
   const [modelLabOpen, setModelLabOpen] = useState(false);
-  const [operationsOpen, setOperationsOpen] = useState(false);
   const [timeline, setTimeline] = useState<EvidenceItem[]>([]);
+  const dataMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!entered) {
@@ -61,6 +60,24 @@ export default function App() {
     }
     return undefined;
   }, [entered]);
+
+  useEffect(() => {
+    if (!dataMenuOpen) return undefined;
+    function closeMenu(event: KeyboardEvent) {
+      if (event.key === "Escape") setDataMenuOpen(false);
+    }
+    function closeMenuOnOutsidePress(event: PointerEvent) {
+      if (event.target instanceof Node && !dataMenuRef.current?.contains(event.target)) {
+        setDataMenuOpen(false);
+      }
+    }
+    document.addEventListener("keydown", closeMenu);
+    document.addEventListener("pointerdown", closeMenuOnOutsidePress);
+    return () => {
+      document.removeEventListener("keydown", closeMenu);
+      document.removeEventListener("pointerdown", closeMenuOnOutsidePress);
+    };
+  }, [dataMenuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -120,18 +137,6 @@ export default function App() {
           setWorkspace("market");
           setEntered(true);
         }}
-        onReplay={() => {
-          document.documentElement.scrollTop = 0;
-          document.body.scrollTop = 0;
-          setWorkspace("replay");
-          setEntered(true);
-        }}
-        onSeeFlow={() => {
-          document.documentElement.scrollTop = 0;
-          document.body.scrollTop = 0;
-          setEntered(true);
-          setFlowOpen(true);
-        }}
       />
     );
   }
@@ -162,77 +167,84 @@ export default function App() {
           <span>Market Radar</span>
         </button>
         <div className="header-actions">
-          <span className="fictional-badge">Fictional guided demo</span>
-          <div className="workspace-switch" aria-label="Choose a view">
+          <nav className="primary-nav" aria-label="Main navigation">
             <button
               type="button"
-              aria-pressed={workspace === "market"}
+              className={workspace === "market" ? "is-active" : ""}
+              aria-current={workspace === "market" ? "page" : undefined}
               onClick={() => setWorkspace("market")}
             >
-              Market now
+              Market
             </button>
             <button
               type="button"
-              aria-pressed={workspace === "replay"}
-              onClick={() => setWorkspace("replay")}
+              className={workspace === "explain" ? "is-active" : ""}
+              aria-current={workspace === "explain" ? "page" : undefined}
+              onClick={() => setWorkspace("explain")}
             >
-              Replay
+              Explain
             </button>
-          </div>
-          <button
-            className="button button-quiet"
-            type="button"
-            onClick={() => setModelLabOpen(true)}
-          >
-            Prediction lab
-          </button>
-          <button
-            className="button button-quiet"
-            type="button"
-            onClick={() => setLiveDataOpen(true)}
-          >
-            Live data
-          </button>
-          <button
-            className="button button-quiet"
-            type="button"
-            onClick={() => setOperationsOpen(true)}
-          >
-            Operations
-          </button>
-          <button
-            className="button button-quiet"
-            type="button"
-            onClick={() => setUniverseOpen(true)}
-          >
-            Universe
-          </button>
-          <button
-            className="button button-quiet"
-            type="button"
-            onClick={() => setFlowOpen(true)}
-          >
-            Data flow
-          </button>
-          <button
-            className="button button-primary"
-            type="button"
-            onClick={() => setIntakeOpen(true)}
-          >
-            Bring in data
-          </button>
-          <button
-            className="button button-quiet"
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-          >
-            Settings
-          </button>
+            <div
+              ref={dataMenuRef}
+              className="primary-nav-menu"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setDataMenuOpen(false);
+              }}
+            >
+              <button
+                type="button"
+                className={dataView !== null ? "is-active" : ""}
+                aria-expanded={dataMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setDataMenuOpen((open) => !open)}
+              >
+                Data <span aria-hidden="true">⌄</span>
+              </button>
+              {dataMenuOpen && (
+                <div className="primary-nav-popover" role="menu" aria-label="Data tasks">
+                  <button type="button" role="menuitem" onClick={() => { setDataView("entities"); setDataMenuOpen(false); }}>
+                    <strong>Find an entity</strong>
+                    <span>Companies, securities, listings, and source claims</span>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setDataView("intake"); setDataMenuOpen(false); }}>
+                    <strong>Add an observation</strong>
+                    <span>Review and store one fictional source claim</span>
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setDataView("pipeline"); setDataMenuOpen(false); }}>
+                    <strong>Check the pipeline</strong>
+                    <span>CDC progress, checkpoints, and storage tiers</span>
+                  </button>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              className={operationsView !== null ? "is-active" : ""}
+              onClick={() => setOperationsView("status")}
+            >
+              Operations
+            </button>
+            <button
+              type="button"
+              className={modelLabOpen ? "is-active" : ""}
+              onClick={() => setModelLabOpen(true)}
+            >
+              Models
+            </button>
+            <button
+              type="button"
+              className={settingsOpen ? "is-active" : ""}
+              onClick={() => setSettingsOpen(true)}
+            >
+              Config
+            </button>
+          </nav>
+          <span className="fictional-badge">Fictional</span>
         </div>
       </header>
 
       {workspace === "market" ? (
-        <MarketDashboard mode={bundle.mode} onOpenReplay={() => setWorkspace("replay")} />
+        <MarketDashboard mode={bundle.mode} onOpenReplay={() => setWorkspace("explain")} />
       ) : (
       <main id="main-content">
         <section className="hero" aria-labelledby="page-title">
@@ -426,44 +438,45 @@ export default function App() {
           onActivated={applyRuntimeConfig}
         />
       )}
-      {intakeOpen && (
-        <IntakePanel mode={bundle.mode} onClose={() => setIntakeOpen(false)} />
+      {dataView === "intake" && (
+        <IntakePanel mode={bundle.mode} onClose={() => setDataView(null)} />
       )}
-      {flowOpen && (
-        <IngestionPanel mode={bundle.mode} onClose={() => setFlowOpen(false)} />
+      {dataView === "pipeline" && (
+        <IngestionPanel mode={bundle.mode} onClose={() => setDataView(null)} />
       )}
-      {universeOpen && (
+      {dataView === "entities" && (
         <SecurityMasterPanel
           mode={bundle.mode}
           editable={bundle.runtimeConfig.editable}
-          onClose={() => setUniverseOpen(false)}
+          onClose={() => setDataView(null)}
         />
       )}
-      {liveDataOpen && (
+      {operationsView === "connection" && (
         <LiveDataPanel
           mode={bundle.mode}
           editable={bundle.runtimeConfig.editable}
-          onClose={() => setLiveDataOpen(false)}
+          onBack={() => setOperationsView("status")}
+          onClose={() => setOperationsView(null)}
         />
       )}
       {modelLabOpen && (
         <ModelLabPanel mode={bundle.mode} onClose={() => setModelLabOpen(false)} />
       )}
-      {operationsOpen && (
-        <SessionOperationsPanel mode={bundle.mode} onClose={() => setOperationsOpen(false)} />
+      {operationsView === "status" && (
+        <SessionOperationsPanel
+          mode={bundle.mode}
+          onOpenConnection={() => setOperationsView("connection")}
+          onClose={() => setOperationsView(null)}
+        />
       )}
     </div>
   );
 }
 
 function Splash({
-  onEnter,
-  onReplay,
-  onSeeFlow
+  onEnter
 }: {
   onEnter: () => void;
-  onReplay: () => void;
-  onSeeFlow: () => void;
 }) {
   return (
     <main id="main-content" className="splash-screen">
@@ -486,13 +499,7 @@ function Splash({
           </p>
           <div className="splash-actions">
             <button className="button splash-primary" type="button" onClick={onEnter}>
-              Explore the market <span aria-hidden="true">→</span>
-            </button>
-            <button className="button splash-secondary" type="button" onClick={onReplay}>
-              Enter the replay
-            </button>
-            <button className="button splash-tertiary" type="button" onClick={onSeeFlow}>
-              See how data arrives
+              Open Market Radar <span aria-hidden="true">→</span>
             </button>
           </div>
           <div className="splash-safety">
@@ -501,27 +508,19 @@ function Splash({
           </div>
         </section>
 
-        <div className="signal-stage" aria-label="A visual path from source signals to a traceable state">
-          <div className="signal-orbit orbit-one" aria-hidden="true" />
-          <div className="signal-orbit orbit-two" aria-hidden="true" />
-          <div className="signal-node node-source"><span>01</span><strong>Source</strong><small>Observed</small></div>
-          <div className="signal-node node-check"><span>02</span><strong>Checks</strong><small>Conforms</small></div>
-          <div className="signal-node node-state"><span>03</span><strong>State</strong><small>Traceable</small></div>
-          <div className="signal-core">
-            <span>At 11:00 ET</span>
-            <strong>Aster</strong>
-            <p>3 observed states</p>
-            <i aria-hidden="true">✓</i>
+        <div className="splash-preview" aria-label="A direct path from source evidence to an explained state">
+          <div className="splash-preview-heading">
+            <span>11:00 ET · Aster</span>
+            <strong>One direct path to an answer</strong>
           </div>
-          <div className="signal-caption"><span aria-hidden="true" /> Fully replayable</div>
+          <ol>
+            <li><span>01</span><div><strong>Observe</strong><small>Keep the source and receipt</small></div></li>
+            <li><span>02</span><div><strong>Check</strong><small>Validate quality and allowed transitions</small></div></li>
+            <li><span>03</span><div><strong>Explain</strong><small>Trace the state back to evidence and config</small></div></li>
+          </ol>
+          <p><span aria-hidden="true">✓</span> Rewindable and reproducible</p>
         </div>
       </div>
-
-      <footer className="splash-footer" aria-label="Market Radar principles">
-        <div><span>01</span><p><strong>Rewind the day</strong>Return to any knowledge-time moment.</p></div>
-        <div><span>02</span><p><strong>Reveal gently</strong>Open one layer of detail at a time.</p></div>
-        <div><span>03</span><p><strong>Verify the path</strong>Follow every result to its evidence.</p></div>
-      </footer>
     </main>
   );
 }
@@ -650,7 +649,7 @@ function Fusion({ projections }: { projections: FusionProjection[] }) {
       </div>
       <p className="plain-note">
         “Selected” means preferred by this versioned policy. It does not mean
-        proven true. You can preview a different policy in Settings.
+        proven true. You can preview a different policy in Config.
       </p>
     </div>
   );

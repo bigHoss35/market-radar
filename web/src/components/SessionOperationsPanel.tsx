@@ -11,9 +11,11 @@ import type { DemoBundle, SessionOperationsStatus } from "../types";
 
 export function SessionOperationsPanel({
   mode,
+  onOpenConnection,
   onClose
 }: {
   mode: DemoBundle["mode"];
+  onOpenConnection: () => void;
   onClose: () => void;
 }) {
   const [status, setStatus] = useState<SessionOperationsStatus | null>(null);
@@ -144,6 +146,9 @@ export function SessionOperationsPanel({
               </button>
               <button className="button button-quiet" type="button" disabled={rehearsalBlocked} onClick={() => void runRehearsal()}>
                 {busy === "rehearsal" ? "Testing safe stream…" : "Test credential + stream path"}
+              </button>
+              <button className="button button-secondary" type="button" onClick={onOpenConnection}>
+                Market data connection
               </button>
             </div>
             <p className="operations-rehearsal-note">
