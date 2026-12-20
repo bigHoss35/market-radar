@@ -1,0 +1,18 @@
+{
+  "version": "1.0.0",
+  "default": "ember",
+  "styles": [
+    {
+      "id": "ember", "label": "Graphite & ember", "description": "Precise, warm, quietly vivid.",
+      "tokens": { "ink": "#293c41", "muted": "#596669", "canvas": "#f6f4ef", "line": "#dedfd8", "surface-soft": "#ebece5", "accent": "#ae422f", "accent-hover": "#903827", "accent-soft": "#f3e4dc", "focus": "#ae422f", "font-body": "\"Helvetica Neue\", Arial, sans-serif", "font-heading": "\"Helvetica Neue\", Arial, sans-serif" }
+    },
+    {
+      "id": "sea-glass", "label": "Sea glass", "description": "Airy, soft, a little more organic.",
+      "tokens": { "ink": "#294240", "muted": "#536b67", "canvas": "#f1f5f1", "line": "#d4dfd6", "surface-soft": "#e6eee7", "accent": "#26716a", "accent-hover": "#1d5853", "accent-soft": "#dcebe4", "focus": "#26716a", "font-body": "\"Avenir Next\", \"Segoe UI\", sans-serif", "font-heading": "\"Avenir Next\", \"Segoe UI\", sans-serif" }
+    },
+    {
+      "id": "plum", "label": "Plum & paper", "description": "An understated research notebook.",
+      "tokens": { "ink": "#3d3442", "muted": "#665c6b", "canvas": "#f6f2f3", "line": "#e0d8df", "surface-soft": "#eee7ed", "accent": "#794b78", "accent-hover": "#603a60", "accent-soft": "#eadde9", "focus": "#794b78", "font-body": "\"Helvetica Neue\", Arial, sans-serif", "font-heading": "Georgia, \"Times New Roman\", serif" }
+    }
+  ]
+}

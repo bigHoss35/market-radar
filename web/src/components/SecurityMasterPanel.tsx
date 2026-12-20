@@ -278,7 +278,7 @@ export function SecurityMasterPanel({
                   <small>
                     {connectors.market_data.credentials_configured
                       ? `Automation is ${connectors.security_master.alpaca_refresh_state.replaceAll("-", " ")}.`
-                      : "Add Alpaca paper keys in System → Collection → Connection first."}
+                        : "Add Alpaca paper keys in Explore → Collection → Connection first."}
                   </small>
                 </div>
                 <button

@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "layers": [
+    { "id": "collection", "label": "Collection", "title": "Start at the source.", "description": "How prices find their way here.", "action": "Open collection" },
+    { "id": "companies", "label": "Companies", "title": "Put a name to it.", "description": "The company behind each symbol.", "action": "Explore companies" },
+    { "id": "saved", "label": "Saved data", "title": "Nothing lost along the way.", "description": "Follow an observation into storage.", "action": "Open saved data" },
+    { "id": "models", "label": "Models", "title": "Learn from what happened.", "description": "Inside the model, one idea at a time.", "action": "Explore models" },
+    { "id": "settings", "label": "Settings", "title": "Find the rules underneath.", "description": "The choices that shape the system.", "action": "Review settings" }
+  ]
+}

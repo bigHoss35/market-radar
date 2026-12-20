@@ -1,5 +1,10 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import "./splash.css";
+import { useWorkspaceNavigation } from "./navigation";
+import { Exploration } from "./components/Exploration";
+import { AppearancePanel } from "./components/AppearancePanel";
+import { useAppearance } from "./appearance";
+import brand from "./config/brand.json";
 import { levelFromQuestion, loadInitialBundle, loadMoment } from "./api";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { IntakePanel } from "./components/IntakePanel";
@@ -35,8 +40,10 @@ const levels = presentation.levels as Array<{
 }>;
 
 export default function App() {
-  const [entered, setEntered] = useState(false);
-  const [workspace, setWorkspace] = useState<"market" | "explain">("market");
+  const { appearance, setAppearance } = useAppearance();
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const { path, go } = useWorkspaceNavigation();
+  const entered = path !== "";
   const [bundle, setBundle] = useState<DemoBundle | null>(null);
   const [level, setLevel] = useState<DisclosureLevel>("overview");
   const [visited, setVisited] = useState<DisclosureLevel[]>(["overview"]);
@@ -44,14 +51,15 @@ export default function App() {
   const [question, setQuestion] = useState("");
   const [questionOpen, setQuestionOpen] = useState(false);
   const [loadingMoment, setLoadingMoment] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [systemMenuOpen, setSystemMenuOpen] = useState(false);
-  const [dataView, setDataView] = useState<"entities" | "intake" | "pipeline" | null>(null);
-  const [operationsView, setOperationsView] = useState<"status" | "connection" | null>(null);
-  const [modelLabOpen, setModelLabOpen] = useState(false);
+  const [momentPickerOpen, setMomentPickerOpen] = useState(false);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [timeline, setTimeline] = useState<EvidenceItem[]>([]);
-  const systemMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (path !== "explore/saved/trace") return;
+    document.getElementById("main-content")?.focus();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [path]);
 
   useEffect(() => {
     if (!entered) {
@@ -64,24 +72,6 @@ export default function App() {
     }
     return undefined;
   }, [entered]);
-
-  useEffect(() => {
-    if (!systemMenuOpen) return undefined;
-    function closeMenu(event: KeyboardEvent) {
-      if (event.key === "Escape") setSystemMenuOpen(false);
-    }
-    function closeMenuOnOutsidePress(event: PointerEvent) {
-      if (event.target instanceof Node && !systemMenuRef.current?.contains(event.target)) {
-        setSystemMenuOpen(false);
-      }
-    }
-    document.addEventListener("keydown", closeMenu);
-    document.addEventListener("pointerdown", closeMenuOnOutsidePress);
-    return () => {
-      document.removeEventListener("keydown", closeMenu);
-      document.removeEventListener("pointerdown", closeMenuOnOutsidePress);
-    };
-  }, [systemMenuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -134,14 +124,17 @@ export default function App() {
 
   if (!entered) {
     return (
+      <>
       <Splash
+        onAppearance={() => setAppearanceOpen(true)}
         onEnter={() => {
           document.documentElement.scrollTop = 0;
           document.body.scrollTop = 0;
-          setWorkspace("market");
-          setEntered(true);
+          go("stocks");
         }}
       />
+      {appearanceOpen && <AppearancePanel selected={appearance.id} onSelect={setAppearance} onClose={() => setAppearanceOpen(false)} />}
+      </>
     );
   }
 
@@ -162,82 +155,40 @@ export default function App() {
   return (
     <div className="app-shell">
       <header className="site-header">
-        <button className="brand brand-button" type="button" onClick={() => setEntered(false)} aria-label="Return to Market Radar welcome">
-          <span>Market Radar</span>
+        <button className="brand brand-button" type="button" onClick={() => go("")} aria-label={`Return to ${brand.name} welcome`}>
+          <span className="brand-thread" aria-hidden="true" /><span>{brand.name}</span>
         </button>
         <div className="header-actions">
           <nav className="primary-nav" aria-label="Main navigation">
-            <button
-              type="button"
-              className={workspace === "market" ? "is-active" : ""}
-              aria-current={workspace === "market" ? "page" : undefined}
-              onClick={() => setWorkspace("market")}
-            >
-              Trading
-            </button>
-            <button
-              type="button"
-              className={workspace === "explain" ? "is-active" : ""}
-              aria-current={workspace === "explain" ? "page" : undefined}
-              onClick={() => setWorkspace("explain")}
-            >
-              Why?
-            </button>
-            <div
-              ref={systemMenuRef}
-              className="primary-nav-menu"
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) setSystemMenuOpen(false);
-              }}
-            >
-              <button
-                id="system-menu-trigger"
-                type="button"
-                className={dataView !== null || operationsView !== null || modelLabOpen || settingsOpen ? "is-active" : ""}
-                aria-expanded={systemMenuOpen}
-                aria-haspopup="menu"
-                onClick={() => setSystemMenuOpen((open) => !open)}
-              >
-                System <span aria-hidden="true">⌄</span>
-              </button>
-              {systemMenuOpen && (
-                <div className="primary-nav-popover" role="menu" aria-label="System tools">
-                  <button type="button" role="menuitem" onClick={() => { setDataView("entities"); setSystemMenuOpen(false); }}>
-                    <strong>Companies</strong>
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => { setOperationsView("status"); setSystemMenuOpen(false); }}>
-                    <strong>Collection</strong>
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => { setDataView("pipeline"); setSystemMenuOpen(false); }}>
-                    <strong>Saved data</strong>
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => { setDataView("intake"); setSystemMenuOpen(false); }}>
-                    <strong>Add test data</strong>
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => { setModelLabOpen(true); setSystemMenuOpen(false); }}>
-                    <strong>Models</strong>
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => { setSettingsOpen(true); setSystemMenuOpen(false); }}>
-                    <strong>Settings</strong>
-                  </button>
-                </div>
-              )}
-            </div>
+            <button type="button" className={path.startsWith("stocks") ? "is-active" : ""} aria-current={path.startsWith("stocks") ? "page" : undefined} onClick={() => go("stocks")}>Stocks</button>
+            <button id="explore-trigger" type="button" className={path.startsWith("explore") ? "is-active" : ""} aria-current={path.startsWith("explore") ? "page" : undefined} onClick={() => go("explore/collection")}>Explore</button>
           </nav>
           <button className="text-action glossary-trigger" type="button" onClick={() => setGlossaryOpen(true)}>Glossary</button>
-          <span className="fictional-badge">Practice</span>
         </div>
       </header>
 
-      {workspace === "market" ? (
-        <MarketDashboard mode={bundle.mode} onOpenReplay={() => setWorkspace("explain")} />
-      ) : (
-      <main id="main-content">
+      {path.startsWith("stocks") ? (
+        <MarketDashboard
+          key={path.split("/")[1] ?? "companies"}
+          mode={bundle.mode}
+          selectedSymbol={path.split("/")[1] ?? null}
+          view={(path.split("/")[2] ?? "price") as "price" | "replay" | "evidence" | "simulation"}
+          onSelectSymbol={(symbol) => go(symbol ? `stocks/${symbol}` : "stocks")}
+          onViewChange={(view) => go(`stocks/${path.split("/")[1]}${view === "price" ? "" : `/${view}`}`)}
+        />
+      ) : path === "explore/saved/trace" ? (
+      <main id="main-content" className="trace-workspace" tabIndex={-1}>
+        <nav className="exploration-trail" aria-label="Your path">
+          <button type="button" onClick={() => go("explore/saved/open")}>← Back to saved data</button>
+          <span aria-current="page">Explore / Saved data / Trace a result</span>
+        </nav>
         <section className="hero" aria-labelledby="page-title">
-          <h1 id="page-title">Why?</h1>
+          <h1 id="page-title">Trace a result</h1>
+          <p className="plain-note">A fictional Aster example, from observation to evidence.</p>
+          <button className="text-action" type="button" aria-expanded={momentPickerOpen} onClick={() => setMomentPickerOpen((open) => !open)}>{momentPickerOpen ? "Keep this moment" : "Choose another moment"}</button>
         </section>
 
-        <section className="replay-card" aria-labelledby="timeline-title">
+        {momentPickerOpen && <section className="replay-card" aria-labelledby="timeline-title">
           <div className="replay-heading">
             <div>
               <h2 id="timeline-title">{presentation.demo.displayName}</h2>
@@ -303,25 +254,13 @@ export default function App() {
               Next moment
             </button>
           </div>
-        </section>
+        </section>}
 
-        <nav className="story-nav" aria-label="Explanation depth">
-          {levels.map((item, index) => {
-            const available = visited.includes(item.id) || index <= currentIndex;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={level === item.id ? "is-active" : ""}
-                disabled={!available}
-                aria-current={level === item.id ? "step" : undefined}
-                onClick={() => openLevel(item.id)}
-              >
-                <span>{index + 1}</span>
-                {item.navLabel}
-              </button>
-            );
-          })}
+        <nav className="story-trail" aria-label="Explanation depth">
+          {levels.filter((item, index) => visited.includes(item.id) && index <= currentIndex).map((item) => (
+            item.id === level ? <span key={item.id} aria-current="step">{item.navLabel}</span> :
+              <button key={item.id} type="button" onClick={() => openLevel(item.id)}>{item.navLabel} <span aria-hidden="true">/</span></button>
+          ))}
         </nav>
 
         <section
@@ -404,67 +343,33 @@ export default function App() {
           )}
         </section>
       </main>
-      )}
-
-      <footer className="site-footer">
-        <span>Practice only</span>
-        <span>{bundle.mode === "live" ? "Local API" : "Preview"}</span>
-      </footer>
-
-      {settingsOpen && (
-        <SettingsPanel
-          config={bundle.runtimeConfig}
-          mode={bundle.mode}
-          onClose={() => setSettingsOpen(false)}
-          onActivated={applyRuntimeConfig}
-        />
+      ) : (
+        <Exploration path={path} go={go}>
+          {path === "explore/collection/open" && <SessionOperationsPanel mode={bundle.mode} onOpenConnection={() => go("explore/collection/connection")} onClose={() => go("explore/collection")} />}
+          {path === "explore/collection/connection" && <LiveDataPanel mode={bundle.mode} editable={bundle.runtimeConfig.editable} onBack={() => go("explore/collection/open")} onClose={() => go("explore/collection")} />}
+          {path === "explore/companies/open" && <SecurityMasterPanel mode={bundle.mode} editable={bundle.runtimeConfig.editable} onClose={() => go("explore/companies")} />}
+          {path === "explore/saved/open" && <IngestionPanel mode={bundle.mode} onClose={() => go("explore/saved")} onTrace={() => go("explore/saved/trace")} onAddTestData={() => go("explore/saved/intake")} />}
+          {path === "explore/saved/intake" && <IntakePanel mode={bundle.mode} onClose={() => go("explore/saved/open")} />}
+          {path === "explore/models/open" && <ModelLabPanel mode={bundle.mode} onClose={() => go("explore/models")} />}
+          {path === "explore/settings/open" && <SettingsPanel config={bundle.runtimeConfig} mode={bundle.mode} onClose={() => go("explore/settings")} onActivated={applyRuntimeConfig} />}
+        </Exploration>
       )}
       {glossaryOpen && <GlossaryPanel onClose={() => setGlossaryOpen(false)} />}
-      {dataView === "intake" && (
-        <IntakePanel mode={bundle.mode} onClose={() => setDataView(null)} />
-      )}
-      {dataView === "pipeline" && (
-        <IngestionPanel mode={bundle.mode} onClose={() => setDataView(null)} />
-      )}
-      {dataView === "entities" && (
-        <SecurityMasterPanel
-          mode={bundle.mode}
-          editable={bundle.runtimeConfig.editable}
-          onClose={() => setDataView(null)}
-        />
-      )}
-      {operationsView === "connection" && (
-        <LiveDataPanel
-          mode={bundle.mode}
-          editable={bundle.runtimeConfig.editable}
-          onBack={() => setOperationsView("status")}
-          onClose={() => setOperationsView(null)}
-        />
-      )}
-      {modelLabOpen && (
-        <ModelLabPanel mode={bundle.mode} onClose={() => setModelLabOpen(false)} />
-      )}
-      {operationsView === "status" && (
-        <SessionOperationsPanel
-          mode={bundle.mode}
-          onOpenConnection={() => setOperationsView("connection")}
-          onClose={() => setOperationsView(null)}
-        />
-      )}
     </div>
   );
 }
 
 function Splash({
-  onEnter
+  onEnter,
+  onAppearance
 }: {
   onEnter: () => void;
+  onAppearance: () => void;
 }) {
   return (
     <main id="main-content" className="splash-screen">
       <header className="splash-header">
-        <span className="splash-wordmark">Market Radar</span>
-        <span className="splash-mode">Practice mode</span>
+        <span className="splash-wordmark">{brand.name}</span>
       </header>
 
       <div className="splash-home">
@@ -487,7 +392,7 @@ function Splash({
           </svg>
         </div>
       </div>
-      <footer className="splash-note">Practice money. No real trades.</footer>
+      <footer className="splash-note"><span>Fictional data. No real trades.</span><button className="text-action" type="button" onClick={onAppearance}>Change the mood</button></footer>
     </main>
   );
 }
@@ -614,7 +519,7 @@ function Fusion({ projections }: { projections: FusionProjection[] }) {
         })}
       </div>
       <p className="plain-note">
-        Preferred by policy, not proven true. Review the policy in System → Settings.
+        Preferred by policy, not proven true. Review the policy in Explore → Settings.
       </p>
     </div>
   );

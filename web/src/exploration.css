@@ -1,0 +1,79 @@
+/* Progressive composition: one destination, one layer, one clear way back. */
+.brand-thread { width: 5px; height: 18px; background: var(--accent); margin-right: .65rem; transform: skewY(-25deg); }
+.site-header { position: relative; }
+.market-dashboard, .exploration, .trace-workspace { padding-block: 2.25rem 4rem; }
+.market-dashboard { max-width: 850px; }
+.market-dashboard:focus, .trace-workspace:focus { outline: none; }
+.company-intro h1, .exploration-layer h1, .market-focus h1, .settings-header h2, .topic-heading { font-family: var(--font-heading, inherit); }
+.demo-context { display: flex; align-items: center; gap: .6rem; margin: 0 0 1.75rem; font-size: .6875rem; color: var(--muted); }
+.demo-context > span { display: block; width: 5px; height: 5px; background: var(--accent); }
+.company-intro { margin-bottom: 1.75rem; }
+.company-intro h1 { margin: .5rem 0 1rem; font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.2; font-weight: 400; letter-spacing: -.04em; }
+.company-picker { border-top: 1px solid var(--line); }
+.company-picker button { width: 100%; display: grid; grid-template-columns: 2.5rem 1fr auto; align-items: center; gap: 1rem; padding: 1.1rem .5rem; text-align: left; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--line); }
+.company-index { font: .6875rem var(--font-mono); color: var(--accent); }
+.company-name { font-size: clamp(1.2rem, 3vw, 1.5rem); font-weight: 400; letter-spacing: -.025em; }
+.company-name small { display: block; font: .6875rem var(--font-mono); color: var(--muted); margin-top: .45rem; letter-spacing: .025em; }
+.company-arrow { color: var(--accent); font-size: 1.25rem; }
+.company-picker button:hover { background: var(--accent-soft); }
+.exploration-trail { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin: 0 0 2rem; color: var(--muted); font-size: .75rem; }
+.exploration-trail button, .story-trail button, .layer-navigation button { border: 0; background: transparent; color: var(--ink); padding: .35rem 0; }
+.exploration-trail button:hover, .story-trail button:hover, .layer-navigation button:hover { color: var(--accent); }
+.exploration { max-width: 900px; }
+.exploration-stage:focus { outline: none; }
+.exploration-layer { max-width: 660px; margin: 4rem auto 0; padding: 1rem 0 0 2rem; border-left: 2px solid var(--accent); }
+.layer-number { display: block; color: var(--accent); font: .8125rem var(--font-mono); margin-bottom: 2.5rem; }
+.layer-number span { color: var(--muted); font-size: .625rem; }
+.exploration-layer h1 { font-size: clamp(1.9rem, 4vw, 2.75rem); font-weight: 400; line-height: 1.15; letter-spacing: -.04em; max-width: 18ch; margin: 0; }
+.exploration-layer > p { color: var(--muted); margin: 1.25rem 0 2.5rem; font-size: .9375rem; }
+.thread-action { display: inline-flex; align-items: center; justify-content: space-between; gap: 3rem; border: 0; border-bottom: 1px solid var(--accent); color: var(--accent); background: transparent; padding: .85rem 0; font-size: .9375rem; }
+.thread-action:hover { color: var(--accent-hover); border-color: var(--accent-hover); }
+.thread-action > span { font-size: 1.125rem; }
+.layer-navigation { display: flex; justify-content: space-between; align-items: center; gap: 2rem; margin-top: 5rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .75rem; }
+.layer-navigation > span { color: var(--muted); }
+.embedded-panel.flow-dialog, .embedded-panel.settings-dialog, .embedded-panel.intake-dialog { width: 100%; max-width: none; height: auto; max-height: none; overflow: visible; border: 0; border-radius: 0; box-shadow: none; padding: 0; background: transparent; }
+.embedded-panel > .settings-header > .icon-button { display: none; }
+.embedded-panel .settings-header { padding-top: 0; }
+.embedded-panel .settings-actions { justify-content: flex-start; }
+.thread-branches { display: grid; border-top: 1px solid var(--line); margin-top: 2rem; }
+.thread-branches button { display: flex; justify-content: space-between; border: 0; border-bottom: 1px solid var(--line); padding: 1rem 0; background: transparent; color: var(--ink); text-align: left; }
+.thread-branches button span { color: var(--accent); }
+.thread-branches button:hover { color: var(--accent); }
+.market-dashboard .market-focus { border: 0; padding: 0; background: transparent; }
+.market-focus h1 { font-size: clamp(1.75rem, 3vw, 2.4rem); letter-spacing: -.035em; font-weight: 400; margin: 0; line-height: 1.15; }
+.market-focus .market-chart { margin-top: 2rem; height: 17rem; }
+.market-focus .market-chart-active { stroke: var(--accent); }
+.market-focus .market-chart-point { stroke: var(--accent); }
+.market-focus .market-reveal { margin-top: 1.5rem; }
+.market-focus .semantic-moment { margin-top: 2rem; }
+.market-focus .replay-heading h2, .market-focus .stock-drilldown h2 { font-size: 1.125rem; letter-spacing: -.02em; }
+.market-focus .semantic-moment h2 { font-size: 1.25rem; letter-spacing: -.02em; }
+.stock-next { display: flex; align-items: center; justify-content: space-between; gap: 2rem; margin-top: 2rem; }
+.market-focus .paper-lab { border-top: 0; padding-top: 2rem; }
+.market-focus .paper-lab header p:last-child { display: block; }
+.story-trail { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: .75rem; color: var(--muted); }
+.story-trail button span { padding-left: .7rem; color: var(--muted); }
+.story-trail [aria-current] { color: var(--accent); }
+.trace-workspace .hero { padding-top: 0; }
+.trace-workspace .hero h1 { margin-bottom: .75rem; }
+.trace-workspace .hero > .text-action { margin-top: .5rem; }
+.appearance-dialog { max-width: 34rem; }
+.appearance-choices { display: grid; margin: 1.5rem 0; border-top: 1px solid var(--line); }
+.appearance-choices button { display: grid; grid-template-columns: 3rem 1fr 1rem; align-items: center; gap: 1rem; width: 100%; text-align: left; background: transparent; color: var(--ink); border: 0; border-bottom: 1px solid var(--line); padding: 1.1rem .25rem; }
+.appearance-choices button:hover { background: var(--surface-soft); }
+.appearance-choices button[aria-pressed="true"] { background: var(--accent-soft); }
+.appearance-choices strong { display: block; font-size: .9375rem; font-weight: 500; }
+.appearance-choices small { display: block; font-size: .75rem; color: var(--muted); line-height: 1.5; margin-top: .25rem; }
+.appearance-swatch { display: grid; place-items: center; width: 3rem; height: 3.5rem; border-left: 2px solid; font-size: 1.25rem; }
+.appearance-selected { color: var(--accent); }
+
+@media (max-width: 720px) {
+  .market-dashboard, .exploration, .trace-workspace { padding-top: 1.5rem; }
+  .company-picker button { grid-template-columns: 1.5rem 1fr auto; gap: .75rem; padding-block: 1.35rem; }
+  .exploration-layer { margin-top: 2rem; padding-left: 1.25rem; }
+  .layer-number { margin-bottom: 2rem; }
+  .layer-navigation { gap: 1rem; margin-top: 4rem; }
+  .exploration-trail > span { font-size: .6875rem; }
+  .market-focus .market-chart { height: 13rem; }
+  .stock-next { align-items: flex-start; flex-direction: column; gap: 1.5rem; }
+}

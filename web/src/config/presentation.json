@@ -19,7 +19,7 @@
     },
     {
       "id": "evidence",
-      "navLabel": "Why",
+      "navLabel": "Evidence",
       "eyebrow": "Supporting observations",
       "title": "Why did the state change?",
       "nextLabel": "How were sources combined?"

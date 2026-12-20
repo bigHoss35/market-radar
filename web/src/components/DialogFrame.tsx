@@ -1,4 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
+
+export const EmbeddedPanelContext = createContext(false);
 
 /** Native modality keeps focus and pointer input inside the active tool. */
 export function DialogFrame({ className, labelledBy, onClose, children }: {
@@ -8,8 +10,10 @@ export function DialogFrame({ className, labelledBy, onClose, children }: {
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const embedded = useContext(EmbeddedPanelContext);
 
   useEffect(() => {
+    if (embedded) return;
     const dialog = ref.current!;
     const opener = document.activeElement;
     const previousOverflow = document.body.style.overflow;
@@ -21,10 +25,12 @@ export function DialogFrame({ className, labelledBy, onClose, children }: {
       if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) {
         opener.focus();
       } else {
-        document.getElementById("system-menu-trigger")?.focus();
+        document.getElementById("explore-trigger")?.focus();
       }
     };
-  }, []);
+  }, [embedded]);
+
+  if (embedded) return <section className={`embedded-panel ${className}`} aria-labelledby={labelledBy}>{children}</section>;
 
   return (
     <dialog

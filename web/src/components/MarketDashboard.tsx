@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { loadMarketDashboard, loadMarketReplay, loadPaperLab } from "../api";
 import { formatFriendlyTime, formatUtcTime } from "../format";
 import type {
@@ -13,27 +13,36 @@ const PLAYBACK_INTERVAL_MS = 650;
 
 export function MarketDashboard({
   mode,
-  onOpenReplay
+  selectedSymbol,
+  view,
+  onSelectSymbol,
+  onViewChange
 }: {
   mode: DemoBundle["mode"];
-  onOpenReplay: () => void;
+  selectedSymbol: string | null;
+  view: "price" | "replay" | "evidence" | "simulation";
+  onSelectSymbol: (symbol: string | null) => void;
+  onViewChange: (view: "price" | "replay" | "evidence" | "simulation") => void;
 }) {
   const [snapshot, setSnapshot] = useState<MarketDashboardSnapshot | null>(null);
   const [replay, setReplay] = useState<MarketReplayResponse | null>(null);
   const [paperLab, setPaperLab] = useState<PaperLabResponse | null>(null);
-  const [selectedSymbol, setSelectedSymbol] = useState("XYZF");
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const [basicsOpen, setBasicsOpen] = useState(false);
-  const [replayOpen, setReplayOpen] = useState(false);
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [followingLive, setFollowingLive] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    mainRef.current?.focus();
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (view !== "replay") setPlaying(false);
+  }, [selectedSymbol, view]);
 
   const selected = useMemo(
     () =>
-      snapshot?.instruments.find((instrument) => instrument.symbol === selectedSymbol) ??
-      snapshot?.instruments[0],
+      snapshot?.instruments.find((instrument) => instrument.symbol === selectedSymbol),
     [selectedSymbol, snapshot]
   );
 
@@ -85,7 +94,7 @@ export function MarketDashboard({
   }, [followingLive, mode, selected?.issuer_id, snapshot?.sequence]);
 
   useEffect(() => {
-    if (snapshot?.sequence === undefined) return;
+    if (view !== "simulation" || snapshot?.sequence === undefined) return;
     const controller = new AbortController();
     void loadPaperLab(mode, controller.signal)
       .then((nextPaperLab) => {
@@ -98,10 +107,10 @@ export function MarketDashboard({
         }
       });
     return () => controller.abort();
-  }, [mode, snapshot?.sequence]);
+  }, [mode, snapshot?.sequence, view]);
 
   useEffect(() => {
-    if (!playing || !replay || replay.points.length < 2) return;
+    if (view !== "replay" || !playing || !replay || replay.points.length < 2) return;
     const timer = window.setInterval(() => {
       setPlayhead((current) => {
         const last = replay.points.length - 1;
@@ -114,9 +123,13 @@ export function MarketDashboard({
       });
     }, PLAYBACK_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [playing, replay]);
+  }, [playing, replay, view]);
 
   const currentPoint = replay?.points[playhead];
+  useEffect(() => {
+    // Inspection is a fixed moment, even when entered from the moving live edge.
+    if (view === "evidence" && currentPoint) setFollowingLive(false);
+  }, [view, Boolean(currentPoint)]);
   const displayPrice = currentPoint?.price ?? selected?.last_price ?? 0;
   const firstPrice = replay?.points[0]?.price ?? displayPrice;
   const displayChange =
@@ -150,22 +163,22 @@ export function MarketDashboard({
   };
 
   return (
-    <main id="main-content" className="market-dashboard">
-      <section className="market-intro" aria-labelledby="market-title">
-        <div className="market-title-group">
-          <h1 id="market-title">Trading</h1>
-          <button className="text-action" type="button" aria-expanded={basicsOpen} aria-controls="trading-basics" onClick={() => setBasicsOpen((open) => !open)}>
-            {basicsOpen ? "Close guide" : "New to stocks?"}
+    <main id="main-content" className="market-dashboard" tabIndex={-1} ref={mainRef}>
+      <p className="demo-context"><span aria-hidden="true" />Fictional data · no real trades</p>
+      {selectedSymbol ? (
+        <nav className="exploration-trail" aria-label="Stock path">
+          <button type="button" onClick={() => view === "price" ? onSelectSymbol(null) : onViewChange(view === "evidence" ? "replay" : "price")}>
+            ← {view === "price" ? "All companies" : view === "evidence" ? "Replay" : selected?.company_name ?? "Company"}
           </button>
-        </div>
-        <div className="stream-status" aria-live="polite">
-          <span className="live-dot" aria-hidden="true" />
-          <div>
-            <strong>{feedModeLabel(snapshot?.mode)}</strong>
-            <small>{snapshot ? `#${snapshot.sequence}` : "Loading…"}</small>
-          </div>
-        </div>
-      </section>
+          {view !== "price" && <span aria-current="page">{view === "replay" ? "Replay the day" : view === "evidence" ? "Inside this moment" : "Simulation"}</span>}
+        </nav>
+      ) : (
+        <section className="company-intro" aria-labelledby="market-title">
+          <p className="eyebrow">Take a closer look</p>
+          <h1 id="market-title">Start with a company.</h1>
+          <button className="text-action" type="button" aria-expanded={basicsOpen} aria-controls="trading-basics" onClick={() => setBasicsOpen((open) => !open)}>{basicsOpen ? "Close guide" : "New to stocks?"}</button>
+        </section>
+      )}
 
       {basicsOpen && (
         <section id="trading-basics" className="basics-guide" aria-label="Stock basics">
@@ -179,64 +192,44 @@ export function MarketDashboard({
 
       {loadError && (
         <div className="notice notice-neutral" role="status">
-          Live data could not be refreshed. The last confirmed view remains visible. {loadError}
+          Prices could not be refreshed. The last saved view remains visible. {loadError}
         </div>
       )}
 
-      {!snapshot || !selected || !replay || !currentPoint ? (
-        <section className="market-loading" aria-live="polite">Preparing the market view…</section>
+      {!snapshot ? (
+        <section className="market-loading" aria-live="polite">Loading companies…</section>
+      ) : !selectedSymbol ? (
+        <section className="company-picker" aria-label="Choose a company">
+          {snapshot.instruments.map((instrument, index) => (
+            <button key={instrument.listing_id} type="button" onClick={() => onSelectSymbol(instrument.symbol)}>
+              <span className="company-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+              <span className="company-name">{instrument.company_name}<small>{instrument.symbol}</small></span>
+              <span className="company-arrow" aria-hidden="true">↗</span>
+            </button>
+          ))}
+        </section>
+      ) : !selected ? (
+        <p role="status">That company is not in this demo. Choose All companies to return.</p>
+      ) : !replay || !currentPoint ? (
+        <section className="market-loading" aria-live="polite">Opening the price history…</section>
       ) : (
         <>
-          <div className="market-layout">
-          <section className="watch-strip" aria-label="Choose a stock to inspect">
-            {snapshot.instruments.map((instrument) => (
-              <button
-                key={instrument.listing_id}
-                type="button"
-                className={instrument.symbol === selected.symbol ? "is-selected" : ""}
-                aria-pressed={instrument.symbol === selected.symbol}
-                onClick={() => {
-                  setSelectedSymbol(instrument.symbol);
-                  setDetailsOpen(false);
-                  setReplayOpen(false);
-                }}
-              >
-                <span><strong>{instrument.symbol}</strong><small>{instrument.company_name}</small></span>
-                <span className="watch-price">${instrument.last_price.toFixed(2)}</span>
-                <span className={instrument.change_percent >= 0 ? "price-up" : "price-down"}>
-                  {instrument.change_percent >= 0 ? "+" : ""}{instrument.change_percent.toFixed(2)}%
-                </span>
-              </button>
-            ))}
-          </section>
-
           <section className="market-focus" aria-labelledby="selected-stock-title">
             <header>
               <div>
-                <p className="market-symbol">{selected.symbol} <span>Fictional stock</span></p>
-                <h2 id="selected-stock-title">{selected.company_name}</h2>
+                <p className="market-symbol">{selected.symbol}</p>
+                <h1 id="selected-stock-title">{selected.company_name}</h1>
               </div>
-              <div className="market-price" aria-live="polite">
+              {view !== "simulation" && <div className="market-price" aria-live="polite">
                 <small>Per share</small>
                 <strong>${displayPrice.toFixed(2)}</strong>
                 <span className={displayChange >= 0 ? "price-up" : "price-down"}>
                   {displayChange >= 0 ? "+" : ""}{displayChange.toFixed(2)}% from start
                 </span>
-              </div>
+              </div>}
             </header>
 
-            <div className="market-actions" aria-label="Market actions">
-              <button className="button button-quiet" type="button" aria-expanded={replayOpen} onClick={() => setReplayOpen((open) => !open)}>
-                {replayOpen ? "Close replay" : "Replay"}
-              </button>
-              <button className="button button-quiet" type="button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>
-                {detailsOpen ? "Close company" : "Company"}
-              </button>
-              <button className="button button-quiet" type="button" onClick={onOpenReplay}>
-                Why?
-              </button>
-            </div>
-
+            {(view === "price" || view === "replay") && <>
             <Sparkline
               values={chartValues}
               activeIndex={playhead}
@@ -244,27 +237,20 @@ export function MarketDashboard({
             />
             <div className="chart-scale" aria-label="Chart time range">
               <span>{formatFriendlyTime(replay.points[0]?.source_event_time_utc ?? replay.points[0]?.received_at_utc ?? currentPoint.received_at_utc)}</span>
-              <span>Fictional prices</span>
+              <span>Price per share · ET</span>
               <span>{formatFriendlyTime(replay.points.at(-1)?.source_event_time_utc ?? replay.points.at(-1)?.received_at_utc ?? currentPoint.received_at_utc)}</span>
             </div>
 
-            {replayOpen && (
+            </>}
+
+            {view === "replay" && (
               <div className="market-reveal">
-                <section className="semantic-moment" aria-labelledby="semantic-state-title">
-                  <div>
-                    <p className="eyebrow">Pattern</p>
-                    <h3 id="semantic-state-title">{currentPoint.semantic_state}</h3>
-                  </div>
-                  <div className="state-chips" aria-label="Semantic context">
-                    <span>{currentPoint.session_state}</span>
-                    <span>{transitionLabel(currentPoint.transition.status)}</span>
-                  </div>
-                </section>
+
 
                 <section className="replay-console" aria-labelledby="replay-title">
                   <div className="replay-heading">
                     <div>
-                      <h3 id="replay-title">Replay</h3>
+                      <h2 id="replay-title">Replay</h2>
                     </div>
                     <span className={atLiveEdge ? "edge-badge is-live" : "edge-badge"}>
                       {atLiveEdge ? "Latest" : `${playhead + 1} / ${replay.points.length}`}
@@ -293,20 +279,31 @@ export function MarketDashboard({
                   </div>
                 </section>
 
+                <button className="thread-action" type="button" onClick={() => { setPlaying(false); onViewChange("evidence"); }}>Read this moment<span aria-hidden="true">↗</span></button>
+              </div>
+            )}
+
+            {view === "evidence" && <>
+                <section className="semantic-moment" aria-labelledby="semantic-state-title">
+                  <div>
+                    <p className="eyebrow">Pattern</p>
+                    <h2 id="semantic-state-title">{currentPoint.semantic_state}</h2>
+                  </div>
+                  <div className="state-chips" aria-label="Semantic context">
+                    <span>{currentPoint.session_state}</span>
+                    <span>{transitionLabel(currentPoint.transition.status)}</span>
+                  </div>
+                </section>
                 <div className="quote-row">
                   <div><span>Buyer offers</span><strong>{formatQuote(currentPoint.bid_price)}</strong></div>
                   <div><span>Seller asks</span><strong>{formatQuote(currentPoint.ask_price)}</strong></div>
                   <div><span>Shares traded</span><strong>{currentPoint.volume?.toLocaleString() ?? "Not supplied"}</strong></div>
                   <div><span>Source time</span><strong>{formatFriendlyTime(currentPoint.source_event_time_utc ?? currentPoint.received_at_utc)}</strong></div>
                 </div>
-              </div>
-            )}
-
-            {detailsOpen && (
               <div className="stock-drilldown">
                 <section>
                   <p className="eyebrow">Identity</p>
-                  <h3>What this symbol means</h3>
+                  <h2>What this symbol means</h2>
                   <ol>
                     <li><span>Company</span><strong>{selected.company_name}</strong><code>{selected.issuer_id}</code></li>
                     <li><span>Share</span><strong>{selected.security_name}</strong><code>{selected.security_id}</code></li>
@@ -316,7 +313,7 @@ export function MarketDashboard({
                 </section>
                 <section>
                   <p className="eyebrow">Source</p>
-                  <h3>Where this came from</h3>
+                  <h2>Where this came from</h2>
                   <dl>
                     <div><dt>Source</dt><dd>{replay.source.name}</dd></div>
                     <div><dt>Covers</dt><dd>{replay.source.coverage}</dd></div>
@@ -329,13 +326,13 @@ export function MarketDashboard({
                   <p className="plain-note">One source. Not a verified fact.</p>
                 </section>
               </div>
-            )}
+            </>}
+            {view === "price" && <div className="stock-next">
+              <button className="thread-action" type="button" onClick={() => onViewChange("replay")}>Replay this day<span aria-hidden="true">↗</span></button>
+              <button className="text-action" type="button" onClick={() => onViewChange("simulation")}>Explore a simulation</button>
+            </div>}
+            {view === "simulation" && (paperLab ? <PaperLabCard lab={paperLab} /> : <p role="status">Loading the whole-day simulation…</p>)}
           </section>
-          </div>
-
-          {paperLab && <PaperLabCard lab={paperLab} />}
-
-          <p className="market-disclaimer">Practice data · no real trades</p>
         </>
       )}
     </main>
@@ -343,22 +340,18 @@ export function MarketDashboard({
 }
 
 function PaperLabCard({ lab }: { lab: PaperLabResponse }) {
-  const [open, setOpen] = useState(false);
   const profit = lab.net_profit_loss_micros / 1_000_000;
   const recent = lab.actions.slice(-4).reverse();
   return (
     <section className="paper-lab" aria-labelledby="paper-lab-title">
       <header>
         <div>
-          <p className="eyebrow">Practice money</p>
-          <h2 id="paper-lab-title">Practice</h2>
+          <p className="eyebrow">Simulated money · whole portfolio</p>
+          <h2 id="paper-lab-title">A day of testing ideas</h2>
+          <p>Across all four fictional stocks, not just this company.</p>
         </div>
-        <button className="button button-quiet" type="button" onClick={() => setOpen((value) => !value)}>
-          {open ? "Close" : "Open"}
-        </button>
       </header>
-      {open && (
-        <div className="paper-reveal">
+      <div className="paper-reveal">
           <div className="paper-summary">
             <div><span>Value</span><strong>{formatMicros(lab.ending_net_liquidation_micros)}</strong></div>
             <div><span>Change</span><strong className={profit >= 0 ? "price-up" : "price-down"}>{profit >= 0 ? "+" : ""}{formatMicros(lab.net_profit_loss_micros)}</strong></div>
@@ -396,15 +389,8 @@ function PaperLabCard({ lab }: { lab: PaperLabResponse }) {
             </section>
           </div>
         </div>
-      )}
     </section>
   );
-}
-
-function feedModeLabel(mode?: MarketDashboardSnapshot["mode"]): string {
-  if (mode === "spoofed-live") return "Demo";
-  if (mode === "archive-replay") return "Saved";
-  return mode === "fictional-preview" ? "Preview" : "Loading";
 }
 
 function transitionLabel(status: MarketReplayPoint["transition"]["status"]): string {

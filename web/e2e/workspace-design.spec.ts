@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import axe from "axe-core";
+import { openTool, chooseCompany } from "./exploration-helpers";
 
 async function checkAccessibility(page: Page) {
   // Audit the rendered state, including style invalidation after a step unlocks.
@@ -18,16 +19,16 @@ for (const width of [1280, 390]) {
     await page.clock.setFixedTime(new Date("2026-12-20T14:45:00Z"));
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
+    await expect(page).toHaveTitle("Seeker — Trading, with context.");
     await page.getByRole("button", { name: "Open workspace" }).click();
-    await expect(page.getByRole("heading", { name: "Aster Industries" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Start with a company." })).toBeVisible();
     await checkAccessibility(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await expect(page).toHaveScreenshot(`workspace-${width}.png`, { fullPage: true, animations: "disabled" });
 
     for (const tool of ["Companies", "Collection", "Saved data", "Add test data", "Models", "Settings"]) {
-      await page.getByRole("button", { name: /System/ }).click();
-      await page.getByRole("menuitem", { name: tool }).click();
-      const dialog = page.getByRole("dialog");
+      await openTool(page, tool);
+      const dialog = page.locator(".embedded-panel");
       await expect(dialog).toBeVisible();
       // These tools load asynchronously; wait for their public content, not a timer.
       if (tool === "Companies") await expect(dialog.getByText("Practice companies")).toBeVisible();
@@ -40,12 +41,11 @@ for (const width of [1280, 390]) {
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(width);
       await expect(dialog).toHaveScreenshot(`${tool.toLowerCase().replaceAll(" ", "-")}-${width}.png`, { animations: "disabled" });
-      // Native dialog must hold keyboard focus and restore it on Escape.
-      await page.keyboard.press("Tab");
-      expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
-      await page.keyboard.press("Escape");
-      await expect(dialog).toHaveCount(0);
-      await expect(page.getByRole("button", { name: /System/ })).toBeFocused();
+      // Tools are normal pages now: no focus-trapping modal or hidden navigation.
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.getByRole("navigation", { name: "Your path" }).getByRole("button").click();
+      if (tool !== "Add test data") await expect(dialog).toHaveCount(0);
+      await expect(page.locator(".exploration-stage")).toBeFocused();
     }
   });
 }
@@ -82,33 +82,70 @@ test("deeper inspection stays accessible without running external actions", asyn
   await page.getByRole("button", { name: "New to stocks?" }).click();
   await expect(page.getByText("A small ownership share in a company.")).toBeVisible();
   await page.getByRole("button", { name: "Close guide" }).click();
-  await page.getByRole("button", { name: "Replay", exact: true }).click();
-  await page.getByRole("button", { name: "Company", exact: true }).click();
-  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await chooseCompany(page);
+  await page.getByRole("button", { name: "Replay this day" }).click();
+  await checkAccessibility(page);
+  await page.getByRole("button", { name: "Read this moment" }).click();
   await checkAccessibility(page);
 
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Why?", exact: true }).click();
+  await openTool(page, "Trace a result");
   await checkAccessibility(page);
   for (const action of ["Show me why", "How were sources combined?", "Verify the audit trail"]) {
     await page.getByRole("button", { name: action }).click();
     await checkAccessibility(page);
   }
 
-  await page.getByRole("button", { name: /System/ }).click();
-  await page.getByRole("menuitem", { name: "Models" }).click();
+  await openTool(page, "Models");
   for (const topic of ["Model & inputs", "Tuning", "Evaluation", "Trace a prediction", "Training data"]) {
-    await page.getByRole("dialog").getByRole("button", { name: topic, exact: true }).click();
+    await page.locator(".embedded-panel").getByRole("button", { name: topic, exact: true }).click();
     await checkAccessibility(page);
-    await page.getByRole("dialog").getByRole("button", { name: "All topics" }).click();
-    await expect(page.getByRole("dialog").getByRole("button", { name: topic, exact: true })).toBeFocused();
+    await page.locator(".embedded-panel").getByRole("button", { name: "All topics" }).click();
+    await expect(page.locator(".embedded-panel").getByRole("button", { name: topic, exact: true })).toBeFocused();
   }
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /System/ }).click();
-  await page.getByRole("menuitem", { name: "Collection" }).click();
+  await openTool(page, "Collection");
   await page.getByRole("button", { name: "Connect Alpaca" }).click();
   for (const section of ["Setup", "Daily schedule", "Saved evidence"]) {
-    await page.getByRole("dialog").getByRole("button", { name: section, exact: true }).click();
+    await page.locator(".embedded-panel").getByRole("button", { name: section, exact: true }).click();
     await checkAccessibility(page);
-    await expect(page.getByRole("dialog")).toHaveScreenshot(`connection-${section.toLowerCase().replaceAll(" ", "-")}.png`, { animations: "disabled" });
+    await expect(page.locator(".embedded-panel")).toHaveScreenshot(`connection-${section.toLowerCase().replaceAll(" ", "-")}.png`, { animations: "disabled" });
   }
+});
+
+for (const [id, label] of [["ember", "Graphite & ember"], ["sea-glass", "Sea glass"], ["plum", "Plum & paper"]]) {
+  test(`appearance ${id} stays readable and survives navigation and reload`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-20T14:45:00Z"));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const opener = page.getByRole("button", { name: "Change the mood" });
+    await opener.click();
+    const dialog = page.getByRole("dialog", { name: "Change the mood" });
+    await dialog.getByRole("button", { name: new RegExp(label) }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-appearance", id!);
+    await expect(dialog.getByRole("button", { pressed: true })).toHaveCount(1);
+    await checkAccessibility(page);
+    await page.keyboard.press("Tab");
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(opener).toBeFocused();
+    await checkAccessibility(page);
+    await expect(page).toHaveScreenshot(`mood-${id}-mobile.png`, { fullPage: true, animations: "disabled" });
+    await page.getByRole("button", { name: "Open workspace" }).click();
+    await expect(page.getByRole("heading", { name: "Start with a company." })).toBeVisible();
+    await checkAccessibility(page);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-appearance", id!);
+    await chooseCompany(page);
+    await checkAccessibility(page);
+    await openTool(page, "Models");
+    await expect(page.getByText("Fictional model", { exact: true })).toBeVisible();
+    await checkAccessibility(page);
+  });
+}
+
+test("unknown links recover without selecting a company or performing an action", async ({ page }) => {
+  await page.goto("/#explore/collection/start");
+  await expect(page.getByRole("heading", { name: "Trading, with context." })).toBeVisible();
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Start with a company." })).toBeVisible();
+  await expect(page.getByRole("slider")).toHaveCount(0);
 });

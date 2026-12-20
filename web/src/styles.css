@@ -1,20 +1,20 @@
-/* Slate & chalk: one palette for the workspace and its inspection tools. */
+/* Graphite & ember: one palette for the workspace and its inspection tools. */
 :root {
-  color: #2c3a46;
-  background: #f4f6f6;
-  font-family: "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+  font-family: var(--font-body, "Helvetica Neue", Arial, sans-serif);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --ink: #2c3a46;
-  --muted: #596874;
-  --canvas: #f4f6f6;
-  --line: #dce2e5;
+  --ink: #293c41;
+  --muted: #596669;
+  --canvas: #f6f4ef;
+  --line: #dedfd8;
   --surface: #ffffff;
-  --surface-soft: #edf1f3;
-  --accent: #344c60;
-  --accent-hover: #263c4d;
-  --accent-soft: #e6edf1;
-  --focus: #526d86;
+  --surface-soft: #ebece5;
+  --accent: #ae422f;
+  --accent-hover: #903827;
+  --accent-soft: #f3e4dc;
+  --focus: #ae422f;
   --positive: #3b6957;
   --positive-soft: #e9f0ec;
   --negative: #97564d;
@@ -2543,7 +2543,7 @@ select {
 body {
   color: var(--ink);
   background: var(--canvas);
-  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-body, "Helvetica Neue", Arial, sans-serif);
   font-size: 0.9375rem;
   line-height: 1.55;
 }

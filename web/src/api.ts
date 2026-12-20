@@ -1028,7 +1028,7 @@ function fictionalIdentityResolution(symbol: string, at?: string): IdentityResol
           : "No claim matched the symbol, so policy retained the immutable provider subject.",
     uncertainties: [
       "The source does not supply a permanent security identifier or authoritative effective dates.",
-      "Known-from time is Market Radar receipt time, not source-effective valid time.",
+      "Known-from time is our receipt time, not source-effective valid time.",
       "Names, symbols, and venues remain source claims rather than objective truth."
     ],
     truth_status: "policy-projected-best-available-claim",

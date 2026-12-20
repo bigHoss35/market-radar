@@ -79,9 +79,9 @@ class WebContractTests(unittest.TestCase):
         self.assertIn("Replay playhead", dashboard)
         self.assertIn('aria-label="Latest observation"', dashboard)
         self.assertIn("onClick={jumpToLiveEdge}", dashboard)
-        self.assertIn("Practice data · no real trades", dashboard)
+        self.assertIn("Fictional data · no real trades", dashboard)
         self.assertIn("One source. Not a verified fact.", dashboard)
-        self.assertIn("Practice money", dashboard)
+        self.assertIn("Simulated money · whole portfolio", dashboard)
         self.assertIn("Pattern", dashboard)
         self.assertNotIn("Connected feed", dashboard)
 

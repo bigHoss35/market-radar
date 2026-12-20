@@ -6,10 +6,14 @@ import type { DemoBundle, IngestionHealth } from "../types";
 
 export function IngestionPanel({
   mode,
-  onClose
+  onClose,
+  onTrace,
+  onAddTestData
 }: {
   mode: DemoBundle["mode"];
   onClose: () => void;
+  onTrace: () => void;
+  onAddTestData: () => void;
 }) {
   const [health, setHealth] = useState<IngestionHealth | null>(null);
   const [error, setError] = useState("");
@@ -45,6 +49,11 @@ export function IngestionPanel({
       {!health && !error && <p className="flow-loading">Checking the fictional stream…</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {health && <HealthContent health={health} />}
+
+      <nav className="thread-branches" aria-label="Follow this data">
+        <button type="button" onClick={onTrace}>Trace a result<span aria-hidden="true">↗</span></button>
+        <button type="button" onClick={onAddTestData}>Add test data<span aria-hidden="true">↗</span></button>
+      </nav>
 
       <div className="settings-actions">
         <button className="button button-primary" type="button" onClick={onClose}>Done</button>

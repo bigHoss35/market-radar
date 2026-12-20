@@ -1,36 +1,41 @@
 # Market Radar web
 
-This React/TypeScript/Vite client is the human-friendly presentation layer for
-the fictional Rust vertical slice. The slate-and-chalk welcome has one
-**Open workspace** action. Its styles are isolated in `src/splash.css`, with
-capped heading size and a decorative lineage trace kept below the text.
-Shared workspace colors are centralized in `src/styles.css`. The desktop
-watchlist sits beside the chart and becomes a compact grid on narrow screens.
-The header's **Glossary** opens config-driven definitions from
-`src/config/glossary.json`: four categories, everyday search aliases, one
-definition at a time, examples and reviewed reading links. "New to stocks?"
-provides a short optional introduction without cluttering the initial view.
-The workspace has three top-level choices: **Trading**, **Why?**, and
-**System**. System is the doorway to Companies, Collection, Saved data,
-Add test data, Models, and Settings. Collection owns session readiness and
-market-data connection (Setup / Daily schedule / Saved evidence). Models uses
-`TopicExplorer` for single-branch exploration. All tools use native
-`DialogFrame` modality, Escape dismissal and opener focus restoration.
-The minimal four-stock dashboard
-can follow the spoofed full-day
-feed's live edge or play, pause, step, and scrub the exact stored replay.
-Selecting a stock reveals its company, security, listing, sector/industry,
-quote, volume, session segment, semantic state, boundary explanation, evidence
-window, feed coverage, and source/receipt timestamps one layer at a time. A
-simulation-only strategy section starts closed and reveals summary numbers,
-algorithm roles, risk decisions, rationales and end-of-day lineage on request.
-The guided
-replay then provides progressive disclosure: summary, evidence, source
-arbitration, and audit internals. System's Saved data task explains CDC
-progress and hot/warm/cold storage one layer at a time. Presentation labels,
-ordering, questions, state language, and field language live in
-`src/config/presentation.json`, which is a web projection of the ontology UI
-metadata. SHACL and the Rust runtime remain the validation authority.
+Seeker is the public-facing name of this React/TypeScript/Vite client. Internal
+Market Radar identifiers remain unchanged. Brand copy is in
+`src/config/brand.json`; the HTML fallback title matches it.
+
+The calm welcome has one **Open workspace** action and **Change the mood** for
+three restrained visual presets in `src/config/appearance.json`. The selected
+ID alone persists under `market-radar.appearance`; blocked storage is harmless,
+and unknown IDs fall back to the configured default. Colors and body/heading
+fonts use shared CSS tokens. `src/splash.css` owns the welcome composition;
+`src/exploration.css` owns progressive layouts.
+
+The header has **Stocks**, **Explore**, and the **Glossary** utility. Stocks
+starts with a company picker—no charts or money figures. Selection reveals one
+price chart, replay is the next layer, and **Read this moment** fixes playback
+and reveals semantic state, identity and source evidence. The simulation is an
+explicit whole-portfolio branch and is not fetched until opened. One visible
+fictional-data/no-real-trades notice replaces repeated practice badges.
+
+Explore follows the ordered layers in `src/config/exploration.json`:
+Collection, Companies, Saved data, Models and Settings. Each overview shows one
+invitation and previous/next links. Tools are inline pages under a shared back
+trail. Saved data owns **Trace a result** (the fictional Aster evidence chain)
+and **Add test data**. Allowlisted hash routes in `src/navigation.ts` support
+browser history and reload; unknown paths recover to welcome without actions.
+
+`DialogFrame` supports inline tool composition through its context. Only
+Glossary and appearance remain native dialogs with focus containment, Escape
+and opener restoration. Glossary definitions live in
+`src/config/glossary.json`, with aliases, examples and reviewed references.
+"New to stocks?" offers an optional short introduction. Models uses
+`TopicExplorer`; Connection separates Setup / Daily schedule / Saved evidence.
+Deep data and audit disclosures retain their exact semantics and timestamps.
+
+Presentation labels, questions and state language live in
+`src/config/presentation.json`, a web projection of ontology UI metadata.
+SHACL and the Rust runtime remain the validation authority.
 
 ## Local walkthrough
 

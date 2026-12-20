@@ -24,7 +24,7 @@ strictly loopback-only, and reads Alpaca market-data credentials from Keychain
 only when the recorder needs them. The LaunchAgent and its logs contain no
 credentials. It does not add an order or broker-execution path.
 
-The **System → Companies** explorer operationalizes the security-master ontology. It
+The **Explore → Companies** explorer operationalizes the security-master ontology. It
 keeps legal entity, security, listing and time-bounded symbol assignment as
 separate identities. A local editable service can fetch the SEC's public
 company/ticker/exchange association file from one fixed destination after the
@@ -98,27 +98,29 @@ scripts/v2.sh serve
 scripts/web.sh dev
 ```
 
-Open `http://127.0.0.1:4173`. The welcome page uses a slate-and-chalk palette,
-restrained sans-serif typography, a small decorative lineage trace, and one
-action: **Open workspace**. The heading explains the product: **Trading, with
-context.** Its type is capped at 52px on wide screens and adapts to narrow
-windows. The workspace opens to a watchlist and
-one selected chart; replay controls, identity context, source details, and the
-practice simulation remain absent until the user chooses the corresponding
-action. The product has only three top-level choices: **Trading**, **Why?**, and
-**System**. System is the single doorway to Companies, Collection, Saved data,
-Add test data, Models, and Settings. Deep audit rows use disclosure only where
-the information is genuinely nested. If the
-Rust API is unavailable, the UI uses a clearly labeled fictional browser
-preview.
+Open [Seeker](http://127.0.0.1:4173). Seeker is the product name; the
+repository, runtime and storage identifiers remain Market Radar for compatibility.
+The welcome explains the product in one line: **Trading, with context.**
+**Change the mood** previews Graphite & ember, Sea glass or Plum & paper across
+the whole UI. These are versioned color/type presets in
+`web/src/config/appearance.json`; the browser stores only the selected style ID.
 
-The same slate-and-chalk design continues through all tools. A slim desktop
-watchlist sits beside the chart, with an optional beginner introduction and
-per-share pricing. **Glossary** offers 30 searchable plain-English definitions,
-small illustrative examples and selected Investor.gov references; its versioned
-content lives in `web/src/config/glossary.json`. Models reveals one topic at a
-time, and Connection separates setup, scheduling and saved evidence. Native
-dialogs preserve keyboard focus and close with Escape. Technical evidence,
+**Stocks** starts with company names, not a dashboard of numbers. Choose a
+company for its price chart, **Replay this day** for the playhead, then
+**Read this moment** for semantic state and source evidence. Simulation is a
+separate, explicitly whole-portfolio branch. Fictional data is labeled once
+on the trading surface; no real orders are possible.
+
+**Explore** follows Collection, Companies, Saved data, Models and Settings,
+one layer at a time. Tools open as pages with a clear way back. Saved data owns
+the fictional **Trace a result** example and **Add test data**. Allowlisted hash
+routes preserve browser Back/Forward and reload; no navigation runs an external
+action. If the Rust API is unavailable, the UI uses a labeled fictional preview.
+
+**Glossary** offers 30 searchable plain-English definitions, examples and
+selected Investor.gov references. Models reveals one topic at a time;
+Connection separates setup, scheduling and saved evidence. Glossary and
+appearance selection are keyboard-contained native dialogs. Technical evidence,
 microsecond timestamps, source distinctions and configuration lineage remain
 available underneath; this presentation pass changes no trading permissions.
 
@@ -131,7 +133,7 @@ Use `scripts/macos-service.sh status` to inspect it and
 deleting archives, audits, configuration history, Keychain credentials or any
 other local data.
 
-The **System → Add test data** flow exercises the actual receipt-first Rust intake path
+The **Explore → Saved data → Add test data** flow exercises the actual receipt-first Rust intake path
 without terminal work. It currently accepts only clearly labeled fictional
 observations from non-resolving sources. The server timestamps the receipt,
 stores raw bytes before parsing, runs bounded data-quality and semantic checks,
@@ -296,7 +298,7 @@ can observe data. Each active session checkpoints the exact snapshot ID and
 microsecond receipt time it used. At close, the recorder seals the replay and
 audit summary before the coordinator creates the point-in-time training-data
 product. Session handoff, completion, exclusions, fingerprints and bounded
-retry state survive restarts under the private archive. **System → Collection → Connection**
+retry state survive restarts under the private archive. **Explore → Collection → Connection**
 reveals these three stages one at a time. This workflow cannot train or promote
 a model, convert a prediction into an action, route to a broker, or place an
 order.

@@ -7,9 +7,9 @@
   grid-template-rows: auto 1fr auto;
   padding-inline: clamp(1.5rem, 5vw, 4.5rem);
   overflow: visible;
-  color: #2c3a46;
-  background: #f4f6f6;
-  font-family: "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+  font-family: inherit;
 }
 
 .splash-header {
@@ -29,7 +29,7 @@
 }
 
 .splash-mode {
-  color: #63717c;
+  color: var(--muted);
   font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
   font-size: 0.6875rem;
 }
@@ -54,8 +54,8 @@
 .splash-copy h1 {
   max-width: none;
   margin: 0;
-  color: #2c3a46;
-  font-family: inherit;
+  color: var(--ink);
+  font-family: var(--font-heading, inherit);
   font-size: clamp(2.5rem, 4vw, 3.25rem);
   font-weight: 400;
   line-height: 1.13;
@@ -64,7 +64,7 @@
 
 .splash-copy h1 em {
   display: block;
-  color: #647785;
+  color: var(--accent);
   font-style: normal;
   font-weight: inherit;
 }
@@ -73,7 +73,7 @@
   max-width: 32ch;
   text-wrap: balance;
   margin: 1.5rem 0 0;
-  color: #596874;
+  color: var(--muted);
   font-size: 1rem;
   line-height: 1.65;
 }
@@ -84,26 +84,31 @@
   width: auto;
   min-height: 2.875rem;
   gap: 1.5rem;
-  border: 1px solid #344c60;
+  border: 1px solid var(--accent);
   border-radius: 3px;
   padding: 0.7rem 1rem;
   color: #ffffff;
-  background: #344c60;
+  background: var(--accent);
   box-shadow: none;
   font-size: 0.875rem;
   font-weight: 500;
 }
 
-.splash-actions .splash-primary:hover { border-color: #263c4d; background: #263c4d; }
-.splash-primary:focus-visible { outline-color: #526d86; outline-offset: 4px; }
+.splash-actions .splash-primary:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
+.splash-primary:focus-visible { outline-color: var(--focus); outline-offset: 4px; }
 .splash-primary span { font-size: 1rem; }
 
 .splash-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
   width: min(100%, 72rem);
   margin-inline: auto;
-  border-top: 1px solid #dce2e5;
+  border-top: 1px solid var(--line);
   padding: 1.25rem 0 1.5rem;
-  color: #63717c;
+  color: var(--muted);
   font-size: 0.75rem;
 }
 
@@ -117,9 +122,9 @@
   width: 100%;
   height: auto;
 }
-.splash-trace-source { stroke: #c8d1d7; stroke-width: 1; }
-.splash-trace-result { stroke: #8c9eac; stroke-width: 1; }
-.splash-trace-tick { stroke: #526d86; stroke-width: 1.5; }
+.splash-trace-source { stroke: var(--line); stroke-width: 1; }
+.splash-trace-result { stroke: var(--accent); stroke-width: 1; }
+.splash-trace-tick { stroke: var(--focus); stroke-width: 1.5; }
 
 @media (max-width: 720px) {
   .splash-home { gap: 3rem; padding-block: 2.5rem 3rem; }

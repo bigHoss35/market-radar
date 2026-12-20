@@ -49,7 +49,7 @@ with fictional fallback data.
 
 The real-data foundation is now operational. `crates/connectors` contains
 provider-neutral security-master and market-message adapter boundaries. The local
-admin UI's **System → Companies** task can refresh the reviewed SEC
+admin UI's **Explore → Companies** task can refresh the reviewed SEC
 `company_tickers_exchange.json` destination, using a transient operator contact
 for the SEC User-Agent, then archive raw bytes and receipt before parsing. The
 result is an immutable, fingerprinted snapshot of unverified issuer/name,
@@ -67,7 +67,7 @@ exposes agreements, conflicts, selected values, all source evidence, policy and
 receipt lineage. It does not rewrite observations or declare the projection
 true. The Alpaca market-data adapter decodes and validates
 official trade, quote and trading-status frames with separate original
-provider, normalized provider and receipt times. The private **System → Collection → Connection** flow
+provider, normalized provider and receipt times. The private **Explore → Collection → Connection** flow
 stores an atomic credential pair in macOS Keychain, launches a fixed-host
 standard-library WebSocket helper over private pipes, supervises a bounded
 watchlist, writes raw bytes and receipts before parsing, quarantines invalid
@@ -98,7 +98,7 @@ microsecond receipt time for the session. Only after the end-of-day replay and
 summary are sealed does the coordinator invoke the external ML data factory.
 The handoff, materialization result, counts, immutable audit, and bounded retry
 state survive restarts. The private `/v1/daily-ingestion` health projection and
-the **System → Collection** UI exposes the three stages without exposing secrets. Automatic
+the **Explore → Collection** UI exposes the three stages without exposing secrets. Automatic
 model training, prediction-to-action conversion, broker routing, and orders
 remain absent.
 
@@ -121,43 +121,45 @@ storage, session handoff and preflight lineage remain hidden until **See
 checks** is chosen. The UI never runs a connection test merely by opening the
 panel.
 
-The guided UI now has one task-centered information architecture. The owner
-selected **Slate & chalk** for the welcome page: cool whites, graphite text,
-muted blue, sans-serif type, and fine rules. The intro reads **Trading, with
-context.**, with a 52px maximum heading, a small decorative lineage trace below
-the content, and one **Open workspace** action. It has no background chart or
-overlapping artwork. Welcome styles live in `web/src/splash.css`; obsolete
-splash styles were removed from the shared stylesheet. One welcome
-action leads to a trading-first surface with only **Trading**, **Why?**, and
-**System** at the top level. System contains Companies, Collection, Saved data,
-Add test data, Models, and Settings; each task has one home. Slate & chalk now
-extends throughout the workspace: Helvetica Neue, tabular figures, muted slate,
-fine rules and a desktop watchlist beside the chart. The Trading page initially
-shows only the watchlist, selected instrument, and Replay / Company / Why?
-actions; replay metadata, identity context, and practice results appear only
-after explicit actions. Technical disclosures remain only for genuinely nested
-audit material. Regression coverage asserts the sparse initial state, unique
-destinations, outside-menu dismissal, the Collection return path,
-accessibility, narrow-screen menu visibility, and the intentional visual
-baseline.
+The owner selected **Seeker** as the product name. The public-facing wordmarks
+and browser title use it; repository, service, storage and ontology identifiers
+remain Market Radar to preserve compatibility. The name is a working brand,
+not a claim of trademark or domain availability. Brand copy lives in
+`web/src/config/brand.json`.
 
-The owner wants a stylish, understated **beginner surface with deep engineering
-inspection underneath**. Trading has an optional "New to stocks?" introduction,
-per-share pricing and everyday quote labels. The header's Glossary opens 30
-config-driven definitions and illustrative examples in four categories, including
-data lineage and model evaluation. Search matches plain-English aliases across
-categories; only a selected definition is revealed. Reviewed Investor.gov reading
-links accompany relevant financial definitions. The glossary is educational,
-not a recommendation or a new trading capability.
+The owner wants a calm, curious beginner surface with serious data engineering
+underneath, not a finance terminal. The welcome still says **Trading, with
+context.** and has one **Open workspace** action. **Change the mood** offers
+three config-driven visual directions: Graphite & ember (default), Sea glass,
+and Plum & paper. Colors and body/heading type apply throughout the app. Only
+the selected style ID is persisted in localStorage; no data or credentials are
+stored there. Welcome composition lives in `web/src/splash.css`; progressive
+layout in `web/src/exploration.css`.
 
-Models uses a single-topic explorer instead of an accordion stack. Connection
-separates Setup, Daily schedule and Saved evidence without changing the recorder,
-credential or replay operations. Company counts and provenance remain in a
-deeper source disclosure. All tools use a shared native dialog for keyboard
-containment, Escape, background isolation and focus restoration. Browser tests
-tour every tool at desktop/mobile widths and inspect the deeper model, replay
-and connection states with axe; financial/engineering semantics and the v0.2
-reference remain unchanged.
+The workspace has **Stocks** and **Explore**, with a separate Glossary utility.
+Stocks starts with company names only. Choosing a company opens one price
+chart; **Replay this day** reveals the playhead; **Read this moment** reveals
+semantic state, identity and source evidence without the chart. Inspection
+stops playback and fixes the selected moment. **Explore a simulation** is a
+deliberate whole-portfolio branch, explicitly not a single-company result.
+A single fictional-data/no-real-trades notice replaces repeated practice badges.
+
+The System dropdown and standalone Why? page are gone. Explore follows five
+config-driven layers (Collection, Companies, Saved data, Models, Settings),
+one overview at a time, with an explicit open action and previous/next links.
+Tools render as ordinary pages with a back trail, not stacked modals. Saved
+data owns **Trace a result** and **Add test data**. The trace is explicitly a
+fictional Aster example; its timeline and technical fingerprints remain opt-in.
+Allowlisted hash routes support browser Back/Forward and reload. The skip link
+focuses main content without changing the route.
+
+Glossary retains 30 config-driven plain-English definitions, search aliases,
+examples and reviewed reading links. Models uses one-topic exploration;
+Connection separates Setup, Daily schedule and Saved evidence. Only Glossary
+and appearance selection use native modal focus containment, Escape and opener
+restoration. Desktop/mobile browser tours cover navigation, themes, keyboard
+access, contrast, overflow, nested tools and visual baselines. No recorder,
+broker, credential, model-training or v0.2 reference behavior changed.
 
 The private local stack is also packaged as a macOS user LaunchAgent. A release
 Rust binary serves the built React UI and API on the single loopback origin
