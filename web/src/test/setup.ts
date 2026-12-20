@@ -4,6 +4,11 @@ import { afterEach } from "vitest";
 
 afterEach(cleanup);
 
+// jsdom does not implement native dialog modality. Browser tests cover focus,
+// Escape, background isolation, and focus restoration with the real element.
+HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+
 Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
   configurable: true,
   value: () => null

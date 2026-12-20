@@ -15,7 +15,7 @@ describe("human-friendly progressive disclosure", () => {
     }
     expect(navigation.queryByRole("button", { name: "Operations" })).not.toBeInTheDocument();
     expect(navigation.queryByRole("button", { name: "Models" })).not.toBeInTheDocument();
-    expect(navigation.queryByRole("button", { name: "Config" })).not.toBeInTheDocument();
+    expect(navigation.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument();
 
     fireEvent.click(navigation.getByRole("button", { name: /System/ }));
     const menu = within(screen.getByRole("menu", { name: "System tools" }));
@@ -108,7 +108,7 @@ describe("human-friendly progressive disclosure", () => {
     fireEvent.click(screen.getByRole("button", { name: /System/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Settings" }));
     expect(
-      screen.getByRole("heading", { name: "Config" })
+      screen.getByRole("heading", { name: "Settings" })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(/Radio mention first/));
     fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
@@ -131,7 +131,7 @@ describe("human-friendly progressive disclosure", () => {
     fireEvent.click(screen.getByRole("button", { name: /System/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Add test data" }));
     expect(
-      screen.getByRole("heading", { name: "Add observation" })
+      screen.getByRole("heading", { name: "Add test data" })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Radio or transcript/ }));
     expect(
@@ -174,11 +174,11 @@ describe("human-friendly progressive disclosure", () => {
     fireEvent.click(screen.getByRole("button", { name: /System/ }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Saved data" }));
     expect(
-      await screen.findByRole("heading", { name: "Data pipeline" })
+      await screen.findByRole("heading", { name: "Saved data" })
     ).toBeInTheDocument();
     expect(await screen.findByText("Every available change is safely stored")).toBeInTheDocument();
     expect(screen.getByText("Cursor 5 of 5")).toBeInTheDocument();
-    expect(screen.getByText("Open only the layer you want")).toBeInTheDocument();
+    expect(screen.getByText("Where it lives")).toBeInTheDocument();
     expect(screen.queryByText(/5 objects · 7 day window/)).not.toBeVisible();
     fireEvent.click(screen.getByText("Hot"));
     expect(screen.getByText(/5 objects · 7 day window/)).toBeVisible();
@@ -192,10 +192,10 @@ describe("human-friendly progressive disclosure", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Companies" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Find an entity" })
+      await screen.findByRole("heading", { name: "Companies" })
     ).toBeInTheDocument();
     const dialog = within(screen.getByRole("dialog"));
-    expect(dialog.getByText("Fictional seed universe")).toBeInTheDocument();
+    expect(dialog.getByText("Practice companies")).toBeInTheDocument();
     expect(dialog.getByText("associations").closest("span")).toHaveTextContent("4 associations");
     const firstEntry = dialog.getByText("Aster Industries").closest("details");
     expect(firstEntry).not.toBeNull();
@@ -205,7 +205,7 @@ describe("human-friendly progressive disclosure", () => {
     expect(entry.getByText("Projected security")).toBeInTheDocument();
     expect(entry.getByText(/not been promoted to canonical truth/i)).toBeInTheDocument();
 
-    fireEvent.change(dialog.getByLabelText("Find a company, ticker, or CIK"), {
+    fireEvent.change(dialog.getByLabelText("Find a company or symbol"), {
       target: { value: "XYZF" }
     });
     fireEvent.click(dialog.getByRole("button", { name: "Search" }));
@@ -240,10 +240,13 @@ describe("human-friendly progressive disclosure", () => {
     ).toBeInTheDocument();
     expect(dialog.getByText("No trades")).toBeInTheDocument();
     expect(await dialog.findByText("Credentials are not configured")).toBeInTheDocument();
+    expect(dialog.queryByText("Daily collection is paused")).not.toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Daily schedule" }));
     expect(dialog.getByText("Daily collection is paused")).toBeInTheDocument();
     expect(dialog.getByText("Identity first")).toBeInTheDocument();
     expect(dialog.getByText("Record and seal")).toBeInTheDocument();
     expect(dialog.getByText("Build training data")).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Setup" }));
     expect(dialog.getByLabelText("Alpaca API key ID")).toHaveValue("");
     expect(dialog.getByLabelText("Alpaca secret key")).toHaveAttribute("type", "password");
   });
@@ -283,20 +286,22 @@ describe("human-friendly progressive disclosure", () => {
     expect(
       await dialog.findByRole("heading", { name: "Prediction lab" })
     ).toBeInTheDocument();
-    expect(dialog.getByText("Experimental fictional challenger")).toBeInTheDocument();
+    expect(dialog.getByText("Fictional model")).toBeInTheDocument();
     expect(dialog.getByText("No orders")).toBeInTheDocument();
-    expect(dialog.getByText(/One pooled model learns across 4 fictional securities/)).toBeInTheDocument();
-    expect(dialog.queryByText("Pooled baseline error")).not.toBeVisible();
+    expect(dialog.getByText(/One shared model · 4 fictional stocks/)).toBeInTheDocument();
+    expect(dialog.queryByText("Pooled baseline error")).not.toBeInTheDocument();
 
-    fireEvent.click(dialog.getByText("How autotuning stays honest"));
+    fireEvent.click(dialog.getByText("Tuning"));
     expect(dialog.getByText(/5 allowed settings were compared across 3 expanding time folds/)).toBeVisible();
     expect(dialog.getByText("Sealed holdout not used for tuning")).toBeVisible();
 
-    fireEvent.click(dialog.getByText("How it compares with doing nothing"));
+    fireEvent.click(dialog.getByRole("button", { name: "All topics" }));
+    fireEvent.click(dialog.getByText("Evaluation"));
     expect(dialog.getByText("Pooled baseline error")).toBeVisible();
     expect(dialog.getByText(/does not estimate profit/i)).toBeVisible();
 
-    fireEvent.click(dialog.getByText("Build from sealed external observations"));
+    fireEvent.click(dialog.getByRole("button", { name: "All topics" }));
+    fireEvent.click(dialog.getByText("Training data"));
     expect(await dialog.findByText("Waiting for a sealed replay")).toBeVisible();
     expect(dialog.getByText(/features partition by UTC knowledge date/i)).toBeVisible();
     expect(

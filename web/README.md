@@ -4,16 +4,25 @@ This React/TypeScript/Vite client is the human-friendly presentation layer for
 the fictional Rust vertical slice. The slate-and-chalk welcome has one
 **Open workspace** action. Its styles are isolated in `src/splash.css`, with
 capped heading size and a decorative lineage trace kept below the text.
+Shared workspace colors are centralized in `src/styles.css`. The desktop
+watchlist sits beside the chart and becomes a compact grid on narrow screens.
+The header's **Glossary** opens config-driven definitions from
+`src/config/glossary.json`: four categories, everyday search aliases, one
+definition at a time, examples and reviewed reading links. "New to stocks?"
+provides a short optional introduction without cluttering the initial view.
 The workspace has three top-level choices: **Trading**, **Why?**, and
 **System**. System is the doorway to Companies, Collection, Saved data,
 Add test data, Models, and Settings. Collection owns session readiness and
-market-data connection. The minimal four-stock dashboard
+market-data connection (Setup / Daily schedule / Saved evidence). Models uses
+`TopicExplorer` for single-branch exploration. All tools use native
+`DialogFrame` modality, Escape dismissal and opener focus restoration.
+The minimal four-stock dashboard
 can follow the spoofed full-day
 feed's live edge or play, pause, step, and scrub the exact stored replay.
 Selecting a stock reveals its company, security, listing, sector/industry,
 quote, volume, session segment, semantic state, boundary explanation, evidence
 window, feed coverage, and source/receipt timestamps one layer at a time. A
-simulation-only strategy card starts with four calm summary numbers and reveals
+simulation-only strategy section starts closed and reveals summary numbers,
 algorithm roles, risk decisions, rationales and end-of-day lineage on request.
 The guided
 replay then provides progressive disclosure: summary, evidence, source
@@ -68,3 +77,9 @@ npm test
 npm run build
 npm run test:e2e
 ```
+
+The browser suite includes desktop/mobile tool tours, overflow checks, keyboard
+focus restoration, glossary search/back navigation, deep replay/model/connection
+accessibility checks and reviewed visual baselines. Visual tours freeze the
+fictional preview clock so stored timestamps are repeatable. Tests do not use
+credentials, start a real observer or send orders.

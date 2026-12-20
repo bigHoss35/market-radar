@@ -23,6 +23,7 @@ export function MarketDashboard({
   const [paperLab, setPaperLab] = useState<PaperLabResponse | null>(null);
   const [selectedSymbol, setSelectedSymbol] = useState("XYZF");
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [basicsOpen, setBasicsOpen] = useState(false);
   const [replayOpen, setReplayOpen] = useState(false);
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -151,8 +152,11 @@ export function MarketDashboard({
   return (
     <main id="main-content" className="market-dashboard">
       <section className="market-intro" aria-labelledby="market-title">
-        <div>
+        <div className="market-title-group">
           <h1 id="market-title">Trading</h1>
+          <button className="text-action" type="button" aria-expanded={basicsOpen} aria-controls="trading-basics" onClick={() => setBasicsOpen((open) => !open)}>
+            {basicsOpen ? "Close guide" : "New to stocks?"}
+          </button>
         </div>
         <div className="stream-status" aria-live="polite">
           <span className="live-dot" aria-hidden="true" />
@@ -162,6 +166,16 @@ export function MarketDashboard({
           </div>
         </div>
       </section>
+
+      {basicsOpen && (
+        <section id="trading-basics" className="basics-guide" aria-label="Stock basics">
+          <dl>
+            <div><dt>A stock</dt><dd>A small ownership share in a company.</dd></div>
+            <div><dt>The price</dt><dd>The amount for one share. The line shows how it changed.</dd></div>
+            <div><dt>This workspace</dt><dd>Made-up companies and practice money. Replay lets you revisit earlier moments.</dd></div>
+          </dl>
+        </section>
+      )}
 
       {loadError && (
         <div className="notice notice-neutral" role="status">
@@ -173,6 +187,7 @@ export function MarketDashboard({
         <section className="market-loading" aria-live="polite">Preparing the market view…</section>
       ) : (
         <>
+          <div className="market-layout">
           <section className="watch-strip" aria-label="Choose a stock to inspect">
             {snapshot.instruments.map((instrument) => (
               <button
@@ -198,23 +213,24 @@ export function MarketDashboard({
           <section className="market-focus" aria-labelledby="selected-stock-title">
             <header>
               <div>
-                <p className="market-symbol">{selected.symbol} <span>{selected.venue}</span></p>
+                <p className="market-symbol">{selected.symbol} <span>Fictional stock</span></p>
                 <h2 id="selected-stock-title">{selected.company_name}</h2>
               </div>
               <div className="market-price" aria-live="polite">
+                <small>Per share</small>
                 <strong>${displayPrice.toFixed(2)}</strong>
                 <span className={displayChange >= 0 ? "price-up" : "price-down"}>
-                  {displayChange >= 0 ? "+" : ""}{displayChange.toFixed(2)}%
+                  {displayChange >= 0 ? "+" : ""}{displayChange.toFixed(2)}% from start
                 </span>
               </div>
             </header>
 
             <div className="market-actions" aria-label="Market actions">
-              <button className="button button-primary" type="button" onClick={() => setReplayOpen((open) => !open)}>
-                {replayOpen ? "Close" : "Replay"}
+              <button className="button button-quiet" type="button" aria-expanded={replayOpen} onClick={() => setReplayOpen((open) => !open)}>
+                {replayOpen ? "Close replay" : "Replay"}
               </button>
-              <button className="button button-quiet" type="button" onClick={() => setDetailsOpen((open) => !open)}>
-                {detailsOpen ? "Close" : "Company"}
+              <button className="button button-quiet" type="button" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>
+                {detailsOpen ? "Close company" : "Company"}
               </button>
               <button className="button button-quiet" type="button" onClick={onOpenReplay}>
                 Why?
@@ -226,6 +242,11 @@ export function MarketDashboard({
               activeIndex={playhead}
               positive={displayChange >= 0}
             />
+            <div className="chart-scale" aria-label="Chart time range">
+              <span>{formatFriendlyTime(replay.points[0]?.source_event_time_utc ?? replay.points[0]?.received_at_utc ?? currentPoint.received_at_utc)}</span>
+              <span>Fictional prices</span>
+              <span>{formatFriendlyTime(replay.points.at(-1)?.source_event_time_utc ?? replay.points.at(-1)?.received_at_utc ?? currentPoint.received_at_utc)}</span>
+            </div>
 
             {replayOpen && (
               <div className="market-reveal">
@@ -263,19 +284,19 @@ export function MarketDashboard({
 
                   <div className="replay-controls">
                     <button type="button" onClick={() => movePlayhead(0)} disabled={playhead === 0} aria-label="Go to first observation">First</button>
-                    <button type="button" onClick={() => movePlayhead(playhead - 1)} disabled={playhead === 0} aria-label="Previous observation">Back</button>
+                    <button type="button" onClick={() => movePlayhead(playhead - 1)} disabled={playhead === 0} aria-label="Back to previous observation">Back</button>
                     <button className="replay-play" type="button" onClick={togglePlayback} aria-label={playing ? "Pause replay" : "Play replay"}>
                       {playing ? "Pause" : "Play"}
                     </button>
                     <button type="button" onClick={() => movePlayhead(playhead + 1)} disabled={atLiveEdge} aria-label="Next observation">Next</button>
-                    <button type="button" onClick={jumpToLiveEdge} disabled={atLiveEdge} aria-label="Jump to live edge">Live</button>
+                    <button type="button" onClick={jumpToLiveEdge} disabled={atLiveEdge} aria-label="Latest observation">Latest</button>
                   </div>
                 </section>
 
                 <div className="quote-row">
-                  <div><span>Bid</span><strong>{formatQuote(currentPoint.bid_price)}</strong></div>
-                  <div><span>Ask</span><strong>{formatQuote(currentPoint.ask_price)}</strong></div>
-                  <div><span>Volume</span><strong>{currentPoint.volume?.toLocaleString() ?? "Not supplied"}</strong></div>
+                  <div><span>Buyer offers</span><strong>{formatQuote(currentPoint.bid_price)}</strong></div>
+                  <div><span>Seller asks</span><strong>{formatQuote(currentPoint.ask_price)}</strong></div>
+                  <div><span>Shares traded</span><strong>{currentPoint.volume?.toLocaleString() ?? "Not supplied"}</strong></div>
                   <div><span>Source time</span><strong>{formatFriendlyTime(currentPoint.source_event_time_utc ?? currentPoint.received_at_utc)}</strong></div>
                 </div>
               </div>
@@ -310,6 +331,7 @@ export function MarketDashboard({
               </div>
             )}
           </section>
+          </div>
 
           {paperLab && <PaperLabCard lab={paperLab} />}
 
@@ -457,7 +479,7 @@ function Sparkline({
 
   return (
     <div className={`market-chart ${positive ? "is-positive" : "is-negative"}`} aria-label="Fictional stored price path">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Replay price movement and selected observation">
+      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label="Replay price movement and selected observation">
         <polyline className="market-chart-context" points={toPoints(coordinates)} fill="none" vectorEffect="non-scaling-stroke" />
         <polyline className="market-chart-active" points={toPoints(coordinates.slice(0, clampedIndex + 1))} fill="none" vectorEffect="non-scaling-stroke" />
         <line className="market-chart-playhead" x1={current.x} x2={current.x} y1="8" y2={height - 8} />

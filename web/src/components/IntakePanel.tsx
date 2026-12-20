@@ -1,3 +1,4 @@
+import { DialogFrame } from "./DialogFrame";
 import { FormEvent, useEffect, useState } from "react";
 import { loadIntakeSummary, storeFictionalObservation } from "../api";
 import { compactFingerprint, formatUtcTime } from "../format";
@@ -137,173 +138,165 @@ export function IntakePanel({
   }
 
   return (
-    <div className="dialog-backdrop" role="presentation">
-      <section
-        className="intake-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="intake-title"
-      >
-        <header className="settings-header">
-          <div>
-            <p className="eyebrow">Receipt-first intake</p>
-            <h2 id="intake-title">Add observation</h2>
-          </div>
-          <button className="icon-button" type="button" onClick={onClose} aria-label="Close intake">
-            ×
-          </button>
-        </header>
+    <DialogFrame className="intake-dialog" labelledBy="intake-title" onClose={onClose}>
+      <header className="settings-header">
+        <div>
+          <p className="eyebrow">Fictional only</p>
+          <h2 id="intake-title">Add test data</h2>
+        </div>
+        <button className="icon-button" type="button" onClick={onClose} aria-label="Close intake">
+          ×
+        </button>
+      </header>
 
-        {summary && (
-          <div className="intake-status" aria-label="Intake storage status">
-            <span><strong>{summary.stored_receipts}</strong> receipts stored</span>
-            <span><strong>{summary.inbox_event_records}</strong> inbox records</span>
-            <span><strong>{summary.quarantined_receipts}</strong> quarantined</span>
-          </div>
-        )}
+      {summary && (
+        <div className="intake-status" aria-label="Intake storage status">
+          <span><strong>{summary.stored_receipts}</strong> receipts stored</span>
+          <span><strong>{summary.inbox_event_records}</strong> inbox records</span>
+          <span><strong>{summary.quarantined_receipts}</strong> quarantined</span>
+        </div>
+      )}
 
-        {step === "choose" && (
-          <div>
-            <div className="intake-step-heading">
-              <span>1 of 3</span>
-              <h3>What kind of observation is this?</h3>
-            </div>
-            <div className="intake-source-grid">
-              {presets.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  className="intake-source-card"
-                  onClick={() => choose(preset.draft)}
-                >
-                  <span className="intake-source-icon" aria-hidden="true">{preset.icon}</span>
-                  <strong>{preset.title}</strong>
-                  <small>{preset.description}</small>
-                </button>
-              ))}
-            </div>
-            <p className="plain-note">
-              This first slice stores fictional, non-resolving sources only. The same
-              receipt and validation path will sit behind always-on API and SIP connectors.
-            </p>
+      {step === "choose" && (
+        <div>
+          <div className="intake-step-heading">
+            <span>1 of 3</span>
+            <h3>What kind of observation is this?</h3>
           </div>
-        )}
-
-        {step === "describe" && draft && (
-          <form onSubmit={review}>
-            <div className="intake-step-heading">
-              <span>2 of 3</span>
-              <h3>Describe what the source observed</h3>
-              <p>We preserve this as a source observation. We do not call it true.</p>
-            </div>
-            <div className="intake-form-grid">
-              <label>
-                Entity
-                <input
-                  value={draft.subject_id}
-                  onChange={(event) => setDraft({ ...draft, subject_id: event.target.value })}
-                />
-                <small>A stable ontology identifier, such as issuer:ASTER.</small>
-              </label>
-              <label>
-                Observed field
-                <input
-                  value={draft.measure}
-                  onChange={(event) => setDraft({ ...draft, measure: event.target.value })}
-                />
-              </label>
-              <label>
-                Observed value
-                <input
-                  value={draft.value}
-                  onChange={(event) => setDraft({ ...draft, value: event.target.value })}
-                />
-              </label>
-            </div>
-            <details className="advanced-settings">
-              <summary>Source details</summary>
-              <dl className="detail-list">
-                <div><dt>Connector</dt><dd>{draft.connector_id}</dd></div>
-                <div><dt>Source</dt><dd>{draft.source_id}</dd></div>
-                <div><dt>Address</dt><dd>{draft.source_url}</dd></div>
-              </dl>
-            </details>
-            {error && <p className="notice notice-error" role="alert">{error}</p>}
-            <div className="settings-actions">
-              <button className="button button-secondary" type="button" onClick={startAnother}>
-                Back
+          <div className="intake-source-grid">
+            {presets.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="intake-source-card"
+                onClick={() => choose(preset.draft)}
+              >
+                <span className="intake-source-icon" aria-hidden="true">{preset.icon}</span>
+                <strong>{preset.title}</strong>
+                <small>{preset.description}</small>
               </button>
-              <button className="button button-primary" type="submit">Review intake</button>
-            </div>
-          </form>
-        )}
+            ))}
+          </div>
+          <p className="plain-note">
+            Practice inputs only. Every input is saved and checked before acceptance.
+          </p>
+        </div>
+      )}
 
-        {step === "review" && draft && (
-          <div>
-            <div className="intake-step-heading">
-              <span>3 of 3</span>
-              <h3>Review before storing</h3>
-            </div>
-            <div className="review-card intake-review">
-              <dl className="detail-list">
-                <div><dt>Observation</dt><dd>{friendlyKind(draft.observation_kind)}</dd></div>
-                <div><dt>Entity</dt><dd>{draft.subject_id}</dd></div>
-                <div><dt>Value</dt><dd>{draft.measure} = {draft.value}</dd></div>
-                <div><dt>Truth status</dt><dd>Source observation only</dd></div>
-              </dl>
-            </div>
-            <ul className="intake-promises">
-              <li>Raw bytes and a server-timestamped receipt are stored before parsing.</li>
-              <li>Quality and OWL/SHACL-aligned semantic checks run before acceptance.</li>
-              <li>Failures are preserved in quarantine; nothing silently disappears.</li>
-              <li>The sealed replay stays unchanged until a separate review and publish step.</li>
-            </ul>
-            {error && <p className="notice notice-error" role="alert">{error}</p>}
-            <div className="settings-actions">
-              <button className="button button-secondary" type="button" onClick={() => setStep("describe")}>
-                Back
-              </button>
-              <button className="button button-primary" type="button" disabled={busy || summary?.enabled === false} onClick={store}>
-                {busy ? "Storing…" : "Store observation"}
-              </button>
+      {step === "describe" && draft && (
+        <form onSubmit={review}>
+          <div className="intake-step-heading">
+            <span>2 of 3</span>
+            <h3>Describe what the source observed</h3>
+            <p>We preserve this as a source observation. We do not call it true.</p>
+          </div>
+          <div className="intake-form-grid">
+            <label>
+              Entity
+              <input
+                value={draft.subject_id}
+                onChange={(event) => setDraft({ ...draft, subject_id: event.target.value })}
+              />
+              <small>A stable ontology identifier, such as issuer:ASTER.</small>
+            </label>
+            <label>
+              Observed field
+              <input
+                value={draft.measure}
+                onChange={(event) => setDraft({ ...draft, measure: event.target.value })}
+              />
+            </label>
+            <label>
+              Observed value
+              <input
+                value={draft.value}
+                onChange={(event) => setDraft({ ...draft, value: event.target.value })}
+              />
+            </label>
+          </div>
+          <details className="advanced-settings">
+            <summary>Source details</summary>
+            <dl className="detail-list">
+              <div><dt>Connector</dt><dd>{draft.connector_id}</dd></div>
+              <div><dt>Source</dt><dd>{draft.source_id}</dd></div>
+              <div><dt>Address</dt><dd>{draft.source_url}</dd></div>
+            </dl>
+          </details>
+          {error && <p className="notice notice-error" role="alert">{error}</p>}
+          <div className="settings-actions">
+            <button className="button button-secondary" type="button" onClick={startAnother}>
+              Back
+            </button>
+            <button className="button button-primary" type="submit">Review intake</button>
+          </div>
+        </form>
+      )}
+
+      {step === "review" && draft && (
+        <div>
+          <div className="intake-step-heading">
+            <span>3 of 3</span>
+            <h3>Review before storing</h3>
+          </div>
+          <div className="review-card intake-review">
+            <dl className="detail-list">
+              <div><dt>Observation</dt><dd>{friendlyKind(draft.observation_kind)}</dd></div>
+              <div><dt>Entity</dt><dd>{draft.subject_id}</dd></div>
+              <div><dt>Value</dt><dd>{draft.measure} = {draft.value}</dd></div>
+              <div><dt>Truth status</dt><dd>Source observation only</dd></div>
+            </dl>
+          </div>
+          <ul className="intake-promises">
+            <li>Raw bytes and a server-timestamped receipt are stored before parsing.</li>
+            <li>Quality and OWL/SHACL-aligned semantic checks run before acceptance.</li>
+            <li>Failures are preserved in quarantine; nothing silently disappears.</li>
+            <li>The sealed replay stays unchanged until a separate review and publish step.</li>
+          </ul>
+          {error && <p className="notice notice-error" role="alert">{error}</p>}
+          <div className="settings-actions">
+            <button className="button button-secondary" type="button" onClick={() => setStep("describe")}>
+              Back
+            </button>
+            <button className="button button-primary" type="button" disabled={busy || summary?.enabled === false} onClick={store}>
+              {busy ? "Storing…" : "Store observation"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {step === "complete" && result && (
+        <div aria-live="polite">
+          <div className={`intake-result ${result.status === "accepted" ? "is-accepted" : "is-quarantined"}`}>
+            <span className="audit-seal" aria-hidden="true">{result.status === "accepted" ? "✓" : "!"}</span>
+            <div>
+              <p className="eyebrow">{result.status === "accepted" ? "Stored safely" : "Stored in quarantine"}</p>
+              <h3>{result.status === "accepted" ? "The observation is in the intake inbox" : "The observation needs attention"}</h3>
+              <p>{result.message}</p>
             </div>
           </div>
-        )}
-
-        {step === "complete" && result && (
-          <div aria-live="polite">
-            <div className={`intake-result ${result.status === "accepted" ? "is-accepted" : "is-quarantined"}`}>
-              <span className="audit-seal" aria-hidden="true">{result.status === "accepted" ? "✓" : "!"}</span>
-              <div>
-                <p className="eyebrow">{result.status === "accepted" ? "Stored safely" : "Stored in quarantine"}</p>
-                <h3>{result.status === "accepted" ? "The observation is in the intake inbox" : "The observation needs attention"}</h3>
-                <p>{result.message}</p>
-              </div>
-            </div>
-            <div className="intake-checks">
-              <span><strong>{result.quality.checks.length}</strong> quality checks</span>
-              <span><strong>{result.semantics.report_count}</strong> semantic report</span>
-              <span><strong>{result.deduplication.semantic_duplicate_count}</strong> semantic duplicates</span>
-            </div>
-            <details>
-              <summary>Receipt and storage proof</summary>
-              <dl className="detail-list">
-                <div><dt>Received</dt><dd>{formatUtcTime(result.receipt.received_at_utc)}</dd></div>
-                <div><dt>UTC partition</dt><dd>{result.storage.knowledge_partition}</dd></div>
-                <div><dt>Receipt</dt><dd><code>{compactFingerprint(result.receipt.receipt_id)}</code></dd></div>
-                <div><dt>Raw fingerprint</dt><dd><code>{compactFingerprint(`sha256:${result.storage.raw_sha256}`)}</code></dd></div>
-              </dl>
-            </details>
-            <div className="settings-actions">
-              <button className="button button-secondary" type="button" onClick={startAnother}>Add another</button>
-              <button className="button button-primary" type="button" onClick={onClose}>Done</button>
-            </div>
+          <div className="intake-checks">
+            <span><strong>{result.quality.checks.length}</strong> quality checks</span>
+            <span><strong>{result.semantics.report_count}</strong> semantic report</span>
+            <span><strong>{result.deduplication.semantic_duplicate_count}</strong> semantic duplicates</span>
           </div>
-        )}
+          <details>
+            <summary>Receipt and storage proof</summary>
+            <dl className="detail-list">
+              <div><dt>Received</dt><dd>{formatUtcTime(result.receipt.received_at_utc)}</dd></div>
+              <div><dt>UTC partition</dt><dd>{result.storage.knowledge_partition}</dd></div>
+              <div><dt>Receipt</dt><dd><code>{compactFingerprint(result.receipt.receipt_id)}</code></dd></div>
+              <div><dt>Raw fingerprint</dt><dd><code>{compactFingerprint(`sha256:${result.storage.raw_sha256}`)}</code></dd></div>
+            </dl>
+          </details>
+          <div className="settings-actions">
+            <button className="button button-secondary" type="button" onClick={startAnother}>Add another</button>
+            <button className="button button-primary" type="button" onClick={onClose}>Done</button>
+          </div>
+        </div>
+      )}
 
-        {step === "choose" && error && <p className="notice notice-error" role="alert">{error}</p>}
-      </section>
-    </div>
+      {step === "choose" && error && <p className="notice notice-error" role="alert">{error}</p>}
+    </DialogFrame>
   );
 }
 

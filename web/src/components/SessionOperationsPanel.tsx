@@ -1,3 +1,4 @@
+import { DialogFrame } from "./DialogFrame";
 import { useEffect, useState } from "react";
 import {
   loadLiveMarket,
@@ -130,131 +131,124 @@ export function SessionOperationsPanel({
   }
 
   return (
-    <div className="dialog-backdrop" role="presentation">
-      <section
-        className="flow-dialog operations-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="operations-title"
-      >
-        <header className="settings-header">
-          <div>
-            <h2 id="operations-title">Get ready</h2>
-          </div>
-          <button className="icon-button" type="button" onClick={onClose} aria-label="Close session operations">×</button>
-        </header>
+    <DialogFrame className="flow-dialog operations-dialog" labelledBy="operations-title" onClose={onClose}>
+      <header className="settings-header">
+        <div>
+          <h2 id="operations-title">Get ready</h2>
+        </div>
+        <button className="icon-button" type="button" onClick={onClose} aria-label="Close session operations">×</button>
+      </header>
 
-        {!status && !error && <p className="flow-loading">Reading private operational evidence…</p>}
-        {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {!status && !error && <p className="flow-loading">Reading private operational evidence…</p>}
+      {error && <p className="notice notice-error" role="alert">{error}</p>}
 
-        {status && (
-          <div className="operations-content">
-            <section className={`operations-hero operations-${status.state}`}>
-              <h3>{stateTitle(status.state)}</h3>
-              <span className="operations-boundary">No trades</span>
-            </section>
+      {status && (
+        <div className="operations-content">
+          <section className={`operations-hero operations-${status.state}`}>
+            <h3>{stateTitle(status.state)}</h3>
+            <span className="operations-boundary">No trades</span>
+          </section>
 
-            {nextAction && (
-              <section className="operations-next" aria-labelledby="operations-next-title">
-                <h3 className="sr-only" id="operations-next-title">Next step</h3>
-                <button
-                  className="button button-primary operations-primary-action"
-                  type="button"
-                  disabled={busy !== "" || (nextAction.kind === "rehearsal" && rehearsalBlocked)}
-                  onClick={performNextAction}
-                >
-                  {busy === "preflight"
-                    ? "Saving…"
-                    : busy === "rehearsal"
-                      ? "Testing…"
-                      : nextAction.label}
-                </button>
-                <p>{nextAction.note}</p>
-              </section>
-            )}
-
-            {nextAction?.kind !== "review" && (
+          {nextAction && (
+            <section className="operations-next" aria-labelledby="operations-next-title">
+              <h3 className="sr-only" id="operations-next-title">Next step</h3>
               <button
-                className="operations-review-toggle"
+                className="button button-primary operations-primary-action"
                 type="button"
-                aria-expanded={reviewOpen}
-                onClick={() => setReviewOpen((current) => !current)}
+                disabled={busy !== "" || (nextAction.kind === "rehearsal" && rehearsalBlocked)}
+                onClick={performNextAction}
               >
-                {reviewOpen ? "Hide" : "See checks"}
+                {busy === "preflight"
+                  ? "Saving…"
+                  : busy === "rehearsal"
+                    ? "Testing…"
+                    : nextAction.label}
               </button>
-            )}
+              <p>{nextAction.note}</p>
+            </section>
+          )}
 
-            {reviewOpen && (
-              <section className="operations-review" aria-labelledby="operations-review-title">
-                <header>
-                  <div>
-                    <h3 id="operations-review-title">Checks</h3>
-                  </div>
-                  <button className="button button-quiet" type="button" onClick={onOpenConnection}>
-                    Connection
-                  </button>
-                </header>
+          {nextAction?.kind !== "review" && (
+            <button
+              className="operations-review-toggle"
+              type="button"
+              aria-expanded={reviewOpen}
+              onClick={() => setReviewOpen((current) => !current)}
+            >
+              {reviewOpen ? "Hide" : "See checks"}
+            </button>
+          )}
 
-                <ul className="operations-checks" aria-label="Session preflight checks">
-                  {status.checks.map((check) => (
-                    <li key={check.control_id}>
-                      <span className={`operation-check operation-check-${check.status}`} aria-hidden="true">
-                        {check.status === "pass" ? "✓" : check.status === "fail" ? "!" : "·"}
-                      </span>
-                      <div>
-                        <strong>{checkLabel(check.control_id, check.label)}</strong>
-                        <p>{check.observation}</p>
-                      </div>
-                      <small>{check.status === "pass" ? "Ready" : check.status === "fail" ? "Needs attention" : "Not proven yet"}</small>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="operations-disclosures">
-                  <details>
-                    <summary><strong>Connection history</strong><span>{status.live_market.frames_received.toLocaleString()} updates</span></summary>
-                    <div>
-                      <p>Observer: <strong>{status.live_market.state}</strong> · feed: <strong>{status.live_market.feed ?? "not started"}</strong></p>
-                      <p>Gaps: {status.live_market.gap_markers} · failed recoveries: {status.live_market.gap_backfill_failed} · quarantined frames: {status.live_market.quarantined_frames}</p>
-                      <p>Last receipt: {status.live_market.last_received_at_utc ? formatUtcTime(status.live_market.last_received_at_utc) : "No observation receipt yet"}</p>
-                    </div>
-                  </details>
-                  <details>
-                    <summary><strong>Saved data</strong><span>{status.storage.replay_packs} replays</span></summary>
-                    <div className="operations-metrics">
-                      <span><small>Hot</small><strong>{status.storage.hot_objects}</strong></span>
-                      <span><small>Warm</small><strong>{status.storage.warm_objects}</strong></span>
-                      <span><small>Cold</small><strong>{status.storage.cold_objects}</strong></span>
-                      <span><small>Checkpoints</small><strong>{status.storage.checkpoint_history}</strong></span>
-                    </div>
-                  </details>
-                  <details>
-                    <summary><strong>End of day</strong><span>{friendlyMaterialization(status.daily_ingestion.session.materialization_state)}</span></summary>
-                    <div>
-                      <p>Last sealed session: <strong>{status.daily_ingestion.session.last_session_date ?? "None yet"}</strong></p>
-                      <p>Feature rows: {status.daily_ingestion.session.feature_rows.toLocaleString()} · matured labels: {status.daily_ingestion.session.matured_labels.toLocaleString()}</p>
-                      <p>Training can be prepared automatically after sealing; model training, promotion, prediction-to-action, broker routing, and orders all remain disabled.</p>
-                    </div>
-                  </details>
-                  <details>
-                    <summary><strong>Last check</strong><span>{status.last_preflight ? formatUtcTime(status.last_preflight.evaluated_at_utc) : "Not run yet"}</span></summary>
-                    <div>
-                      {status.last_preflight ? (
-                        <>
-                          <p>Result: <strong>{stateTitle(status.last_preflight.state)}</strong></p>
-                          <p>Identity snapshot: {status.last_preflight.identity_snapshot_id ? compactFingerprint(status.last_preflight.identity_snapshot_id) : "None"}</p>
-                          <p>Policy: {compactFingerprint(status.last_preflight.configuration_fingerprints.session_operations)}</p>
-                        </>
-                      ) : <p>Save readiness to create a content-addressed, immutable audit record.</p>}
-                    </div>
-                  </details>
+          {reviewOpen && (
+            <section className="operations-review" aria-labelledby="operations-review-title">
+              <header>
+                <div>
+                  <h3 id="operations-review-title">Checks</h3>
                 </div>
-              </section>
-            )}
-          </div>
-        )}
-      </section>
-    </div>
+                <button className="button button-quiet" type="button" onClick={onOpenConnection}>
+                  Connection
+                </button>
+              </header>
+
+              <ul className="operations-checks" aria-label="Session preflight checks">
+                {status.checks.map((check) => (
+                  <li key={check.control_id}>
+                    <span className={`operation-check operation-check-${check.status}`} aria-hidden="true">
+                      {check.status === "pass" ? "✓" : check.status === "fail" ? "!" : "·"}
+                    </span>
+                    <div>
+                      <strong>{checkLabel(check.control_id, check.label)}</strong>
+                      <p>{check.observation}</p>
+                    </div>
+                    <small>{check.status === "pass" ? "Ready" : check.status === "fail" ? "Needs attention" : "Not proven yet"}</small>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="operations-disclosures">
+                <details>
+                  <summary><strong>Connection history</strong><span>{status.live_market.frames_received.toLocaleString()} updates</span></summary>
+                  <div>
+                    <p>Observer: <strong>{status.live_market.state}</strong> · feed: <strong>{status.live_market.feed ?? "not started"}</strong></p>
+                    <p>Gaps: {status.live_market.gap_markers} · failed recoveries: {status.live_market.gap_backfill_failed} · quarantined frames: {status.live_market.quarantined_frames}</p>
+                    <p>Last receipt: {status.live_market.last_received_at_utc ? formatUtcTime(status.live_market.last_received_at_utc) : "No observation receipt yet"}</p>
+                  </div>
+                </details>
+                <details>
+                  <summary><strong>Saved data</strong><span>{status.storage.replay_packs} replays</span></summary>
+                  <div className="operations-metrics">
+                    <span><small>Hot</small><strong>{status.storage.hot_objects}</strong></span>
+                    <span><small>Warm</small><strong>{status.storage.warm_objects}</strong></span>
+                    <span><small>Cold</small><strong>{status.storage.cold_objects}</strong></span>
+                    <span><small>Checkpoints</small><strong>{status.storage.checkpoint_history}</strong></span>
+                  </div>
+                </details>
+                <details>
+                  <summary><strong>End of day</strong><span>{friendlyMaterialization(status.daily_ingestion.session.materialization_state)}</span></summary>
+                  <div>
+                    <p>Last sealed session: <strong>{status.daily_ingestion.session.last_session_date ?? "None yet"}</strong></p>
+                    <p>Feature rows: {status.daily_ingestion.session.feature_rows.toLocaleString()} · matured labels: {status.daily_ingestion.session.matured_labels.toLocaleString()}</p>
+                    <p>Training can be prepared automatically after sealing; model training, promotion, prediction-to-action, broker routing, and orders all remain disabled.</p>
+                  </div>
+                </details>
+                <details>
+                  <summary><strong>Last check</strong><span>{status.last_preflight ? formatUtcTime(status.last_preflight.evaluated_at_utc) : "Not run yet"}</span></summary>
+                  <div>
+                    {status.last_preflight ? (
+                      <>
+                        <p>Result: <strong>{stateTitle(status.last_preflight.state)}</strong></p>
+                        <p>Identity snapshot: {status.last_preflight.identity_snapshot_id ? compactFingerprint(status.last_preflight.identity_snapshot_id) : "None"}</p>
+                        <p>Policy: {compactFingerprint(status.last_preflight.configuration_fingerprints.session_operations)}</p>
+                      </>
+                    ) : <p>Save readiness to create a content-addressed, immutable audit record.</p>}
+                  </div>
+                </details>
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+    </DialogFrame>
   );
 }
 

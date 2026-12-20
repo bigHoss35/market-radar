@@ -77,7 +77,8 @@ class WebContractTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("Replay playhead", dashboard)
-        self.assertIn("Jump to live edge", dashboard)
+        self.assertIn('aria-label="Latest observation"', dashboard)
+        self.assertIn("onClick={jumpToLiveEdge}", dashboard)
         self.assertIn("Practice data · no real trades", dashboard)
         self.assertIn("One source. Not a verified fact.", dashboard)
         self.assertIn("Practice money", dashboard)

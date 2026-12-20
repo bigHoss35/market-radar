@@ -1,3 +1,4 @@
+import { DialogFrame } from "./DialogFrame";
 import { useMemo, useState } from "react";
 import { activateConfig, validateConfig } from "../api";
 import type {
@@ -202,186 +203,179 @@ export function SettingsPanel({
   }
 
   return (
-    <div className="dialog-backdrop" role="presentation">
-      <section
-        className="settings-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
-      >
-        <header className="settings-header">
-          <div>
-            <p className="eyebrow">Runtime settings</p>
-            <h2 id="settings-title">Config</h2>
-          </div>
-          <button className="icon-button" type="button" onClick={onClose}>
-            <span aria-hidden="true">×</span>
-            <span className="sr-only">Close settings</span>
-          </button>
-        </header>
-
-        {!canEdit && (
-          <div className="notice notice-neutral">
-            This server is in read-only mode. Restart it with the reviewed local
-            configuration-edit flag to activate changes.
-          </div>
-        )}
-
-        {config.pending_restart && (
-          <div className="notice notice-neutral">
-            A reviewed ingestion or storage change is saved and will take effect at
-            the next controlled restart.
-          </div>
-        )}
-
-        <fieldset className="setting-group" disabled={!canEdit || busy}>
-          <legend>When sources disagree, which should be considered first?</legend>
-          <p className="setting-help">
-            Both observations remain visible. This only changes the projected
-            best-available value.
-          </p>
-          <label className="choice-card">
-            <input
-              type="radio"
-              name="source-preference"
-              value="filing"
-              checked={sourcePreference === "filing"}
-              onChange={() => setSourcePreference("filing")}
-            />
-            <span>
-              <strong>Company filing first</strong>
-              <small>A filed record wins over an unverified radio mention.</small>
-            </span>
-          </label>
-          <label className="choice-card">
-            <input
-              type="radio"
-              name="source-preference"
-              value="broadcast"
-              checked={sourcePreference === "broadcast"}
-              onChange={() => setSourcePreference("broadcast")}
-            />
-            <span>
-              <strong>Radio mention first</strong>
-              <small>Useful for previewing policy impact; it does not make the claim true.</small>
-            </span>
-          </label>
-        </fieldset>
-
-        <div className="setting-group">
-          <label htmlFor="worker-level">
-            <strong>Background work level</strong>
-          </label>
-          <p className="setting-help">
-            Work stays bounded. Events for the same entity remain in causal order.
-          </p>
-          <select
-            id="worker-level"
-            value={workers}
-            disabled={!canEdit || busy}
-            onChange={(event) => setWorkers(Number(event.target.value))}
-          >
-            <option value={2}>Gentle · 2 workers</option>
-            <option value={4}>Balanced · 4 workers</option>
-            <option value={8}>Fast · 8 workers</option>
-          </select>
+    <DialogFrame className="settings-dialog" labelledBy="settings-title" onClose={onClose}>
+      <header className="settings-header">
+        <div>
+          <p className="eyebrow">Rules & limits</p>
+          <h2 id="settings-title">Settings</h2>
         </div>
+        <button className="icon-button" type="button" onClick={onClose}>
+          <span aria-hidden="true">×</span>
+          <span className="sr-only">Close settings</span>
+        </button>
+      </header>
 
-        {review.length > 0 && (
-          <div className="review-card" aria-live="polite">
-            <strong>Review result</strong>
-            {review.map((item) => (
-              <p key={item.kind}>
-                <span className={item.valid ? "check-pass" : "check-fail"}>
-                  {item.valid ? "Passed" : "Needs attention"}
-                </span>{" "}
-                {item.messages.join(" ")}
-              </p>
-            ))}
-          </div>
+      {!canEdit && (
+        <div className="notice notice-neutral">
+          This server is in read-only mode. Restart it with the reviewed local
+          configuration-edit flag to activate changes.
+        </div>
+      )}
+
+      {config.pending_restart && (
+        <div className="notice notice-neutral">
+          A reviewed ingestion or storage change is saved and will take effect at
+          the next controlled restart.
+        </div>
+      )}
+
+      <fieldset className="setting-group" disabled={!canEdit || busy}>
+        <legend>When sources disagree, which should be considered first?</legend>
+        <p className="setting-help">
+          Both observations remain visible. This only changes the projected
+          best-available value.
+        </p>
+        <label className="choice-card">
+          <input
+            type="radio"
+            name="source-preference"
+            value="filing"
+            checked={sourcePreference === "filing"}
+            onChange={() => setSourcePreference("filing")}
+          />
+          <span>
+            <strong>Company filing first</strong>
+            <small>A filed record wins over an unverified radio mention.</small>
+          </span>
+        </label>
+        <label className="choice-card">
+          <input
+            type="radio"
+            name="source-preference"
+            value="broadcast"
+            checked={sourcePreference === "broadcast"}
+            onChange={() => setSourcePreference("broadcast")}
+          />
+          <span>
+            <strong>Radio mention first</strong>
+            <small>Useful for previewing policy impact; it does not make the claim true.</small>
+          </span>
+        </label>
+      </fieldset>
+
+      <div className="setting-group">
+        <label htmlFor="worker-level">
+          <strong>Background work level</strong>
+        </label>
+        <p className="setting-help">
+          Work stays bounded. Events for the same entity remain in causal order.
+        </p>
+        <select
+          id="worker-level"
+          value={workers}
+          disabled={!canEdit || busy}
+          onChange={(event) => setWorkers(Number(event.target.value))}
+        >
+          <option value={2}>Gentle · 2 workers</option>
+          <option value={4}>Balanced · 4 workers</option>
+          <option value={8}>Fast · 8 workers</option>
+        </select>
+      </div>
+
+      {review.length > 0 && (
+        <div className="review-card" aria-live="polite">
+          <strong>Review result</strong>
+          {review.map((item) => (
+            <p key={item.kind}>
+              <span className={item.valid ? "check-pass" : "check-fail"}>
+                {item.valid ? "Passed" : "Needs attention"}
+              </span>{" "}
+              {item.messages.join(" ")}
+            </p>
+          ))}
+        </div>
+      )}
+
+      {message && <p className="settings-message" aria-live="polite">{message}</p>}
+
+      <div className="settings-actions">
+        <button className="button button-secondary" type="button" onClick={onClose}>
+          Done
+        </button>
+        <button
+          className="button button-secondary"
+          type="button"
+          disabled={!canEdit || !changed || busy}
+          onClick={reviewFriendlyChanges}
+        >
+          Review changes
+        </button>
+        <button
+          className="button button-primary"
+          type="button"
+          disabled={!canEdit || !review.every((item) => item.valid) || review.length < 2 || busy}
+          onClick={applyFriendlyChanges}
+        >
+          Activate for this session
+        </button>
+      </div>
+
+      <details className="advanced-settings">
+        <summary>Advanced: configuration library</summary>
+        <p>
+          Open one configuration at a time. Every candidate is checked before it
+          can become an immutable, versioned snapshot.
+        </p>
+        <label htmlFor="advanced-config-kind">Configuration</label>
+        <select
+          id="advanced-config-kind"
+          value={advancedKind}
+          disabled={!canEdit || busy}
+          onChange={(event) => chooseAdvanced(event.target.value as ConfigKind)}
+        >
+          {advancedDocuments.map((document) => (
+            <option key={document.kind} value={document.kind}>
+              {CONFIG_PRESENTATION[document.kind].label}
+            </option>
+          ))}
+        </select>
+        <p className="setting-help">{CONFIG_PRESENTATION[advancedKind].help}</p>
+        {advancedDocument && (
+          <p className="setting-help">
+            Revision {advancedDocument.revision} · {advancedDocument.reload_class === "hot" ? "updates at runtime" : "controlled restart required"}
+          </p>
         )}
-
-        {message && <p className="settings-message" aria-live="polite">{message}</p>}
-
-        <div className="settings-actions">
-          <button className="button button-secondary" type="button" onClick={onClose}>
-            Done
-          </button>
+        <label htmlFor="advanced-config-text">
+          {CONFIG_PRESENTATION[advancedKind].label} configuration
+        </label>
+        <textarea
+          id="advanced-config-text"
+          rows={10}
+          value={advancedText}
+          disabled={!canEdit || busy}
+          onChange={(event) => setAdvancedText(event.target.value)}
+        />
+        <div className="inline-actions">
           <button
             className="button button-secondary"
             type="button"
-            disabled={!canEdit || !changed || busy}
-            onClick={reviewFriendlyChanges}
+            disabled={!canEdit || busy}
+            onClick={validateAdvancedConfig}
           >
-            Review changes
+            Review configuration
           </button>
           <button
             className="button button-primary"
             type="button"
-            disabled={!canEdit || !review.every((item) => item.valid) || review.length < 2 || busy}
-            onClick={applyFriendlyChanges}
+            disabled={
+              !canEdit || busy || !advancedReview?.valid || !advancedDocument
+            }
+            onClick={activateAdvancedConfig}
           >
-            Activate for this session
+            Activate validated configuration
           </button>
         </div>
-
-        <details className="advanced-settings">
-          <summary>Advanced: configuration library</summary>
-          <p>
-            Open one configuration at a time. Every candidate is checked before it
-            can become an immutable, versioned snapshot.
-          </p>
-          <label htmlFor="advanced-config-kind">Configuration</label>
-          <select
-            id="advanced-config-kind"
-            value={advancedKind}
-            disabled={!canEdit || busy}
-            onChange={(event) => chooseAdvanced(event.target.value as ConfigKind)}
-          >
-            {advancedDocuments.map((document) => (
-              <option key={document.kind} value={document.kind}>
-                {CONFIG_PRESENTATION[document.kind].label}
-              </option>
-            ))}
-          </select>
-          <p className="setting-help">{CONFIG_PRESENTATION[advancedKind].help}</p>
-          {advancedDocument && (
-            <p className="setting-help">
-              Revision {advancedDocument.revision} · {advancedDocument.reload_class === "hot" ? "updates at runtime" : "controlled restart required"}
-            </p>
-          )}
-          <label htmlFor="advanced-config-text">
-            {CONFIG_PRESENTATION[advancedKind].label} configuration
-          </label>
-          <textarea
-            id="advanced-config-text"
-            rows={10}
-            value={advancedText}
-            disabled={!canEdit || busy}
-            onChange={(event) => setAdvancedText(event.target.value)}
-          />
-          <div className="inline-actions">
-            <button
-              className="button button-secondary"
-              type="button"
-              disabled={!canEdit || busy}
-              onClick={validateAdvancedConfig}
-            >
-              Review configuration
-            </button>
-            <button
-              className="button button-primary"
-              type="button"
-              disabled={
-                !canEdit || busy || !advancedReview?.valid || !advancedDocument
-              }
-              onClick={activateAdvancedConfig}
-            >
-              Activate validated configuration
-            </button>
-          </div>
-        </details>
-      </section>
-    </div>
+      </details>
+    </DialogFrame>
   );
 }

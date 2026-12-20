@@ -1,3 +1,4 @@
+import { DialogFrame } from "./DialogFrame";
 import { FormEvent, useEffect, useState } from "react";
 import {
   forgetAlpacaMarketCredentials,
@@ -31,6 +32,7 @@ interface LiveDataPanelProps {
 type Feed = "iex" | "sip" | "delayed_sip" | "test";
 
 export function LiveDataPanel({ mode, editable, onBack, onClose }: LiveDataPanelProps) {
+  const [view, setView] = useState<"setup" | "schedule" | "evidence">("setup");
   const [health, setHealth] = useState<LiveMarketHealth | null>(null);
   const [recorder, setRecorder] = useState<MarketSessionRecorderHealth | null>(null);
   const [coordinator, setCoordinator] = useState<DailyIngestionCoordinatorHealth | null>(null);
@@ -206,328 +208,326 @@ export function LiveDataPanel({ mode, editable, onBack, onClose }: LiveDataPanel
   }
 
   return (
-    <div className="dialog-backdrop" role="presentation">
-      <section
-        className="flow-dialog live-data-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="live-data-title"
-      >
-        <header className="settings-header">
+    <DialogFrame className="flow-dialog live-data-dialog" labelledBy="live-data-title" onClose={onClose}>
+      <header className="settings-header">
+        <div>
+          <button className="panel-back" type="button" onClick={onBack}>← Get ready</button>
+          <h2 id="live-data-title">Connection</h2>
+        </div>
+        <button className="icon-button" type="button" onClick={onClose} aria-label="Close market data connection">
+          ×
+        </button>
+      </header>
+
+      <div className="live-data-content">
+        <nav className="panel-tabs" aria-label="Connection sections">
+          <button type="button" aria-pressed={view === "setup"} onClick={() => { setView("setup"); setPlaying(false); }}>Setup</button>
+          <button type="button" aria-pressed={view === "schedule"} onClick={() => { setView("schedule"); setPlaying(false); }}>Daily schedule</button>
+          <button type="button" aria-pressed={view === "evidence"} onClick={() => setView("evidence")}>Saved evidence</button>
+        </nav>
+        <section className="live-safety-note">
+          <span aria-hidden="true">✓</span>
           <div>
-            <button className="panel-back" type="button" onClick={onBack}>← Get ready</button>
-            <h2 id="live-data-title">Connection</h2>
+            <strong>No trades</strong>
           </div>
-          <button className="icon-button" type="button" onClick={onClose} aria-label="Close market data connection">
-            ×
-          </button>
-        </header>
+        </section>
 
-        <div className="live-data-content">
-          <section className="live-safety-note">
-            <span aria-hidden="true">✓</span>
-            <div>
-              <strong>No trades</strong>
-            </div>
-          </section>
+        {!health && !error && <p className="flow-loading">Checking the private connector…</p>}
+        {error && <p className="notice notice-error" role="alert">{error}</p>}
 
-          {!health && !error && <p className="flow-loading">Checking the private connector…</p>}
-          {error && <p className="notice notice-error" role="alert">{error}</p>}
-
-          {health && (
-            <>
-              <section className={`live-status state-${health.state}`} aria-live="polite">
+        {health && (
+          <>
+            <section className={`live-status state-${health.state}`} aria-live="polite">
+              <div>
+                <span className="live-pulse" aria-hidden="true" />
                 <div>
-                  <span className="live-pulse" aria-hidden="true" />
-                  <div>
-                    <strong>{stateLabel(health)}</strong>
-                    <p>{statusCopy(health)}</p>
-                  </div>
+                  <strong>{stateLabel(health)}</strong>
+                  <p>{statusCopy(health)}</p>
                 </div>
-                {health.running && (
-                  <button className="button button-quiet" type="button" onClick={stopObservation} disabled={busy}>
-                    Stop safely
+              </div>
+              {health.running && (
+                <button className="button button-quiet" type="button" onClick={stopObservation} disabled={busy}>
+                  Stop safely
+                </button>
+              )}
+            </section>
+
+            {view === "schedule" && coordinator && recorder && (
+              <section className="live-setup daily-ingestion" aria-labelledby="daily-ingestion-title">
+                <div className="section-heading-row">
+                  <div>
+                    <p className="step-label">Automatic daily workflow</p>
+                    <h3 id="daily-ingestion-title">{coordinatorLabel(coordinator)}</h3>
+                  </div>
+                  <span>{coordinator.enabled ? "Guarded" : "Paused"}</span>
+                </div>
+                <p>{coordinatorCopy(coordinator)}</p>
+                <ol className="daily-ingestion-steps">
+                  <li className={coordinator.identity.ready ? "is-complete" : "is-waiting"}>
+                    <span>1</span>
+                    <div><strong>Identity first</strong><small>{identityStepCopy(coordinator)}</small></div>
+                  </li>
+                  <li className={recorder.state === "session-complete" ? "is-complete" : "is-waiting"}>
+                    <span>2</span>
+                    <div><strong>Record and seal</strong><small>{recorderStepCopy(recorder)}</small></div>
+                  </li>
+                  <li className={coordinator.session.materialization_state === "materialized" ? "is-complete" : "is-waiting"}>
+                    <span>3</span>
+                    <div><strong>Build training data</strong><small>{materializationStepCopy(coordinator)}</small></div>
+                  </li>
+                </ol>
+                {(coordinator.identity.last_refresh_error || coordinator.session.last_error) && (
+                  <p className="notice notice-error" role="alert">
+                    {coordinator.session.last_error ?? coordinator.identity.last_refresh_error}
+                  </p>
+                )}
+                <details className="technical-details flow-details">
+                  <summary>See lineage and safeguards</summary>
+                  <dl className="detail-list">
+                    <div><dt>Identity snapshot</dt><dd><code>{coordinator.identity.snapshot_id ? compactFingerprint(coordinator.identity.snapshot_id) : "Waiting"}</code></dd></div>
+                    <div><dt>Snapshot received</dt><dd>{coordinator.identity.snapshot_received_at_utc ? formatUtcTime(coordinator.identity.snapshot_received_at_utc) : "Not received"}</dd></div>
+                    <div><dt>Missing symbols</dt><dd>{coordinator.identity.missing_symbols.join(", ") || "None"}</dd></div>
+                    <div><dt>Last session</dt><dd>{coordinator.session.last_session_date ?? "Not sealed yet"}</dd></div>
+                    <div><dt>Data product</dt><dd><code>{coordinator.session.last_materialization_id ? compactFingerprint(coordinator.session.last_materialization_id) : "Not built yet"}</code></dd></div>
+                    <div><dt>Feature rows</dt><dd>{coordinator.session.feature_rows.toLocaleString()}</dd></div>
+                    <div><dt>Mature labels</dt><dd>{coordinator.session.matured_labels.toLocaleString()}</dd></div>
+                    <div><dt>Coordinator policy</dt><dd><code>{compactFingerprint(coordinator.configuration_fingerprint)}</code></dd></div>
+                  </dl>
+                  <p className="plain-note">A committed, fresh identity snapshot must cover every watchlist symbol before the observer can start. Session replay is sealed before private feature and label partitions are built. Training, promotion, broker routing, and orders remain unavailable.</p>
+                </details>
+              </section>
+            )}
+
+            {view === "schedule" && recorder && (
+              <section className="live-setup session-recorder" aria-labelledby="session-recorder-title">
+                <div className="section-heading-row">
+                  <div>
+                    <p className="step-label">Always-on recorder</p>
+                    <h3 id="session-recorder-title">{recorderLabel(recorder)}</h3>
+                  </div>
+                  <span>{recorder.enabled ? "On" : "Paused"}</span>
+                </div>
+                <p>{recorderCopy(recorder)}</p>
+                {recorder.next_window && (
+                  <p className="plain-note">
+                    Next core session opens {formatSessionTime(recorder.next_window.opens_at_utc)} and closes {formatSessionTime(recorder.next_window.closes_at_utc)}.
+                  </p>
+                )}
+                {recorder.last_error && (
+                  <p className="notice notice-error" role="alert">{recorder.last_error}</p>
+                )}
+                {editable && (
+                  <button
+                    className={recorder.enabled ? "button button-quiet" : "button button-primary"}
+                    type="button"
+                    disabled={busy}
+                    onClick={toggleRecorder}
+                  >
+                    {recorder.enabled ? "Pause automatic recording" : "Resume automatic recording"}
                   </button>
                 )}
-              </section>
-
-              {coordinator && recorder && (
-                <section className="live-setup daily-ingestion" aria-labelledby="daily-ingestion-title">
-                  <div className="section-heading-row">
-                    <div>
-                      <p className="step-label">Automatic daily workflow</p>
-                      <h3 id="daily-ingestion-title">{coordinatorLabel(coordinator)}</h3>
-                    </div>
-                    <span>{coordinator.enabled ? "Guarded" : "Paused"}</span>
-                  </div>
-                  <p>{coordinatorCopy(coordinator)}</p>
-                  <ol className="daily-ingestion-steps">
-                    <li className={coordinator.identity.ready ? "is-complete" : "is-waiting"}>
-                      <span>1</span>
-                      <div><strong>Identity first</strong><small>{identityStepCopy(coordinator)}</small></div>
-                    </li>
-                    <li className={recorder.state === "session-complete" ? "is-complete" : "is-waiting"}>
-                      <span>2</span>
-                      <div><strong>Record and seal</strong><small>{recorderStepCopy(recorder)}</small></div>
-                    </li>
-                    <li className={coordinator.session.materialization_state === "materialized" ? "is-complete" : "is-waiting"}>
-                      <span>3</span>
-                      <div><strong>Build training data</strong><small>{materializationStepCopy(coordinator)}</small></div>
-                    </li>
-                  </ol>
-                  {(coordinator.identity.last_refresh_error || coordinator.session.last_error) && (
-                    <p className="notice notice-error" role="alert">
-                      {coordinator.session.last_error ?? coordinator.identity.last_refresh_error}
-                    </p>
-                  )}
-                  <details className="technical-details flow-details">
-                    <summary>See lineage and safeguards</summary>
-                    <dl className="detail-list">
-                      <div><dt>Identity snapshot</dt><dd><code>{coordinator.identity.snapshot_id ? compactFingerprint(coordinator.identity.snapshot_id) : "Waiting"}</code></dd></div>
-                      <div><dt>Snapshot received</dt><dd>{coordinator.identity.snapshot_received_at_utc ? formatUtcTime(coordinator.identity.snapshot_received_at_utc) : "Not received"}</dd></div>
-                      <div><dt>Missing symbols</dt><dd>{coordinator.identity.missing_symbols.join(", ") || "None"}</dd></div>
-                      <div><dt>Last session</dt><dd>{coordinator.session.last_session_date ?? "Not sealed yet"}</dd></div>
-                      <div><dt>Data product</dt><dd><code>{coordinator.session.last_materialization_id ? compactFingerprint(coordinator.session.last_materialization_id) : "Not built yet"}</code></dd></div>
-                      <div><dt>Feature rows</dt><dd>{coordinator.session.feature_rows.toLocaleString()}</dd></div>
-                      <div><dt>Mature labels</dt><dd>{coordinator.session.matured_labels.toLocaleString()}</dd></div>
-                      <div><dt>Coordinator policy</dt><dd><code>{compactFingerprint(coordinator.configuration_fingerprint)}</code></dd></div>
-                    </dl>
-                    <p className="plain-note">A committed, fresh identity snapshot must cover every watchlist symbol before the observer can start. Session replay is sealed before private feature and label partitions are built. Training, promotion, broker routing, and orders remain unavailable.</p>
-                  </details>
-                </section>
-              )}
-
-              {recorder && (
-                <section className="live-setup session-recorder" aria-labelledby="session-recorder-title">
-                  <div className="section-heading-row">
-                    <div>
-                      <p className="step-label">Always-on recorder</p>
-                      <h3 id="session-recorder-title">{recorderLabel(recorder)}</h3>
-                    </div>
-                    <span>{recorder.enabled ? "On" : "Paused"}</span>
-                  </div>
-                  <p>{recorderCopy(recorder)}</p>
-                  {recorder.next_window && (
-                    <p className="plain-note">
-                      Next core session opens {formatSessionTime(recorder.next_window.opens_at_utc)} and closes {formatSessionTime(recorder.next_window.closes_at_utc)}.
-                    </p>
-                  )}
-                  {recorder.last_error && (
-                    <p className="notice notice-error" role="alert">{recorder.last_error}</p>
-                  )}
-                  {editable && (
-                    <button
-                      className={recorder.enabled ? "button button-quiet" : "button button-primary"}
-                      type="button"
-                      disabled={busy}
-                      onClick={toggleRecorder}
-                    >
-                      {recorder.enabled ? "Pause automatic recording" : "Resume automatic recording"}
-                    </button>
-                  )}
-                  <details className="technical-details flow-details">
-                    <summary>Show schedule evidence</summary>
-                    <dl className="detail-list">
-                      <div><dt>Watchlist</dt><dd>{recorder.symbols.join(", ")}</dd></div>
-                      <div><dt>Feed</dt><dd>{recorder.feed.toUpperCase()}</dd></div>
-                      <div><dt>Clock</dt><dd>UTC · microsecond representation</dd></div>
-                      <div><dt>Exchange zone</dt><dd>{recorder.timezone}</dd></div>
-                      <div><dt>Calendar coverage</dt><dd>{recorder.calendar_valid_from} through {recorder.calendar_valid_through}</dd></div>
-                      <div><dt>Policy</dt><dd><code>{compactFingerprint(recorder.configuration_fingerprint)}</code></dd></div>
-                      <div><dt>Last session audit</dt><dd><code>{recorder.last_summary_fingerprint ? compactFingerprint(recorder.last_summary_fingerprint) : "Not sealed yet"}</code></dd></div>
-                    </dl>
-                    <p className="plain-note">The scheduler observes NYSE core sessions only, accounts for configured holidays and early closes, and fails closed beyond reviewed calendar coverage. It can record and seal evidence; it cannot place orders.</p>
-                  </details>
-                </section>
-              )}
-
-              {!editable && (
-                <p className="plain-note">
-                  The public showcase cannot receive or use credentials. Open this panel on the private local admin service to configure observation.
-                </p>
-              )}
-
-              {editable && !health.credentials_configured && (
-                <form className="live-setup" onSubmit={saveCredentials}>
-                  <p className="step-label">Step 1</p>
-                  <h3>Keep the market-data key in macOS Keychain</h3>
-                  <p>The values travel only to this loopback service and are cleared from the form immediately. They are never written to Git, logs, SQLite, or the archive.</p>
-                  <label htmlFor="alpaca-key-id">Alpaca API key ID</label>
-                  <input
-                    id="alpaca-key-id"
-                    value={keyId}
-                    onChange={(event) => setKeyId(event.target.value)}
-                    autoComplete="off"
-                    spellCheck={false}
-                    required
-                  />
-                  <label htmlFor="alpaca-secret-key">Alpaca secret key</label>
-                  <input
-                    id="alpaca-secret-key"
-                    type="password"
-                    value={secretKey}
-                    onChange={(event) => setSecretKey(event.target.value)}
-                    autoComplete="new-password"
-                    spellCheck={false}
-                    required
-                  />
-                  <button className="button button-primary" type="submit" disabled={busy}>
-                    {busy ? "Saving securely…" : "Save to Keychain"}
-                  </button>
-                </form>
-              )}
-
-              {editable && health.credentials_configured && !health.running && (
-                <details className="technical-details flow-details" open={!recorder?.enabled}>
-                  <summary>{recorder?.enabled ? "Run a manual connection test" : "Choose a stream to observe"}</summary>
-                  <form className="live-setup" onSubmit={startObservation}>
-                    <p className="step-label">Manual observation</p>
-                    <h3>Choose a small, reviewable stream</h3>
-                    <label htmlFor="live-feed">Market-data feed</label>
-                    <select
-                      id="live-feed"
-                      value={feed}
-                      onChange={(event) => {
-                        const next = event.target.value as Feed;
-                        setFeed(next);
-                        if (next === "test") setSymbols("FAKEPACA");
-                      }}
-                    >
-                      <option value="iex">IEX · basic account starting point</option>
-                      <option value="delayed_sip">Delayed SIP · consolidated, delayed</option>
-                      <option value="sip">SIP · subscription required</option>
-                      <option value="test">Alpaca test stream · FAKEPACA</option>
-                    </select>
-                    <label htmlFor="live-symbols">Ticker watchlist</label>
-                    <input
-                      id="live-symbols"
-                      value={symbols}
-                      onChange={(event) => setSymbols(event.target.value)}
-                      disabled={feed === "test"}
-                      spellCheck={false}
-                    />
-                    <small>1–30 unique tickers. Start small so gaps, rates, and storage are easy to inspect.</small>
-                    <div className="live-setup-actions">
-                      <button className="button button-primary" type="submit" disabled={busy}>
-                        {busy ? "Starting observer…" : "Start observing"}
-                      </button>
-                      <button className="button button-quiet" type="button" onClick={forgetCredentials} disabled={busy}>
-                        Forget Keychain credentials
-                      </button>
-                    </div>
-                  </form>
-                </details>
-              )}
-
-              {(health.started_at_utc || health.recent.length > 0) && (
-                <section className="live-observations" aria-labelledby="live-observations-title">
-                  <div className="section-heading-row">
-                    <div>
-                      <p className="step-label">Observed evidence</p>
-                      <h3 id="live-observations-title">Latest accepted messages</h3>
-                    </div>
-                    <span>{health.feed?.toUpperCase()} · {health.symbols.join(", ")}</span>
-                  </div>
-                  <div className="live-counts" aria-label="Live ingestion counts">
-                    <span><strong>{health.frames_received.toLocaleString()}</strong> frames</span>
-                    <span><strong>{health.observations_received.toLocaleString()}</strong> observations</span>
-                    <span><strong>{health.gap_markers}</strong> gaps</span>
-                    <span><strong>{health.quarantined_frames}</strong> quarantined</span>
-                  </div>
-                  {health.recent.length === 0 ? (
-                    <p className="plain-note">Waiting for the first provider observation. Connection and subscription control frames are still archived.</p>
-                  ) : (
-                    <div className="live-observation-list">
-                      {health.recent.slice(0, 20).map((observation) => (
-                        <ObservationRow key={observation.observation_id} observation={observation} />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              )}
-
-              {editable && !health.running && health.canonical_events_written > 0 && (
-                <section className="live-setup" aria-labelledby="external-replay-title">
-                  <p className="step-label">Step 3</p>
-                  <h3 id="external-replay-title">Seal what you observed</h3>
-                  <p>
-                    Publish a compressed, immutable snapshot only when you are ready to replay it.
-                    This stays separate from the fictional teaching tape.
-                  </p>
-                  <button className="button button-primary" type="button" onClick={sealReplay} disabled={busy}>
-                    {busy ? "Sealing replay…" : "Seal replay snapshot"}
-                  </button>
-                </section>
-              )}
-
-              {editable && !health.running && (
                 <details className="technical-details flow-details">
-                  <summary>Open a stored external replay</summary>
-                  <div className="live-setup stored-replay-picker">
-                    <label htmlFor="stored-replay-symbol">Ticker symbol</label>
-                    <input
-                      id="stored-replay-symbol"
-                      value={replaySymbol}
-                      onChange={(event) => setReplaySymbol(event.target.value.toUpperCase())}
-                      maxLength={15}
-                      spellCheck={false}
-                    />
-                    <button
-                      className="button button-quiet"
-                      type="button"
-                      disabled={busy || replaySymbol.length === 0}
-                      onClick={() => void chooseReplaySymbol(replaySymbol)}
-                    >
-                      Open replay
-                    </button>
-                    <small>Private local archive only. Public redistribution remains disabled.</small>
-                  </div>
+                  <summary>Show schedule evidence</summary>
+                  <dl className="detail-list">
+                    <div><dt>Watchlist</dt><dd>{recorder.symbols.join(", ")}</dd></div>
+                    <div><dt>Feed</dt><dd>{recorder.feed.toUpperCase()}</dd></div>
+                    <div><dt>Clock</dt><dd>UTC · microsecond representation</dd></div>
+                    <div><dt>Exchange zone</dt><dd>{recorder.timezone}</dd></div>
+                    <div><dt>Calendar coverage</dt><dd>{recorder.calendar_valid_from} through {recorder.calendar_valid_through}</dd></div>
+                    <div><dt>Policy</dt><dd><code>{compactFingerprint(recorder.configuration_fingerprint)}</code></dd></div>
+                    <div><dt>Last session audit</dt><dd><code>{recorder.last_summary_fingerprint ? compactFingerprint(recorder.last_summary_fingerprint) : "Not sealed yet"}</code></dd></div>
+                  </dl>
+                  <p className="plain-note">The scheduler observes NYSE core sessions only, accounts for configured holidays and early closes, and fails closed beyond reviewed calendar coverage. It can record and seal evidence; it cannot place orders.</p>
                 </details>
-              )}
+              </section>
+            )}
 
-              {replay && replay.points.length > 0 && (
-                <ExternalReplayConsole
-                  replay={replay}
-                  playhead={playhead}
-                  playing={playing}
-                  symbols={health.symbols}
-                  busy={busy}
-                  onChooseSymbol={chooseReplaySymbol}
-                  onPlayhead={setPlayhead}
-                  onPlaying={setPlaying}
+            {view === "setup" && !editable && (
+              <p className="plain-note">
+                The public showcase cannot receive or use credentials. Open this panel on the private local admin service to configure observation.
+              </p>
+            )}
+
+            {view === "setup" && editable && !health.credentials_configured && (
+              <form className="live-setup" onSubmit={saveCredentials}>
+                <p className="step-label">Step 1</p>
+                <h3>Connect your data source</h3>
+                <p>Alpaca supplies stock prices. Your keys stay in macOS Keychain on this computer, never in logs or saved data.</p>
+                <label htmlFor="alpaca-key-id">Alpaca API key ID</label>
+                <input
+                  id="alpaca-key-id"
+                  value={keyId}
+                  onChange={(event) => setKeyId(event.target.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  required
                 />
-              )}
+                <label htmlFor="alpaca-secret-key">Alpaca secret key</label>
+                <input
+                  id="alpaca-secret-key"
+                  type="password"
+                  value={secretKey}
+                  onChange={(event) => setSecretKey(event.target.value)}
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  required
+                />
+                <button className="button button-primary" type="submit" disabled={busy}>
+                  {busy ? "Saving securely…" : "Save to Keychain"}
+                </button>
+              </form>
+            )}
 
-              <details className="technical-details flow-details">
-                <summary>Show storage and recovery evidence</summary>
-                <dl className="detail-list">
-                  <div><dt>Provider</dt><dd>Alpaca market data</dd></div>
-                  <div><dt>Provider time</dt><dd>{health.last_provider_at_utc ? formatUtcTime(health.last_provider_at_utc) : "Not observed"}</dd></div>
-                  <div><dt>Receipt time</dt><dd>{health.last_received_at_utc ? formatUtcTime(health.last_received_at_utc) : "Not observed"}</dd></div>
-                  <div><dt>Receipt</dt><dd><code>{health.last_receipt_id ? compactFingerprint(health.last_receipt_id) : "None"}</code></dd></div>
-                  <div><dt>Configuration</dt><dd><code>{health.configuration_fingerprint ? compactFingerprint(health.configuration_fingerprint) : "Not activated"}</code></dd></div>
-                  <div><dt>Reconnects</dt><dd>{health.reconnects}</dd></div>
-                  <div><dt>Gap recovery</dt><dd>{health.last_gap_status ?? "No recovery attempted"}</dd></div>
-                  <div><dt>Recovery caps</dt><dd>{health.gap_backfill_config ? `${health.gap_backfill_config.max_symbols} symbols · ${health.gap_backfill_config.max_pages_per_kind} pages/type · ${health.gap_backfill_config.page_limit} rows/page` : "Not activated"}</dd></div>
-                  <div><dt>Pages receipted</dt><dd>{health.gap_backfill_pages}</dd></div>
-                  <div><dt>Recovered observations</dt><dd>{health.gap_backfill_observations}</dd></div>
-                  <div><dt>Sealed replay events</dt><dd>{health.sealed_replay_events}</dd></div>
-                  <div><dt>Semantic duplicates</dt><dd>{health.semantic_duplicates}</dd></div>
-                  <div><dt>CDC events</dt><dd>{health.canonical_events_written.toLocaleString()}</dd></div>
-                </dl>
-                <p className="plain-note">
-                  Original frames and receipts are immutable. Valid observations also enter UTC-partitioned hot and warm CDC storage. Every reconnect leaves a gap marker and bounded recovery result; an unresolved or capped interval stays visibly unresolved.
-                </p>
+            {view === "setup" && editable && health.credentials_configured && !health.running && (
+              <details className="technical-details flow-details" open={!recorder?.enabled}>
+                <summary>{recorder?.enabled ? "Run a manual connection test" : "Choose a stream to observe"}</summary>
+                <form className="live-setup" onSubmit={startObservation}>
+                  <p className="step-label">Manual observation</p>
+                  <h3>Choose a small, reviewable stream</h3>
+                  <label htmlFor="live-feed">Market-data feed</label>
+                  <select
+                    id="live-feed"
+                    value={feed}
+                    onChange={(event) => {
+                      const next = event.target.value as Feed;
+                      setFeed(next);
+                      if (next === "test") setSymbols("FAKEPACA");
+                    }}
+                  >
+                    <option value="iex">IEX · basic account starting point</option>
+                    <option value="delayed_sip">Delayed SIP · consolidated, delayed</option>
+                    <option value="sip">SIP · subscription required</option>
+                    <option value="test">Alpaca test stream · FAKEPACA</option>
+                  </select>
+                  <label htmlFor="live-symbols">Ticker watchlist</label>
+                  <input
+                    id="live-symbols"
+                    value={symbols}
+                    onChange={(event) => setSymbols(event.target.value)}
+                    disabled={feed === "test"}
+                    spellCheck={false}
+                  />
+                  <small>1–30 unique tickers. Start small so gaps, rates, and storage are easy to inspect.</small>
+                  <div className="live-setup-actions">
+                    <button className="button button-primary" type="submit" disabled={busy}>
+                      {busy ? "Starting observer…" : "Start observing"}
+                    </button>
+                    <button className="button button-quiet" type="button" onClick={forgetCredentials} disabled={busy}>
+                      Forget Keychain credentials
+                    </button>
+                  </div>
+                </form>
               </details>
-            </>
-          )}
-        </div>
+            )}
 
-        <div className="settings-actions">
-          <button className="button button-primary" type="button" onClick={onClose}>Done</button>
-        </div>
-      </section>
-    </div>
+            {view === "evidence" && (health.started_at_utc || health.recent.length > 0) && (
+              <section className="live-observations" aria-labelledby="live-observations-title">
+                <div className="section-heading-row">
+                  <div>
+                    <p className="step-label">Observed evidence</p>
+                    <h3 id="live-observations-title">Latest accepted messages</h3>
+                  </div>
+                  <span>{health.feed?.toUpperCase()} · {health.symbols.join(", ")}</span>
+                </div>
+                <div className="live-counts" aria-label="Live ingestion counts">
+                  <span><strong>{health.frames_received.toLocaleString()}</strong> frames</span>
+                  <span><strong>{health.observations_received.toLocaleString()}</strong> observations</span>
+                  <span><strong>{health.gap_markers}</strong> gaps</span>
+                  <span><strong>{health.quarantined_frames}</strong> quarantined</span>
+                </div>
+                {health.recent.length === 0 ? (
+                  <p className="plain-note">Waiting for the first provider observation. Connection and subscription control frames are still archived.</p>
+                ) : (
+                  <div className="live-observation-list">
+                    {health.recent.slice(0, 20).map((observation) => (
+                      <ObservationRow key={observation.observation_id} observation={observation} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {view === "evidence" && editable && !health.running && health.canonical_events_written > 0 && (
+              <section className="live-setup" aria-labelledby="external-replay-title">
+                <p className="step-label">Step 3</p>
+                <h3 id="external-replay-title">Seal what you observed</h3>
+                <p>
+                  Publish a compressed, immutable snapshot only when you are ready to replay it.
+                  This stays separate from the fictional teaching tape.
+                </p>
+                <button className="button button-primary" type="button" onClick={sealReplay} disabled={busy}>
+                  {busy ? "Sealing replay…" : "Seal replay snapshot"}
+                </button>
+              </section>
+            )}
+
+            {view === "evidence" && editable && !health.running && (
+              <details className="technical-details flow-details">
+                <summary>Open a stored external replay</summary>
+                <div className="live-setup stored-replay-picker">
+                  <label htmlFor="stored-replay-symbol">Ticker symbol</label>
+                  <input
+                    id="stored-replay-symbol"
+                    value={replaySymbol}
+                    onChange={(event) => setReplaySymbol(event.target.value.toUpperCase())}
+                    maxLength={15}
+                    spellCheck={false}
+                  />
+                  <button
+                    className="button button-quiet"
+                    type="button"
+                    disabled={busy || replaySymbol.length === 0}
+                    onClick={() => void chooseReplaySymbol(replaySymbol)}
+                  >
+                    Open replay
+                  </button>
+                  <small>Private local archive only. Public redistribution remains disabled.</small>
+                </div>
+              </details>
+            )}
+
+            {view === "evidence" && replay && replay.points.length > 0 && (
+              <ExternalReplayConsole
+                replay={replay}
+                playhead={playhead}
+                playing={playing}
+                symbols={health.symbols}
+                busy={busy}
+                onChooseSymbol={chooseReplaySymbol}
+                onPlayhead={setPlayhead}
+                onPlaying={setPlaying}
+              />
+            )}
+
+            {view === "evidence" && <details className="technical-details flow-details">
+              <summary>Show storage and recovery evidence</summary>
+              <dl className="detail-list">
+                <div><dt>Provider</dt><dd>Alpaca market data</dd></div>
+                <div><dt>Provider time</dt><dd>{health.last_provider_at_utc ? formatUtcTime(health.last_provider_at_utc) : "Not observed"}</dd></div>
+                <div><dt>Receipt time</dt><dd>{health.last_received_at_utc ? formatUtcTime(health.last_received_at_utc) : "Not observed"}</dd></div>
+                <div><dt>Receipt</dt><dd><code>{health.last_receipt_id ? compactFingerprint(health.last_receipt_id) : "None"}</code></dd></div>
+                <div><dt>Configuration</dt><dd><code>{health.configuration_fingerprint ? compactFingerprint(health.configuration_fingerprint) : "Not activated"}</code></dd></div>
+                <div><dt>Reconnects</dt><dd>{health.reconnects}</dd></div>
+                <div><dt>Gap recovery</dt><dd>{health.last_gap_status ?? "No recovery attempted"}</dd></div>
+                <div><dt>Recovery caps</dt><dd>{health.gap_backfill_config ? `${health.gap_backfill_config.max_symbols} symbols · ${health.gap_backfill_config.max_pages_per_kind} pages/type · ${health.gap_backfill_config.page_limit} rows/page` : "Not activated"}</dd></div>
+                <div><dt>Pages receipted</dt><dd>{health.gap_backfill_pages}</dd></div>
+                <div><dt>Recovered observations</dt><dd>{health.gap_backfill_observations}</dd></div>
+                <div><dt>Sealed replay events</dt><dd>{health.sealed_replay_events}</dd></div>
+                <div><dt>Semantic duplicates</dt><dd>{health.semantic_duplicates}</dd></div>
+                <div><dt>CDC events</dt><dd>{health.canonical_events_written.toLocaleString()}</dd></div>
+              </dl>
+              <p className="plain-note">
+                Original frames and receipts are immutable. Valid observations also enter UTC-partitioned hot and warm CDC storage. Every reconnect leaves a gap marker and bounded recovery result; an unresolved or capped interval stays visibly unresolved.
+              </p>
+            </details>}
+          </>
+        )}
+      </div>
+
+      <div className="settings-actions">
+        <button className="button button-primary" type="button" onClick={onClose}>Done</button>
+      </div>
+    </DialogFrame>
   );
 }
 

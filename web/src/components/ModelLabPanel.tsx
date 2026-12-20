@@ -1,4 +1,6 @@
+import { DialogFrame } from "./DialogFrame";
 import { useEffect, useState } from "react";
+import { TopicExplorer } from "./TopicExplorer";
 import { loadMlDataFactory, loadMlLab, materializeMlData } from "../api";
 import { compactFingerprint, formatUtcTime } from "../format";
 import type {
@@ -62,41 +64,34 @@ export function ModelLabPanel({
   }
 
   return (
-    <div className="dialog-backdrop" role="presentation">
-      <section
-        className="flow-dialog model-lab-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="model-lab-title"
-      >
-        <header className="settings-header">
-          <div>
-            <p className="eyebrow">Models</p>
-            <h2 id="model-lab-title">Prediction lab</h2>
-          </div>
-          <button className="icon-button" type="button" onClick={onClose} aria-label="Close models">
-            ×
-          </button>
-        </header>
-
-        {!report && !error && <p className="flow-loading">Opening the fingerprinted model report…</p>}
-        {error && <p className="notice notice-error" role="alert">{error}</p>}
-        {report && (
-          <ModelLabContent
-            report={report}
-            factory={factory}
-            factoryError={factoryError}
-            materialization={materialization}
-            materializing={materializing}
-            onMaterialize={() => void buildTrainingProduct()}
-          />
-        )}
-
-        <div className="settings-actions">
-          <button className="button button-primary" type="button" onClick={onClose}>Done</button>
+    <DialogFrame className="flow-dialog model-lab-dialog" labelledBy="model-lab-title" onClose={onClose}>
+      <header className="settings-header">
+        <div>
+          <p className="eyebrow">Models</p>
+          <h2 id="model-lab-title">Prediction lab</h2>
         </div>
-      </section>
-    </div>
+        <button className="icon-button" type="button" onClick={onClose} aria-label="Close models">
+          ×
+        </button>
+      </header>
+
+      {!report && !error && <p className="flow-loading">Opening the fingerprinted model report…</p>}
+      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {report && (
+        <ModelLabContent
+          report={report}
+          factory={factory}
+          factoryError={factoryError}
+          materialization={materialization}
+          materializing={materializing}
+          onMaterialize={() => void buildTrainingProduct()}
+        />
+      )}
+
+      <div className="settings-actions">
+        <button className="button button-primary" type="button" onClick={onClose}>Done</button>
+      </div>
+    </DialogFrame>
   );
 }
 
@@ -125,13 +120,16 @@ function ModelLabContent({
       <section className="model-lab-status">
         <span aria-hidden="true">○</span>
         <div>
-          <strong>Experimental fictional challenger</strong>
-          <p>One pooled model learns across {report.summary.security_count} fictional securities. It produces research claims only.</p>
+          <strong>Fictional model</strong>
+          <p>One shared model · {report.summary.security_count} fictional stocks</p>
         </div>
         <span className="model-safety-pill">No orders</span>
       </section>
 
-      <div className="model-lab-summary" aria-label="Prediction model summary">
+      <TopicExplorer topics={[
+        { id: "inputs", label: "Model & inputs", content: (
+          <>
+      <div className="model-lab-summary" role="group" aria-label="Prediction model summary">
         <div><span>Feature rows</span><strong>{report.summary.feature_row_count}</strong></div>
         <div><span>Future horizon</span><strong>{report.summary.horizon_steps} steps</strong></div>
         <div><span>Sealed holdout</span><strong>{report.summary.holdout_row_count} rows</strong></div>
@@ -146,9 +144,6 @@ function ModelLabContent({
         </p>
       </section>
 
-      <div className="model-disclosures">
-        <details>
-          <summary><span>01</span><div><strong>What the model sees</strong><small>Seven point-in-time features, with future labels kept separate.</small></div><b aria-hidden="true">+</b></summary>
           <div className="model-detail-body">
             <ul className="feature-chip-list">
               {report.dataset_manifest.feature_names.map((feature) => (
@@ -157,12 +152,12 @@ function ModelLabContent({
             </ul>
             <p>Each row is built only from information available at its knowledge timestamp. Labels mature later and cannot leak backward.</p>
           </div>
-        </details>
-
-        <details>
-          <summary><span>02</span><div><strong>How autotuning stays honest</strong><small>Bounded candidates, walk-forward folds, and no automatic promotion.</small></div><b aria-hidden="true">+</b></summary>
+          </>
+        ) },
+        { id: "tuning", label: "Tuning", content: (
+          <>
           <div className="model-detail-body">
-            <div className="model-split-route" aria-label="Chronological model evaluation flow">
+            <div className="model-split-route" role="group" aria-label="Chronological model evaluation flow">
               <span>Train<br /><strong>{report.dataset_manifest.split.train_rows}</strong></span>
               <i aria-hidden="true">→</i>
               <span>Validate<br /><strong>{report.dataset_manifest.split.validation_rows}</strong></span>
@@ -178,10 +173,10 @@ function ModelLabContent({
               ))}
             </ul>
           </div>
-        </details>
-
-        <details>
-          <summary><span>03</span><div><strong>How it compares with doing nothing</strong><small>Error diagnostics on fictional holdout data—not expected profit.</small></div><b aria-hidden="true">+</b></summary>
+          </>
+        ) },
+        { id: "evaluation", label: "Evaluation", content: (
+          <>
           <div className="model-detail-body">
             <div className="model-comparison">
               <div><span>Pooled baseline error</span><strong>{holdout.mean_absolute_error_basis_points.toFixed(2)} bp</strong></div>
@@ -192,10 +187,10 @@ function ModelLabContent({
               Lower mean absolute error is useful for testing the pipeline. The fictional result does not estimate profit, costs, fill quality, or real-market performance.
             </p>
           </div>
-        </details>
-
-        <details>
-          <summary><span>04</span><div><strong>Trace one prediction</strong><small>Follow its time boundary and fingerprints.</small></div><b aria-hidden="true">+</b></summary>
+          </>
+        ) },
+        { id: "trace", label: "Trace a prediction", content: (
+          <>
           <div className="model-detail-body">
             {sample ? (
               <>
@@ -220,10 +215,10 @@ function ModelLabContent({
               </>
             ) : <p>No sample prediction is available.</p>}
           </div>
-        </details>
-
-        <details>
-          <summary><span>05</span><div><strong>Build from sealed external observations</strong><small>Private, compressed features and later-maturing labels.</small></div><b aria-hidden="true">+</b></summary>
+          </>
+        ) },
+        { id: "data", label: "Training data", content: (
+          <>
           <div className="model-detail-body model-factory-body">
             {!factory && !factoryError && <p>Inspecting the sealed external replay…</p>}
             {factoryError && <p className="notice notice-error" role="alert">{factoryError}</p>}
@@ -236,7 +231,7 @@ function ModelLabContent({
                     <p>{factory.reason}</p>
                   </div>
                 </div>
-                <div className="model-lab-summary model-factory-summary" aria-label="External training data readiness">
+                <div className="model-lab-summary model-factory-summary" role="group" aria-label="External training data readiness">
                   <div><span>Sealed points</span><strong>{factory.counts.reconstructed_points}</strong></div>
                   <div><span>Identity-safe</span><strong>{factory.counts.resolved_points}</strong></div>
                   <div><span>Feature rows</span><strong>{factory.counts.feature_rows}</strong></div>
@@ -281,11 +276,12 @@ function ModelLabContent({
               </>
             )}
           </div>
-        </details>
-      </div>
+          </>
+        ) }
+      ]} />
 
       <p className="plain-note model-lab-note">
-        The displayed model result remains fictional and cannot promote itself. External observations stay a separate private training-data product that cannot reach paper or live orders.
+        Experimental only. This model cannot promote itself or place orders.
       </p>
     </div>
   );

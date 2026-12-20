@@ -112,6 +112,16 @@ the information is genuinely nested. If the
 Rust API is unavailable, the UI uses a clearly labeled fictional browser
 preview.
 
+The same slate-and-chalk design continues through all tools. A slim desktop
+watchlist sits beside the chart, with an optional beginner introduction and
+per-share pricing. **Glossary** offers 30 searchable plain-English definitions,
+small illustrative examples and selected Investor.gov references; its versioned
+content lives in `web/src/config/glossary.json`. Models reveals one topic at a
+time, and Connection separates setup, scheduling and saved evidence. Native
+dialogs preserve keyboard focus and close with Escape. Technical evidence,
+microsecond timestamps, source distinctions and configuration lineage remain
+available underneath; this presentation pass changes no trading permissions.
+
 For a durable local installation, `scripts/macos-service.sh install` builds a
 release binary and production web bundle, installs a per-user LaunchAgent, and
 verifies the health endpoint. The Rust service serves the production UI and API

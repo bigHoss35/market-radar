@@ -130,10 +130,9 @@ overlapping artwork. Welcome styles live in `web/src/splash.css`; obsolete
 splash styles were removed from the shared stylesheet. One welcome
 action leads to a trading-first surface with only **Trading**, **Why?**, and
 **System** at the top level. System contains Companies, Collection, Saved data,
-Add test data, Models, and Settings; each task has one home. The warm neutral
-surface, square geometry, flat
-text navigation, and single indigo accent deliberately avoid ornamental pills,
-glass cards, and accordions as primary navigation. The Market page initially
+Add test data, Models, and Settings; each task has one home. Slate & chalk now
+extends throughout the workspace: Helvetica Neue, tabular figures, muted slate,
+fine rules and a desktop watchlist beside the chart. The Trading page initially
 shows only the watchlist, selected instrument, and Replay / Company / Why?
 actions; replay metadata, identity context, and practice results appear only
 after explicit actions. Technical disclosures remain only for genuinely nested
@@ -141,6 +140,24 @@ audit material. Regression coverage asserts the sparse initial state, unique
 destinations, outside-menu dismissal, the Collection return path,
 accessibility, narrow-screen menu visibility, and the intentional visual
 baseline.
+
+The owner wants a stylish, understated **beginner surface with deep engineering
+inspection underneath**. Trading has an optional "New to stocks?" introduction,
+per-share pricing and everyday quote labels. The header's Glossary opens 30
+config-driven definitions and illustrative examples in four categories, including
+data lineage and model evaluation. Search matches plain-English aliases across
+categories; only a selected definition is revealed. Reviewed Investor.gov reading
+links accompany relevant financial definitions. The glossary is educational,
+not a recommendation or a new trading capability.
+
+Models uses a single-topic explorer instead of an accordion stack. Connection
+separates Setup, Daily schedule and Saved evidence without changing the recorder,
+credential or replay operations. Company counts and provenance remain in a
+deeper source disclosure. All tools use a shared native dialog for keyboard
+containment, Escape, background isolation and focus restoration. Browser tests
+tour every tool at desktop/mobile widths and inspect the deeper model, replay
+and connection states with axe; financial/engineering semantics and the v0.2
+reference remain unchanged.
 
 The private local stack is also packaged as a macOS user LaunchAgent. A release
 Rust binary serves the built React UI and API on the single loopback origin
@@ -176,6 +193,11 @@ and stored bytes. The Prediction Lab exposes readiness and a single build
 button; it cannot start model training or route an order.
 
 ## Agreed next direction
+
+The owner requested an expanded audit suite for data quality, semantic
+transitions, metadata-based cohort selection and rapid reproducible model reruns,
+then explicitly deferred that work to finish the UI first. No new audit or
+cohort engine was added in the presentation pass.
 
 Preserve version 0.2 as a working reference and continue version 2 side by side.
 The initial ontology, guided interface, full fictional market session, semantic

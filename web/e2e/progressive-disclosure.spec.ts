@@ -170,14 +170,14 @@ test("keeps the ticker universe claim-based and progressively disclosed", async 
   await page.getByRole("menuitem", { name: "Companies" }).click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Find an entity" })
+    dialog.getByRole("heading", { name: "Companies" })
   ).toBeVisible();
-  await expect(dialog.getByText(/claims are being compared|One external source is loaded|Fictional seed universe/)).toBeVisible();
+  await expect(dialog.getByText(/claims are being compared|One external source is loaded|Practice companies/)).toBeVisible();
   const firstCompany = dialog.locator(".universe-entry").first();
   await firstCompany.locator("summary").click();
   await expect(firstCompany.getByText("Projected security")).toBeVisible();
   await expect(firstCompany.getByText(/not been promoted to canonical truth/i)).toBeVisible();
-  await dialog.getByLabel("Find a company, ticker, or CIK").fill("XYZF");
+  await dialog.getByLabel("Find a company or symbol").fill("XYZF");
   await dialog.getByRole("button", { name: "Search", exact: true }).click();
   await expect(
     dialog.getByRole("heading", { name: "XYZF has one supported path" })
@@ -204,12 +204,15 @@ test("keeps live observation read-only and credentials progressively disclosed",
     dialog.getByRole("heading", { name: "Connection" })
   ).toBeVisible();
   await expect(dialog.getByText("No trades")).toBeVisible();
+  await expect(dialog.getByText("Automatic daily workflow")).not.toBeVisible();
+  await dialog.getByRole("button", { name: "Daily schedule" }).click();
   await expect(dialog.getByText("Automatic daily workflow")).toBeVisible();
   await expect(dialog.getByText("Identity first", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Record and seal", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Build training data", { exact: true })).toBeVisible();
   await expect(dialog.getByText("See lineage and safeguards")).toBeVisible();
   await expect(dialog.getByText("Credentials are not configured")).toBeVisible();
+  await dialog.getByRole("button", { name: "Setup", exact: true }).click();
   await expect(dialog.getByLabel("Alpaca secret key")).toHaveAttribute("type", "password");
   await dialog.getByRole("button", { name: "Get ready" }).click();
   await expect(
@@ -250,11 +253,12 @@ test("opens the fingerprinted prediction lab without exposing an action path", a
   await expect(
     dialog.getByRole("heading", { name: "Prediction lab" })
   ).toBeVisible();
-  await expect(dialog.getByText("Experimental fictional challenger")).toBeVisible();
+  await expect(dialog.getByText("Fictional model")).toBeVisible();
   await expect(dialog.getByText("No orders")).toBeVisible();
-  await dialog.getByText("How autotuning stays honest").click();
+  await dialog.getByText("Tuning").click();
   await expect(dialog.getByText(/5 allowed settings were compared across 3 expanding time folds/)).toBeVisible();
-  await dialog.getByText("Trace one prediction").click();
+  await dialog.getByRole("button", { name: "All topics" }).click();
+  await dialog.getByText("Trace a prediction").click();
   await expect(dialog.getByText("Feature row", { exact: true })).toBeVisible();
   await expect(dialog.getByText(/cannot promote itself/i)).toBeVisible();
 });

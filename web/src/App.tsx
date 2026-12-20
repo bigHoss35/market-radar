@@ -9,6 +9,7 @@ import { SecurityMasterPanel } from "./components/SecurityMasterPanel";
 import { LiveDataPanel } from "./components/LiveDataPanel";
 import { ModelLabPanel } from "./components/ModelLabPanel";
 import { SessionOperationsPanel } from "./components/SessionOperationsPanel";
+import { GlossaryPanel } from "./components/GlossaryPanel";
 import presentation from "./config/presentation.json";
 import {
   compactFingerprint,
@@ -48,6 +49,7 @@ export default function App() {
   const [dataView, setDataView] = useState<"entities" | "intake" | "pipeline" | null>(null);
   const [operationsView, setOperationsView] = useState<"status" | "connection" | null>(null);
   const [modelLabOpen, setModelLabOpen] = useState(false);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [timeline, setTimeline] = useState<EvidenceItem[]>([]);
   const systemMenuRef = useRef<HTMLDivElement>(null);
 
@@ -161,7 +163,6 @@ export default function App() {
     <div className="app-shell">
       <header className="site-header">
         <button className="brand brand-button" type="button" onClick={() => setEntered(false)} aria-label="Return to Market Radar welcome">
-          <BrandMark />
           <span>Market Radar</span>
         </button>
         <div className="header-actions">
@@ -190,6 +191,7 @@ export default function App() {
               }}
             >
               <button
+                id="system-menu-trigger"
                 type="button"
                 className={dataView !== null || operationsView !== null || modelLabOpen || settingsOpen ? "is-active" : ""}
                 aria-expanded={systemMenuOpen}
@@ -222,6 +224,7 @@ export default function App() {
               )}
             </div>
           </nav>
+          <button className="text-action glossary-trigger" type="button" onClick={() => setGlossaryOpen(true)}>Glossary</button>
           <span className="fictional-badge">Practice</span>
         </div>
       </header>
@@ -416,6 +419,7 @@ export default function App() {
           onActivated={applyRuntimeConfig}
         />
       )}
+      {glossaryOpen && <GlossaryPanel onClose={() => setGlossaryOpen(false)} />}
       {dataView === "intake" && (
         <IntakePanel mode={bundle.mode} onClose={() => setDataView(null)} />
       )}
@@ -488,21 +492,6 @@ function Splash({
   );
 }
 
-function BrandMark() {
-  return (
-    <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <path className="brand-source" d="M5 7h4c5 0 4 7 10 7h2" />
-      <path className="brand-source" d="M5 16h16" />
-      <path className="brand-source" d="M5 25h4c5 0 4-7 10-7h2" />
-      <path className="brand-projection" d="M19 16h8" />
-      <rect x="4" y="6" width="2" height="2" />
-      <rect x="4" y="15" width="2" height="2" />
-      <rect x="4" y="24" width="2" height="2" />
-      <rect className="brand-end" x="26" y="14.5" width="2.5" height="3" />
-    </svg>
-  );
-}
-
 function Overview({ bundle }: { bundle: DemoBundle }) {
   const tokens = stateTokens(bundle.explanation.semantic_state);
   return (
@@ -528,8 +517,7 @@ function Overview({ bundle }: { bundle: DemoBundle }) {
         })}
       </div>
       <p className="plain-note">
-        These are derived research states. They describe what the system had
-        observed—not what is objectively true and not what anyone should trade.
+        Derived from fictional evidence. Not verified facts or trading advice.
       </p>
     </div>
   );
@@ -626,8 +614,7 @@ function Fusion({ projections }: { projections: FusionProjection[] }) {
         })}
       </div>
       <p className="plain-note">
-        “Selected” means preferred by this versioned policy. It does not mean
-        proven true. You can preview a different policy in Config.
+        Preferred by policy, not proven true. Review the policy in System → Settings.
       </p>
     </div>
   );
