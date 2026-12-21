@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "fictional": true,
+  "entity": "Aster",
+  "field": "Company name",
+  "sourcePriority": ["b", "a", "c"],
+  "sources": [
+    { "id": "a", "label": "Source A", "value": "Aster", "color": "machine-warm", "shape": "circle", "y": 140 },
+    { "id": "b", "label": "Source B", "value": "Aster Industries", "color": "machine-cool", "shape": "diamond", "y": 280 },
+    { "id": "c", "label": "Source C", "value": "Aster Inc.", "color": "machine-third", "shape": "square", "y": 420 }
+  ],
+  "steps": [
+    { "id": "claims", "title": "Many sources. One entity.", "action": "Follow a claim", "description": "Fictional sources make different claims about the same company. Hollow nodes represent entity containers, not empty or missing real records." },
+    { "id": "policy", "title": "A rule selects each field.", "action": "See the projection", "description": "The illustrative company-name priority chooses one source while keeping all claims. Selection is not factual verification." },
+    { "id": "projection", "title": "The graph holds the current view.", "action": "Start again", "description": "The selected name is projected into the entity node. Source colors preserve provenance; the other claims remain evidence. No live data or actual records are changed." }
+  ]
+}

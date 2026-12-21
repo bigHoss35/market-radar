@@ -110,6 +110,17 @@ previous cover choices migrate without losing the approved welcome palette.
 The workspace remains sparse, with sharp data and a restrained glow around
 revealed instruments. There is no decorative moving telemetry.
 
+The welcome now illustrates the graph as the system's policy-projected source
+of truth. Hollow vessels represent stable entity containers; three fictional
+sources have distinct colors and shapes. **Follow a claim** reveals a field
+priority, and **See the projection** carries the selected value into the node
+while retaining the other claims as evidence. This is a labeled teaching scene,
+not live ingestion, an actual instance graph, a SHACL execution or a browser
+resolver. Its source examples and priority live in
+`web/src/config/claim-illustration.json`; theme colors remain in `covers.json`.
+Motion is finite and user-triggered, with immediate static steps for reduced
+motion. **Look beneath** still opens the actual OWL/SKOS schema map.
+
 Explore's quiet threshold now carries a faint, static excerpt of the actual
 ontology beneath the surface. Deeper tools share numbered serif paths and
 warm/cool hairline accents. Companies reveals one claim record at a time;

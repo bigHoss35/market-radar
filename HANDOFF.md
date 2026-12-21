@@ -133,7 +133,7 @@ underneath, not a finance terminal. The welcome shows **Seeker** and one
 three misted-glass palettes: Smoke (default), Opal and Ultraviolet. The
 config-driven choice in `web/src/config/covers.json` applies immediately and
 closes the picker. Neon light sits beneath a quiet surface; mouse exploration
-or keyboard focus reveals a sharp window into an actual named-model excerpt.
+or keyboard focus reveals a sharp window into the source-projection illustration.
 There is no perpetual animation, fake telemetry or live-data implication.
 **Look beneath** opens the same ontology map owned by **Explore → Companies →
 Explore the data model**. The same palette now follows throughout Stocks,
@@ -153,7 +153,8 @@ animation or invented machine activity. Units and warning meanings are unchanged
 The next design-only pass lives in `web/src/workspace-design.css`: Explore
 thresholds reuse the actual schema excerpt as a faint static aperture, and tool
 headers/path menus share serif typography, numbered rows and warm/cool hairline
-accents. The approved welcome and interactive ontology behavior are unchanged.
+accents. This workspace pass left the then-approved welcome and interactive
+ontology behavior unchanged.
 `TopicExplorer` now supports nested unique heading IDs, optional hints and
 explicit links to existing tool owners, retaining focus on return. Companies
 uses `CompanyResults` instead of a long accordion list: six returned claims
@@ -167,6 +168,23 @@ secret, recorder or v0.2 changes. Validation: 98 Python, 44 frontend unit and
 41 browser tests, plus production build; desktop/mobile snapshots cover the
 new paths, keyboard restoration, accessibility and absence of write requests.
 
+The welcome subsequently gained a separate fictional source-to-projection
+teaching scene (`ClaimFlowSculpture`, `claim-illustration.css` and
+`web/src/config/claim-illustration.json`). Neutral hollow vessels represent
+stable entity identity; three colored, shape-coded sources submit different
+company-name claims. Explicit steps reveal the configured source priority,
+then carry the selected value into the node while retaining all source claims.
+The graph is the system's source of truth as a policy-governed projection—not
+a claim that an external statement is objectively verified. This illustration
+is not a runtime graph, SHACL run, or second resolver; it performs no API writes.
+It is labeled fictional/not live. No automatic motion: only finite paths on
+an explicit step, disabled by reduced motion. The existing mist reveal and
+Look beneath link remain, leading to the real OWL/SKOS schema map. Source
+colors/priority, provenance retention, stable vessel identity, keyboard focus,
+finite motion and three-palette desktop/mobile views have regression coverage.
+Validation: 98 Python, 46 frontend unit, 48 browser tests and production build.
+No backend, trading, recorder, credential, ontology-source or v0.2 changes.
+
 The ontology explorer is a read-only, true perspective-projected 3D view of
 477 named OWL classes/SKOS concepts and 623 links exported from 16 local source
 files. It starts at Company, reveals ten neighbors at a time (hard cap 50),
@@ -177,8 +195,9 @@ links do not assert relationships between individual companies. No reasoner
 runs; anonymous expressions and outside terms remain in source (90 omitted
 links). `scripts/export-ontology-map.py` uses the existing pinned RDF toolchain;
 `scripts/validate-ontology.sh` now also checks exact regeneration. Standard-library
-tests detect source drift. The full map is lazy-loaded; the splash loads only a
-bounded excerpt from that same projection. No new dependency or backend route.
+tests detect source drift. The full map is lazy-loaded; exploration thresholds
+use a bounded excerpt from that same projection. The splash uses the separate,
+labeled source-projection illustration. No new dependency or backend route.
 
 The map now has an optional **Follow the evidence** path, without changing
 navigation or the approved appearance. Six config-driven steps select real

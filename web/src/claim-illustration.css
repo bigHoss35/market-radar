@@ -1,0 +1,66 @@
+/* A finite, user-stepped teaching scene. No live feed, no automatic promotion.
+   Neutral vessel = identity. Source colors + shapes = retained provenance. */
+.claim-machine { min-width: 0; padding-bottom: 1rem; }
+.claim-machine .hidden-machine { width: 110%; height: min(44vh, 380px); aspect-ratio: auto; margin-left: -6%; }
+.claim-machine .machine-haze { filter: blur(.6px); opacity: .78; }
+.claim-machine .machine-detail { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--machine-cool) 20%, transparent)); }
+.claim-machine .machine-reveal { left: auto; right: 10%; bottom: 0; }
+.vessel-edges { stroke: var(--veil-muted); stroke-width: .8; opacity: .25; }
+.vessel-wall { fill: color-mix(in srgb, var(--machine-glass) 4%, transparent); stroke: var(--veil-muted); stroke-width: 1.2; opacity: .7; }
+.vessel-orbit { stroke: var(--veil-muted); stroke-width: .7; opacity: .28; }
+.vessel-halo { fill: var(--machine-cool); opacity: .055; filter: blur(15px); }
+.vessel-rim { stroke: var(--veil-ink); stroke-width: 1.3; opacity: .8; }
+.vessel-slot { stroke: var(--veil-muted); stroke-width: 2; opacity: .24; }
+.satellite-vessel { opacity: .7; }
+.claim-track { stroke: var(--source-color); stroke-width: 1; opacity: .25; }
+.source-mark, .retained-claim, .gate-selection { fill: var(--source-color); }
+.source-halo { fill: var(--source-color); opacity: .24; filter: blur(12px); }
+.claim-travel, .projection-travel { stroke: var(--source-color); stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+.gate-wall { stroke: var(--veil-muted); fill: var(--veil-canvas); stroke-width: 1; }
+.gate-rule { stroke: var(--veil-muted); stroke-width: 1; }
+.gate-halo { fill: var(--machine-glass); opacity: .09; filter: blur(10px); }
+.retained-claim, .gate-selection, .projected-content { opacity: 0; }
+.projection-track { stroke: var(--veil-muted); stroke-width: .8; stroke-dasharray: 2 6; opacity: .4; }
+.content-halo { fill: var(--source-color); opacity: .25; filter: blur(13px); }
+.content-value { stroke: var(--source-color); stroke-width: 2; }
+.projected-content { fill: var(--source-color); }
+.claim-drawing:is([data-stage="policy"], [data-stage="projection"]) .claim-travel { opacity: .8; stroke-dashoffset: 0; }
+.claim-drawing:is([data-stage="policy"], [data-stage="projection"]) .retained-claim { opacity: .85; }
+.claim-drawing[data-stage="policy"] .gate-selection { opacity: 1; }
+.claim-drawing[data-stage="policy"] .gate-wall { stroke: var(--veil-ink); }
+.claim-drawing[data-stage="projection"] .projection-travel { opacity: .9; stroke-dashoffset: 0; }
+.claim-drawing[data-stage="projection"] .projected-content { opacity: 1; }
+.claim-caption { width: min(100%, 30rem); min-height: 190px; margin: .5rem auto 0; padding-inline: 1rem; }
+.claim-caption-heading { display: flex; justify-content: space-between; gap: 1rem; color: var(--veil-muted); font: .625rem/1.5 var(--font-mono); }
+.claim-step { letter-spacing: .08em; }
+.claim-story > p:first-child { font: 400 clamp(1rem, 2vw, 1.2rem)/1.35 Georgia, serif; margin: 1rem 0 .6rem; letter-spacing: -.015em; }
+.claim-story .claim-rule { color: var(--veil-muted); font-size: .6875rem; line-height: 1.5; margin: 0 0 .75rem; }
+.claim-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; list-style: none; padding: 0; margin: 1rem 0 .25rem; }
+.claim-legend li { display: flex; gap: .5rem; align-items: baseline; color: var(--veil-muted); font-size: .6875rem; line-height: 1.5; }
+.claim-key { display: block; flex: 0 0 5px; width: 5px; height: 5px; background: var(--source-color); box-shadow: 0 0 8px color-mix(in srgb, var(--source-color) 35%, transparent); }
+.claim-key-circle { border-radius: 50%; }
+.claim-key-diamond { transform: rotate(45deg); }
+.claim-legend small { display: block; margin-top: .4rem; font-size: .625rem; overflow-wrap: anywhere; }
+.claim-story-actions { display: flex; gap: 1.5rem; align-items: center; justify-content: space-between; }
+.claim-story-actions .text-action { color: var(--veil-ink); border-bottom-color: var(--veil-line); font-size: .75rem; }
+.claim-story-actions > span { font-size: .625rem; color: var(--veil-muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .claim-drawing[data-stage="policy"] .claim-travel,
+  .claim-drawing[data-stage="projection"] .projection-travel { animation: claim-arrival 1100ms ease-out both; }
+  .claim-drawing[data-stage="projection"] .projected-content { animation: claim-retained 1300ms ease-out both; }
+  @keyframes claim-arrival { from { stroke-dashoffset: 1; opacity: .2; } to { stroke-dashoffset: 0; opacity: .8; } }
+  @keyframes claim-retained { 0%, 65% { opacity: 0; } 100% { opacity: 1; } }
+}
+@media (max-width: 720px) {
+  .claim-machine { padding-top: .75rem; padding-bottom: 0; }
+  .claim-machine .hidden-machine { width: 110%; height: min(32svh, 270px); margin-left: -5%; }
+  .claim-machine .machine-reveal { right: 5%; bottom: -.5rem; }
+  .claim-caption { padding-inline: 0; margin-top: 1.25rem; min-height: 190px; }
+  .claim-legend { gap: .5rem; }
+}
+@media (forced-colors: active) {
+  .claim-machine .hidden-machine { display: block; }
+  .claim-machine .machine-haze, .claim-machine .machine-detail, .claim-machine .machine-aura, .claim-machine .machine-surface { display: none; }
+  .claim-machine .hidden-machine { height: 44px; }
+  .claim-key { background: CanvasText; }
+}
