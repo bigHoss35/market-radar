@@ -150,6 +150,23 @@ treatment in `web/src/machinery.css`. Subtle static color, hairlines and serif
 headings connect the pages; text/data are never blurred. No perpetual workspace
 animation or invented machine activity. Units and warning meanings are unchanged.
 
+The next design-only pass lives in `web/src/workspace-design.css`: Explore
+thresholds reuse the actual schema excerpt as a faint static aperture, and tool
+headers/path menus share serif typography, numbered rows and warm/cool hairline
+accents. The approved welcome and interactive ontology behavior are unchanged.
+`TopicExplorer` now supports nested unique heading IDs, optional hints and
+explicit links to existing tool owners, retaining focus on return. Companies
+uses `CompanyResults` instead of a long accordion list: six returned claims
+initially, one open record, and a bounded Show more action. The batch is in
+`web/src/config/workspace-design.json`; it does not fetch or imply full catalog
+pagination. New result identities reset the visual window. Saved data keeps
+its fictional source/status visible and reveals storage layers, collection
+progress and checkpoint/format evidence separately. Trace/Add test data remain
+owned there, including a fallback when health fails. No backend, data, policy,
+secret, recorder or v0.2 changes. Validation: 98 Python, 44 frontend unit and
+41 browser tests, plus production build; desktop/mobile snapshots cover the
+new paths, keyboard restoration, accessibility and absence of write requests.
+
 The ontology explorer is a read-only, true perspective-projected 3D view of
 477 named OWL classes/SKOS concepts and 623 links exported from 16 local source
 files. It starts at Company, reveals ten neighbors at a time (hard cap 50),

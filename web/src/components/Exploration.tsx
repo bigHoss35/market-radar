@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import exploration from "../config/exploration.json";
 import { EmbeddedPanelContext } from "./DialogFrame";
+import { OntologySculpture } from "./OntologySculpture";
 
 export function Exploration({ path, go, children }: {
   path: string;
@@ -39,6 +40,7 @@ export function Exploration({ path, go, children }: {
           </EmbeddedPanelContext>
         ) : (
           <section className="exploration-layer" aria-labelledby="layer-title">
+            <div className="layer-aperture" aria-hidden="true"><OntologySculpture /></div>
             <span className="layer-number" aria-label={`Layer ${index + 1} of ${exploration.layers.length}`}>{String(index + 1).padStart(2, "0")} <span>/ {String(exploration.layers.length).padStart(2, "0")}</span></span>
             <h1 id="layer-title">{layer.title}</h1>
             <p>{layer.description}</p>

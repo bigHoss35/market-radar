@@ -1,0 +1,44 @@
+/* A quiet threshold and a single open instrument. The drawing is the same
+   bounded schema excerpt as the welcome page, never fabricated telemetry. */
+.exploration-layer { max-width: 740px; min-height: 420px; isolation: isolate; padding-top: 2rem; }
+.exploration-layer::before { top: 2rem; bottom: 6rem; }
+.layer-aperture { position: absolute; z-index: -1; pointer-events: none; width: 48%; height: 280px; right: -1rem; top: 0; overflow: hidden; border-radius: 50%; opacity: .8; background: radial-gradient(ellipse at 65% 50%, color-mix(in srgb, var(--machine-cool) 13%, transparent), transparent 65%); mask-image: radial-gradient(ellipse, #000 15%, transparent 70%); }
+.layer-aperture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, var(--canvas) 5%, transparent 85%); }
+.layer-aperture .machine-drawing { position: absolute; width: 500px; max-width: none; height: 350px; left: -40px; top: -25px; opacity: .75; transform: rotate(-15deg); }
+.exploration-layer h1 { max-width: 11ch; }
+.exploration-layer > p { max-width: 32ch; }
+.layer-navigation { margin-top: 4.5rem; }
+.embedded-panel { position: relative; }
+.embedded-panel > .settings-header { position: relative; padding-block: .5rem 1.75rem; margin-bottom: 2rem; }
+.embedded-panel > .settings-header::after { content: ""; position: absolute; width: 3rem; height: 1px; left: 0; bottom: -1px; background: var(--machine-cool); box-shadow: 0 0 12px color-mix(in srgb, var(--machine-cool) 55%, transparent); }
+.embedded-panel .settings-header h2 { font-size: clamp(2rem, 4vw, 2.75rem); }
+.quiet-index { border-top: 0; margin-top: 1.5rem; }
+.quiet-index button { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: 1.25rem; align-items: center; min-height: 5rem; padding: 1.25rem .25rem; border-bottom: 1px solid var(--line); }
+.quiet-index button .quiet-index-number { font: .625rem var(--font-mono); color: var(--muted); }
+.quiet-index button .quiet-index-label { color: var(--ink); font: 400 clamp(1.2rem, 2.5vw, 1.5rem)/1.3 var(--font-heading); letter-spacing: -.025em; overflow-wrap: anywhere; }
+.quiet-index-label small { display: block; color: var(--muted); font: .625rem/1.6 var(--font-mono); letter-spacing: .04em; margin-top: .4rem; }
+.quiet-index button .quiet-index-arrow { color: var(--machine-warm); font-size: 1.1rem; }
+.quiet-index button:is(:hover, :focus-visible) .quiet-index-arrow { color: var(--accent); text-shadow: 0 0 14px color-mix(in srgb, var(--machine-cool) 65%, transparent); }
+.quiet-detail { padding-block: 1rem; }
+.quiet-detail > .topic-heading { font-weight: 400; font-size: clamp(1.8rem, 3vw, 2.25rem); margin-block: 1.75rem 1.5rem; line-height: 1.2; overflow-wrap: anywhere; }
+.quiet-detail > .quiet-detail { border-left: 1px solid var(--control-line); margin-top: 1.5rem; padding: 0 0 1rem 1.5rem; }
+.quiet-list-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .25rem 1.5rem; margin-block: .75rem 1.5rem; color: var(--muted); font-size: .75rem; }
+.company-record .detail-list { margin-top: 2rem; }
+.universe-results { display: block; max-height: none; overflow: visible; }
+.company-record .detail-list > div { padding-block: 1rem; }
+.storage-record { border-left: 1px solid var(--accent); padding: .5rem 0 .5rem 1.5rem; margin-block: 2rem; background: linear-gradient(90deg, color-mix(in srgb, var(--machine-cool) 4%, transparent), transparent); }
+.storage-record p { color: var(--muted); margin: 0 0 .75rem; }
+.storage-record strong { font: 400 1.3rem/1.5 var(--font-heading); }
+.flow-content > .flow-status { padding: .5rem 0 1rem; }
+.flow-content > .flow-status strong { font-weight: 400; }
+@media (max-width: 720px) {
+  .exploration-layer { padding-top: 1rem; min-height: 400px; }
+  .layer-aperture { top: 0; right: -1rem; width: 55%; height: 220px; opacity: .5; }
+  .layer-aperture .machine-drawing { width: 360px; height: 260px; left: -70px; top: -15px; }
+  .quiet-index button { grid-template-columns: 1.25rem minmax(0, 1fr) auto; gap: .75rem; }
+  .quiet-detail > .quiet-detail { padding-left: 1rem; }
+}
+@media (forced-colors: active) {
+  .layer-aperture, .embedded-panel > .settings-header::after { display: none; }
+  .quiet-index button .quiet-index-arrow { color: ButtonText; }
+}

@@ -215,3 +215,39 @@ test("unknown links recover without selecting a company or performing an action"
   await expect(page.getByRole("heading", { name: "Start with a company." })).toBeVisible();
   await expect(page.getByRole("slider")).toHaveCount(0);
 });
+
+for (const width of [1280, 390]) {
+  test(`quiet paths reveal one record at a time at ${width}px`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-20T14:45:00Z"));
+    await page.setViewportSize({ width, height: 844 });
+    const mutations: string[] = [];
+    page.on("request", (request) => { if (!["GET", "HEAD"].includes(request.method())) mutations.push(request.url()); });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Open workspace" }).click();
+    await page.getByRole("button", { name: "Explore", exact: true }).click();
+    await checkAccessibility(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect(page).toHaveScreenshot(`quiet-threshold-${width}.png`, { fullPage: true, animations: "disabled" });
+    await openTool(page, "Companies");
+    await page.getByRole("button", { name: /Aster Industries/ }).click();
+    await expect(page.getByRole("heading", { name: "Aster Industries" })).toBeFocused();
+    await expect(page.getByRole("button", { name: /Nimbus Cloudworks/ })).toHaveCount(0);
+    expect(await page.locator(".universe-results").evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
+    await checkAccessibility(page);
+    await expect(page.getByText("symbol-assignment:fictional:XYZF", { exact: true })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page).toHaveScreenshot(`company-record-${width}.png`, { fullPage: true, animations: "disabled" });
+    await page.getByRole("button", { name: "All companies" }).click();
+    await expect(page.getByRole("button", { name: /Aster Industries/ })).toBeFocused();
+    await openTool(page, "Saved data");
+    await page.getByRole("button", { name: "Where it lives" }).click();
+    await page.getByRole("button", { name: /Hot Ready for the screen/ }).click();
+    await checkAccessibility(page);
+    await expect(page.locator(".embedded-panel")).toHaveScreenshot(`storage-record-${width}.png`, { animations: "disabled" });
+    await page.getByRole("button", { name: "Saved data paths" }).click();
+    await page.getByRole("button", { name: "Checkpoint & format" }).click();
+    await checkAccessibility(page);
+    await expect(page.getByText("UTC partition clock")).toBeVisible();
+    expect(mutations).toEqual([]);
+  });
+}

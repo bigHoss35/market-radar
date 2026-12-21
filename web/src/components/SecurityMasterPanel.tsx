@@ -1,5 +1,6 @@
 import { DialogFrame } from "./DialogFrame";
 import { IdentityEvidence } from "./IdentityEvidence";
+import { CompanyResults } from "./CompanyResults";
 import { FormEvent, useEffect, useState } from "react";
 import {
   loadConnectorStatus,
@@ -208,39 +209,7 @@ export function SecurityMasterPanel({
           )}
 
           <div className="universe-results" aria-live="polite">
-            {snapshot.entries.length === 0 ? (
-              <p className="plain-note">No provider claim matched that search.</p>
-            ) : (
-              snapshot.entries.map((entry) => (
-                <details className="universe-entry" key={entry.claim_id}>
-                  <summary>
-                    <span>{entry.symbol}</span>
-                    <div>
-                      <strong>{entry.company_name}</strong>
-                      <small>
-                        {entry.exchange} · {entry.source_claim_count > 1
-                          ? `${entry.source_claim_count} source claims`
-                          : "source claim"}
-                      </small>
-                    </div>
-                    <b aria-hidden="true">+</b>
-                  </summary>
-                  <ol>
-                    <li><span>Company claim</span><code>{entry.issuer_id}</code></li>
-                    <li><span>Projected security</span><code>{entry.security_id}</code></li>
-                    <li><span>Projected listing</span><code>{entry.listing_id}</code></li>
-                    <li><span>Time-bounded symbol</span><code>{entry.symbol_assignment_id}</code></li>
-                    {entry.asset_id && <li><span>Alpaca asset</span><code>{entry.asset_id}</code></li>}
-                  </ol>
-                  <p>
-                    {entry.cik ? `SEC CIK ${entry.cik}. ` : ""}
-                    {entry.asset_status ? `Asset status ${entry.asset_status}. ` : ""}
-                    {entry.tradable !== null ? `Tradable at Alpaca: ${entry.tradable ? "yes" : "no"}. ` : ""}
-                    This projection has not been promoted to canonical truth.
-                  </p>
-                </details>
-              ))
-            )}
+            <CompanyResults key={`${snapshot.snapshot_id}:${snapshot.entries.map((entry) => entry.claim_id).join(",")}`} entries={snapshot.entries} />
           </div>
 
           {editable && connectors?.security_master.enabled && (

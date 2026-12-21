@@ -5,6 +5,7 @@ import brand from "./config/brand.json";
 import "./styles.css";
 import "./exploration.css";
 import "./machinery.css";
+import "./workspace-design.css";
 
 if ("scrollRestoration" in window.history) {
   window.history.scrollRestoration = "manual";

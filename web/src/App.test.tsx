@@ -169,11 +169,16 @@ describe("human-friendly progressive disclosure", () => {
       await screen.findByRole("heading", { name: "Saved data" })
     ).toBeInTheDocument();
     expect(await screen.findByText("Every available change is safely stored")).toBeInTheDocument();
-    expect(screen.getByText("Cursor 5 of 5")).toBeInTheDocument();
+    expect(screen.queryByText("Cursor 5 of 5")).not.toBeInTheDocument();
     expect(screen.getByText("Where it lives")).toBeInTheDocument();
-    expect(screen.queryByText(/5 objects · 7 day window/)).not.toBeVisible();
-    fireEvent.click(screen.getByText("Hot"));
+    expect(screen.queryByText(/5 objects · 7 day window/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Where it lives" }));
+    fireEvent.click(screen.getByRole("button", { name: /Hot Ready for the screen/ }));
     expect(screen.getByText(/5 objects · 7 day window/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Saved data paths" }));
+    expect(screen.getByRole("button", { name: "Where it lives" })).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Collection progress" }));
+    expect(screen.getByText("Cursor 5 of 5")).toBeInTheDocument();
   });
 
   it("explores company, security, listing, and ticker as separate identities", async () => {
@@ -188,10 +193,8 @@ describe("human-friendly progressive disclosure", () => {
     const dialog = within(screen.getByRole("main"));
     expect(dialog.getByText("Practice companies")).toBeInTheDocument();
     expect(dialog.getByText("associations").closest("span")).toHaveTextContent("4 associations");
-    const firstEntry = dialog.getByText("Aster Industries").closest("details");
-    expect(firstEntry).not.toBeNull();
-    fireEvent.click(dialog.getByText("Aster Industries"));
-    const entry = within(firstEntry!);
+    fireEvent.click(dialog.getByRole("button", { name: /Aster Industries/ }));
+    const entry = within(dialog.getByRole("region", { name: "Aster Industries" }));
     expect(entry.getByText("Company claim")).toBeInTheDocument();
     expect(entry.getByText("Projected security")).toBeInTheDocument();
     expect(entry.getByText(/not been promoted to canonical truth/i)).toBeInTheDocument();

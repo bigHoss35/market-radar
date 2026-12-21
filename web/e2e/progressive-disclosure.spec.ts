@@ -168,9 +168,17 @@ test("reveals automated intake health and tier details progressively", async ({ 
   await openTool(page, "Saved data");
   const dialog = page.locator(".embedded-panel");
   await expect(dialog.getByText("Every available change is safely stored")).toBeVisible();
-  await expect(dialog.getByText(/Cursor \d+ of \d+/)).toBeVisible();
-  await dialog.getByText("Hot", { exact: true }).click();
+  await expect(dialog.getByText(/Cursor \d+ of \d+/)).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Where it lives" }).click();
+  await dialog.getByRole("button", { name: /Hot Ready for the screen/ }).click();
   await expect(dialog.getByText(/\d+ objects · 7 day window/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /Warm/ })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Storage layers" }).click();
+  await expect(dialog.getByRole("button", { name: /Hot Ready for the screen/ })).toBeFocused();
+  await dialog.getByRole("button", { name: "Saved data paths" }).click();
+  await expect(dialog.getByRole("button", { name: "Where it lives" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Collection progress" }).click();
+  await expect(dialog.getByText(/Cursor \d+ of \d+/)).toBeVisible();
 });
 
 test("keeps the ticker universe claim-based and progressively disclosed", async ({ page }) => {
@@ -182,8 +190,8 @@ test("keeps the ticker universe claim-based and progressively disclosed", async 
     dialog.getByRole("heading", { name: "Companies" })
   ).toBeVisible();
   await expect(dialog.getByText(/claims are being compared|One external source is loaded|Practice companies/)).toBeVisible();
-  const firstCompany = dialog.locator(".universe-entry").first();
-  await firstCompany.locator("summary").click();
+  await dialog.getByRole("button", { name: /Aster Industries/ }).click();
+  const firstCompany = dialog.getByRole("region", { name: "Aster Industries" });
   await expect(firstCompany.getByText("Projected security")).toBeVisible();
   await expect(firstCompany.getByText(/not been promoted to canonical truth/i)).toBeVisible();
   await dialog.getByLabel("Find a company or symbol").fill("XYZF");

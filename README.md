@@ -110,6 +110,15 @@ previous cover choices migrate without losing the approved welcome palette.
 The workspace remains sparse, with sharp data and a restrained glow around
 revealed instruments. There is no decorative moving telemetry.
 
+Explore's quiet threshold now carries a faint, static excerpt of the actual
+ontology beneath the surface. Deeper tools share numbered serif paths and
+warm/cool hairline accents. Companies reveals one claim record at a time;
+`web/src/config/workspace-design.json` sets the initial six-row reveal batch.
+**Show more companies** reveals more of the already returned results, not the
+whole provider catalog; search narrows that catalog. Saved data opens storage,
+progress or checkpoint evidence separately, with keyboard focus restored when
+returning. This is presentation only: ingestion and resolution remain unchanged.
+
 **Look beneath** opens a rotatable 3D ontology map, also available from
 **Explore → Companies → Explore the data model**. Start with one concept,
 follow its connections, search, rotate/zoom, and reveal its stable IRI and

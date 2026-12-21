@@ -1,4 +1,5 @@
 import { DialogFrame } from "./DialogFrame";
+import { TopicExplorer } from "./TopicExplorer";
 import { useEffect, useState } from "react";
 import { loadIngestionHealth } from "../api";
 import { compactFingerprint, formatFriendlyTime, hostLabel } from "../format";
@@ -48,12 +49,12 @@ export function IngestionPanel({
 
       {!health && !error && <p className="flow-loading">Checking the fictional stream…</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
-      {health && <HealthContent health={health} />}
+      {health && <HealthContent health={health} onTrace={onTrace} onAddTestData={onAddTestData} />}
 
-      <nav className="thread-branches" aria-label="Follow this data">
+      {!health && error && <nav className="thread-branches" aria-label="Follow this data">
         <button type="button" onClick={onTrace}>Trace a result<span aria-hidden="true">↗</span></button>
         <button type="button" onClick={onAddTestData}>Add test data<span aria-hidden="true">↗</span></button>
-      </nav>
+      </nav>}
 
       <div className="settings-actions">
         <button className="button button-primary" type="button" onClick={onClose}>Done</button>
@@ -62,7 +63,7 @@ export function IngestionPanel({
   );
 }
 
-function HealthContent({ health }: { health: IngestionHealth }) {
+function HealthContent({ health, onTrace, onAddTestData }: { health: IngestionHealth; onTrace: () => void; onAddTestData: () => void }) {
   const caughtUp = health.state === "caught-up" && health.cursor.lag === 0;
   const percent = health.cursor.available === 0
     ? 100
@@ -70,19 +71,16 @@ function HealthContent({ health }: { health: IngestionHealth }) {
   const tiers = [
     {
       name: "Hot",
-      icon: "01",
       description: "Ready for the screen.",
       detail: `${health.storage.hot.objects} objects · ${health.storage.hot.retention_days} day window`
     },
     {
       name: "Warm",
-      icon: "02",
       description: "Kept for replay.",
       detail: `${health.storage.warm.objects} objects · ${health.storage.warm.retention_days} day window`
     },
     {
       name: "Cold",
-      icon: "03",
       description: "Archived for the long term.",
       detail: `${health.storage.cold.objects} objects · after ${health.storage.cold.after_days} days`
     }
@@ -99,7 +97,12 @@ function HealthContent({ health }: { health: IngestionHealth }) {
         </div>
       </section>
 
-      <section className="cursor-card" aria-labelledby="cursor-title">
+      <TopicExplorer menuLabel="Saved data paths" backLabel="Saved data paths" topics={[
+        { id: "storage", label: "Where it lives", content: <TopicExplorer menuLabel="Storage layers" backLabel="Storage layers" topics={tiers.map((tier) => ({
+          id: tier.name, label: tier.name, hint: tier.description,
+          content: <div className="storage-record"><p>{tier.description}</p><strong>{tier.detail}</strong></div>
+        }))} /> },
+        { id: "progress", label: "Collection progress", content: <section className="cursor-card" aria-labelledby="cursor-title">
         <div className="cursor-heading">
           <div>
             <span>Source progress</span>
@@ -114,39 +117,18 @@ function HealthContent({ health }: { health: IngestionHealth }) {
           <span>Source</span><i aria-hidden="true" /><span>Receipt</span><i aria-hidden="true" />
           <span>Checks</span><i aria-hidden="true" /><span>Checkpoint</span>
         </div>
-      </section>
-
-      <section className="tier-section" aria-labelledby="tier-title">
-        <h3 id="tier-title">Where it lives</h3>
-        <div className="tier-list">
-          {tiers.map((tier) => (
-            <details className="tier-card" key={tier.name}>
-              <summary>
-                <span>{tier.icon}</span>
-                <div><strong>{tier.name}</strong><small>{tier.description}</small></div>
-                <b aria-hidden="true">+</b>
-              </summary>
-              <p>{tier.detail}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      <details className="technical-details flow-details">
-        <summary>Show checkpoint and format details</summary>
-        <dl className="detail-list">
+      </section> },
+        { id: "checkpoint", label: "Checkpoint & format", content: <dl className="detail-list">
           <div><dt>Last success</dt><dd>{health.activity.last_success_at_utc ? formatFriendlyTime(health.activity.last_success_at_utc) : "Not yet"}</dd></div>
           <div><dt>Checkpoint history</dt><dd>{health.storage.checkpoint_history} immutable records</dd></div>
           <div><dt>Stored format</dt><dd>{health.storage.format} · compression {health.storage.compression}</dd></div>
           <div><dt>UTC partition clock</dt><dd>Server receipt time</dd></div>
           <div><dt>Configuration</dt><dd><code>{compactFingerprint(health.configuration_fingerprint)}</code></dd></div>
           <div><dt>Errors / gaps</dt><dd>{health.activity.error_count} / {health.activity.gap_errors}</dd></div>
-        </dl>
-      </details>
-
-      <p className="plain-note flow-note">
-        Fictional source. Real storage and validation. No trades.
-      </p>
+        </dl> },
+        { id: "trace", label: "Trace a result", onOpen: onTrace },
+        { id: "test-data", label: "Add test data", onOpen: onAddTestData }
+      ]} />
     </div>
   );
 }
