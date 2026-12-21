@@ -163,6 +163,29 @@ links). `scripts/export-ontology-map.py` uses the existing pinned RDF toolchain;
 tests detect source drift. The full map is lazy-loaded; the splash loads only a
 bounded excerpt from that same projection. No new dependency or backend route.
 
+The map now has an optional **Follow the evidence** path, without changing
+navigation or the approved appearance. Six config-driven steps select real
+OWL terms for identity, claims, quality checks, field projections, CDC and
+point-in-time feature rows. They reveal one explanation at a time, with the
+technical definition behind an extra click. Links use existing tool owners;
+the observation/disagreement/audit examples are explicitly fictional. The path
+is not an asserted entity graph or a lineage join across the separate demo and
+external datasets. SHACL checks conformance, the field policy projects a view,
+and predictions remain derived claims. No reasoner, new backend endpoint,
+training or execution behavior was added.
+
+Companies now provides a read-only **Our current view** field inspector after
+an exact-symbol resolution. A field opens its selected value, then all returned
+claims, then exact receipt/source lineage or the field-specific priority rule.
+Disagreement and missing values remain explicit. Only matching claim/receipt/
+snapshot IDs join source provenance, and the UI does not re-arbitrate results.
+Starting a new search clears the old resolution. The presentation contracts
+are `web/src/config/evidence-path.json` and `identity-fields.json`; bounded
+browser checks cover all steps, existing destinations, keyboard focus, three
+palettes, desktop/mobile widths and no write requests. Unit checks include
+unknown/ambiguous identities, retained conflicting claims and exact
+microsecond timestamp display. The v0.2 reference remains untouched.
+
 The workspace has **Stocks** and **Explore**, with a separate Glossary utility.
 Stocks starts with company names only. Choosing a company opens one price
 chart; **Replay this day** reveals the playhead; **Read this moment** reveals

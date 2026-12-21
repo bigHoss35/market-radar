@@ -1,4 +1,5 @@
 import { DialogFrame } from "./DialogFrame";
+import { IdentityEvidence } from "./IdentityEvidence";
 import { FormEvent, useEffect, useState } from "react";
 import {
   loadConnectorStatus,
@@ -54,6 +55,7 @@ export function SecurityMasterPanel({
     event.preventDefault();
     setBusy(true);
     setError("");
+    setResolution(null);
     try {
       const nextSnapshot = await loadSecurityMaster(mode, query);
       setSnapshot(nextSnapshot);
@@ -187,36 +189,7 @@ export function SecurityMasterPanel({
                 </p>
               )}
 
-              {resolution.field_projection && (
-                <details className="identity-fusion" open={resolution.field_projection.conflict_count > 0}>
-                  <summary>
-                    How the sources {resolution.field_projection.conflict_count > 0 ? "disagree" : "fit together"}
-                  </summary>
-                  <p>
-                    Each row is selected independently by policy. A conflict stays visible and never deletes either source claim.
-                  </p>
-                  <div className="identity-field-list">
-                    {resolution.field_projection.fields.map((field) => (
-                      <details className={`identity-field is-${field.agreement}`} key={field.field}>
-                        <summary>
-                          <span>{fieldLabel(field.field)}</span>
-                          <strong>{displayFieldValue(field.selected_value)}</strong>
-                          <small>{agreementLabel(field.agreement)}</small>
-                        </summary>
-                        <ul>
-                          {field.evidence.map((evidence) => (
-                            <li key={`${field.field}-${evidence.claim_id}`}>
-                              <span>{providerLabel(evidence.provider_id)}</span>
-                              <strong>{displayFieldValue(evidence.value)}</strong>
-                              <small>known {formatUtcTime(evidence.known_from_utc)}</small>
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    ))}
-                  </div>
-                </details>
-              )}
+              <IdentityEvidence key={`${resolution.resolution_id}:${resolution.knowledge_at_utc}`} resolution={resolution} />
 
               <details className="identity-why">
                 <summary>Why did the resolver say this?</summary>
@@ -375,39 +348,4 @@ function resolutionTitle(resolution: IdentityResolution): string {
     case "unresolved":
       return `${resolution.observed_symbol} has no identity claim yet`;
   }
-}
-
-function fieldLabel(field: string): string {
-  return {
-    company_name: "Company name",
-    security_type: "Security type",
-    venue: "Venue",
-    symbol: "Symbol",
-    status: "Asset status",
-    tradable: "Tradable at Alpaca"
-  }[field] ?? field;
-}
-
-function displayFieldValue(value: string | null): string {
-  if (value === null || value === "") return "Unknown";
-  if (value === "true") return "Yes";
-  if (value === "false") return "No";
-  return value.replaceAll("_", " ");
-}
-
-function agreementLabel(agreement: string): string {
-  return {
-    agreed: "sources agree",
-    "single-source": "one source",
-    conflict: "sources differ",
-    unknown: "not supplied"
-  }[agreement] ?? agreement;
-}
-
-function providerLabel(provider: string): string {
-  return {
-    "sec-edgar-company-tickers-exchange": "SEC",
-    "alpaca-paper-assets": "Alpaca",
-    "fictional-market-session": "Fictional demo"
-  }[provider] ?? provider;
 }

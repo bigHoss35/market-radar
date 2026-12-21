@@ -192,11 +192,7 @@ test("keeps the ticker universe claim-based and progressively disclosed", async 
     dialog.getByRole("heading", { name: "XYZF has one supported path" })
   ).toBeVisible();
   await expect(dialog.getByText("Provisional projection")).toBeVisible();
-  const fusion = dialog.getByText(/How the sources (fit together|disagree)/);
-  await expect(fusion).toBeVisible();
-  if ((await fusion.textContent())?.includes("fit together")) {
-    await fusion.click();
-  }
+  await expect(dialog.getByRole("heading", { name: "Our current view" })).toBeVisible();
   await expect(dialog.getByText("Company name")).toBeVisible();
   await dialog.getByText("Why did the resolver say this?").click();
   await expect(dialog.getByText("listing:provider-projection:alpaca:XYZF")).toBeVisible();

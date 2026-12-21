@@ -119,6 +119,27 @@ relationships between individual entities. This bounded projection omits
 anonymous expressions and outside terms; it does not run a reasoner. The
 export is checked against the local Turtle files during ontology validation.
 
+**Follow the evidence** adds an optional six-step path inside that same map:
+shared identity → source claims → checks → projected values → preserved changes
+→ model inputs. Each step selects an existing OWL definition; the sequence is
+presentation guidance, not an invented RDF edge or an asserted runtime lineage.
+Technical explanations and the definition inspector stay opt-in. The steps,
+copy and concept IRIs live in `web/src/config/evidence-path.json`. Inspection
+links open the existing Companies, Collection, fictional trace or Models owner;
+they do not collect, train, change policy or execute trades. SHACL conformance is
+explicitly distinct from truth, and CDC requires point-in-time feature/label
+materialization before it can serve model training.
+
+Within Companies, an exact-symbol search reveals **Our current view**. Choose
+one projected field, compare its retained source claims, then inspect a receipt
+or that field's selection rule. This is a read-only view of the server's
+resolution—not a second browser resolver. Exact timestamps, complete claim,
+receipt, snapshot, resolution and policy identifiers remain available. Source
+URLs are joined only on matching provenance identifiers; missing information is
+labeled, never filled from a different claim. Unresolved and ambiguous
+identities do not receive a fabricated field projection. Field labels and
+policy mappings live in `web/src/config/identity-fields.json`.
+
 **Stocks** starts with company names, not a dashboard of numbers. Choose a
 company for its price chart, **Replay this day** for the playhead, then
 **Read this moment** for semantic state and source evidence. Simulation is a

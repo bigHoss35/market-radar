@@ -1,9 +1,53 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { OntologyGraph } from "./components/OntologyGraph";
 import { neighborhood, ontologyModel, ontologyNodes, projectNode } from "./ontologyGraph";
+import { evidenceSteps, evidenceDestinations } from "./evidencePath";
+import { isWorkspacePath } from "./navigation";
 
 describe("named ontology exploration", () => {
+  it("keeps the guided path bound to actual definitions and existing destinations", () => {
+    expect(new Set(evidenceSteps.map((step) => step.id)).size).toBe(evidenceSteps.length);
+    for (const step of evidenceSteps) {
+      expect(ontologyNodes.has(step.node)).toBe(true);
+      expect(isWorkspacePath(evidenceDestinations[step.destination].path)).toBe(true);
+    }
+  });
+
+  it("reveals one stage at a time without adding asserted graph edges", () => {
+    const inspect = vi.fn();
+    render(<OntologyGraph onInspect={inspect} />);
+    fireEvent.click(screen.getByRole("button", { name: "Follow the evidence →" }));
+    for (let index = 0; index < evidenceSteps.length; index++) {
+      const step = evidenceSteps[index]!;
+      expect(screen.getByRole("heading", { name: step.title })).toHaveFocus();
+      expect(screen.getByRole("button", { name: `Explore ${ontologyNodes.get(step.node)!.label}` })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByText(step.detail)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "A little deeper" }));
+      expect(screen.getByText(step.detail)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: step.action }));
+      expect(inspect).toHaveBeenLastCalledWith(step.destination);
+      if (index < evidenceSteps.length - 1) fireEvent.click(screen.getByRole("button", { name: "Continue →" }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "← Previous" }));
+    expect(screen.getByRole("heading", { name: evidenceSteps[4]!.title })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Identity & source" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Inspect this definition" }));
+    fireEvent.click(screen.getByRole("button", { name: "Identity & source" }));
+    expect(screen.getByText(evidenceSteps[4]!.node)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Explore freely" }));
+    expect(screen.getByRole("heading", { name: ontologyNodes.get(evidenceSteps[4]!.node)!.label })).toHaveFocus();
+    expect(screen.getByRole("searchbox")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Follow the evidence" })).not.toBeInTheDocument();
+  });
+
+  it("returns to free exploration when a graph node is chosen", () => {
+    render(<OntologyGraph />);
+    fireEvent.click(screen.getByRole("button", { name: "Follow the evidence →" }));
+    fireEvent.click(screen.getByRole("button", { name: "Explore legal entity" }));
+    expect(screen.getByRole("heading", { name: "legal entity" })).toHaveFocus();
+    expect(screen.queryByText(evidenceSteps[0]!.title)).not.toBeInTheDocument();
+  });
   it("only projects existing edges and caps neighborhood size", () => {
     for (const node of ontologyModel.nodes) {
       const local = neighborhood(node.id, 500);

@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0",
+  "steps": [
+    {
+      "id": "identity",
+      "node": "https://example.org/market-radar/security-master#Company",
+      "title": "One thing. Many accounts.",
+      "description": "A company is not its stock or its ticker. Shared identities let different sources talk about the same thing.",
+      "detail": "OWL defines the kinds of things and their relationships. The current resolver proposes identities from exact symbols and normalized venues; ambiguous matches stay unresolved.",
+      "action": "Inspect saved company claims",
+      "destination": "companies"
+    },
+    {
+      "id": "claims",
+      "node": "https://example.org/market-radar/core#Claim",
+      "title": "A source says something.",
+      "description": "Keep what was said, who said it, and when we learned it. Receiving a claim does not make it true.",
+      "detail": "An observation records what arrived. A claim states something about an entity. Neither a source claim nor a model prediction should silently become a verified fact.",
+      "action": "Follow a fictional observation",
+      "destination": "evidence"
+    },
+    {
+      "id": "checks",
+      "node": "https://example.org/market-radar/core#QualityValidationActivity",
+      "title": "Check what can enter.",
+      "description": "Check the shape of the data and the rules for changing state. Keep rejected evidence too.",
+      "detail": "SHACL checks conformance, not truth. SHACL validates our example graphs in CI; runtime intake checks a typed subset. Semantic transition guards are separate, configuration-driven checks.",
+      "action": "Inspect collection checks",
+      "destination": "collection"
+    },
+    {
+      "id": "projection",
+      "node": "https://example.org/market-radar/core#FusedFieldProjection",
+      "title": "Our view, for now.",
+      "description": "A policy chooses each field independently. This is a projection of the available evidence—not absolute truth.",
+      "detail": "Disagreement stays attached to the result. The selected value, alternatives, knowledge cutoff and policy fingerprint remain inspectable; missing support stays unknown.",
+      "action": "Inspect a fictional disagreement",
+      "destination": "fusion"
+    },
+    {
+      "id": "history",
+      "node": "https://example.org/market-radar/core#ChangeEnvelope",
+      "title": "Keep the changes.",
+      "description": "Preserved changes let us replay what was known then, instead of rewriting the past with what we know now.",
+      "detail": "Change data capture (CDC) keeps delivery and semantic change identities separate. Receipts, source times and versioned policies make a past view reproducible.",
+      "action": "Inspect the fictional audit trail",
+      "destination": "audit"
+    },
+    {
+      "id": "learning",
+      "node": "https://example.org/market-radar/machine-learning#ExternalFeatureRow",
+      "title": "Learn without looking ahead.",
+      "description": "Build model inputs from what was known at each moment. Keep later outcomes separate. A prediction is another derived claim.",
+      "detail": "CDC is evidence, not automatically training data. The factory reads sealed replay and filters quality and identity before making versioned features and later-maturing labels. The current trained model is fictional; external data does not trigger training or trading.",
+      "action": "Inspect models & training data",
+      "destination": "models"
+    }
+  ]
+}

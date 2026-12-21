@@ -1,0 +1,8 @@
+{
+  "company_name": { "label": "Company name", "policy": "company_name_provider_priority" },
+  "security_type": { "label": "Kind of security", "policy": "security_type_provider_priority" },
+  "venue": { "label": "Exchange", "policy": "venue_provider_priority" },
+  "symbol": { "label": "Trading symbol", "policy": "symbol_provider_priority" },
+  "status": { "label": "Asset status", "policy": "status_provider_priority" },
+  "tradable": { "label": "Available at Alpaca", "policy": "tradable_provider_priority" }
+}

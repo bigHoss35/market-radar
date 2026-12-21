@@ -36,3 +36,4 @@ Object.defineProperty(window, "scrollTo", {
   writable: true,
   value: () => undefined
 });
+Element.prototype.scrollIntoView = () => undefined;

@@ -3,6 +3,7 @@ import { Splash, MoodPanel } from "./components/Splash";
 import { useWorkspaceNavigation } from "./navigation";
 import { Exploration } from "./components/Exploration";
 import { useAppearance } from "./appearance";
+import { evidenceDestinations, type EvidenceDestination } from "./evidencePath";
 import brand from "./config/brand.json";
 import { levelFromQuestion, loadInitialBundle, loadMoment } from "./api";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -115,6 +116,15 @@ export default function App() {
   function submitQuestion(event: FormEvent) {
     event.preventDefault();
     openLevel(levelFromQuestion(question));
+  }
+
+  function inspectEvidence(destination: EvidenceDestination) {
+    const target = evidenceDestinations[destination];
+    if (target.level) {
+      setLevel(target.level);
+      setVisited(levels.slice(0, levels.findIndex((item) => item.id === target.level) + 1).map((item) => item.id));
+    }
+    go(target.path);
   }
 
   async function applyRuntimeConfig(config: RuntimeConfigResponse) {
@@ -351,7 +361,7 @@ export default function App() {
           {path === "explore/collection/open" && <SessionOperationsPanel mode={bundle.mode} onOpenConnection={() => go("explore/collection/connection")} onClose={() => go("explore/collection")} />}
           {path === "explore/collection/connection" && <LiveDataPanel mode={bundle.mode} editable={bundle.runtimeConfig.editable} onBack={() => go("explore/collection/open")} onClose={() => go("explore/collection")} />}
           {path === "explore/companies/open" && <SecurityMasterPanel mode={bundle.mode} editable={bundle.runtimeConfig.editable} onClose={() => go("explore/companies")} onExploreModel={() => go("explore/companies/map")} />}
-          {path === "explore/companies/map" && <Suspense fallback={<p role="status">Opening the model…</p>}><OntologyGraph /></Suspense>}
+          {path === "explore/companies/map" && <Suspense fallback={<p role="status">Opening the model…</p>}><OntologyGraph onInspect={inspectEvidence} /></Suspense>}
           {path === "explore/saved/open" && <IngestionPanel mode={bundle.mode} onClose={() => go("explore/saved")} onTrace={() => go("explore/saved/trace")} onAddTestData={() => go("explore/saved/intake")} />}
           {path === "explore/saved/intake" && <IntakePanel mode={bundle.mode} onClose={() => go("explore/saved/open")} />}
           {path === "explore/models/open" && <ModelLabPanel mode={bundle.mode} onClose={() => go("explore/models")} />}

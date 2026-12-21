@@ -205,8 +205,8 @@ describe("human-friendly progressive disclosure", () => {
     ).toBeInTheDocument();
     expect(dialog.getByText("Provisional projection")).toBeInTheDocument();
     expect(dialog.getByText(/original market observation keeps its own provider identity/i)).toBeInTheDocument();
-    fireEvent.click(dialog.getByText("How the sources fit together"));
-    expect(dialog.getAllByText("one source").length).toBeGreaterThan(0);
+    expect(dialog.getByRole("heading", { name: "Our current view" })).toBeInTheDocument();
+    expect(dialog.getAllByText("One source").length).toBeGreaterThan(0);
     expect(dialog.getByText("Company name")).toBeInTheDocument();
     fireEvent.click(dialog.getByText("Why did the resolver say this?"));
     expect(dialog.getByText("Observation stays at")).toBeInTheDocument();
